@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../theme/responsive.dart';
 
 /// Dashboard stat card: icon, big value, label and optional trend badge.
 class SummaryCard extends StatelessWidget {
@@ -26,8 +27,10 @@ class SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
+    final compact = context.isCompact;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(compact ? 16 : 20),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
@@ -40,13 +43,13 @@ class SummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: compact ? 36 : 40,
+                height: compact ? 36 : 40,
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainer,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, size: 22, color: AppColors.navy),
+                child: Icon(icon, size: compact ? 20 : 22, color: AppColors.navy),
               ),
               if (trend != null) ...[
                 const SizedBox(width: 8),
@@ -78,7 +81,7 @@ class SummaryCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: compact ? 12 : 16),
           Text(
             value,
             style: textTheme.displaySmall,

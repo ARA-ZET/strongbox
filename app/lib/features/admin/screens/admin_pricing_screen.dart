@@ -56,7 +56,8 @@ class AdminPricingScreen extends ConsumerWidget {
                   onRetry: () => ref.invalidate(livePriceCatalogProvider),
                 ),
               _Section(
-                title: 'Storage boxes · per box, per month',
+                title: 'Storage boxes',
+                basis: 'Per box, per month',
                 onAdd: () => _BoxDialog.show(context, ref, null),
                 rows: [
                   for (final box in catalog.boxes)
@@ -64,14 +65,16 @@ class AdminPricingScreen extends ConsumerWidget {
                       icon: Icons.inventory_2_outlined,
                       title: box.label,
                       detail: box.description,
-                      price: '${formatZar(box.monthlyZar)}/mo',
+                      zar: box.monthlyZar,
+                      per: _Per.month,
                       active: box.active,
                       onTap: () => _BoxDialog.show(context, ref, box),
                     ),
                 ],
               ),
               _Section(
-                title: 'Loose items · per item, per month',
+                title: 'Loose items',
+                basis: 'Per item, per month',
                 onAdd: () => _LooseItemDialog.show(context, ref, null),
                 rows: [
                   for (final item in catalog.looseItems)
@@ -79,14 +82,20 @@ class AdminPricingScreen extends ConsumerWidget {
                       icon: iconForSymbol(item.icon),
                       title: item.name,
                       detail: item.category,
-                      price: '${formatZar(item.monthlyZar)}/mo',
+                      zar: item.monthlyZar,
+                      per: _Per.month,
                       active: item.active,
                       onTap: () => _LooseItemDialog.show(context, ref, item),
                     ),
                 ],
               ),
               _Section(
-                title: 'Pickup vehicles · once-off per collection',
+                // The per-trip price, as the website and the client app
+                // show it; invoices list the collection and the return
+                // delivery as separate lines.
+                title: 'Pickup vehicles',
+                basis: 'Per trip. A pickup pays for two: the collection and '
+                    'the return delivery.',
                 onAdd: () => _VehicleDialog.show(context, ref, null),
                 rows: [
                   for (final vehicle in catalog.vehicles)
@@ -96,14 +105,34 @@ class AdminPricingScreen extends ConsumerWidget {
                           ? '${vehicle.label} · recommended'
                           : vehicle.label,
                       detail: vehicle.description,
-                      price: formatZar(vehicle.onceOffZar),
+                      zar: vehicle.tripZar,
+                      per: _Per.trip,
                       active: vehicle.active,
                       onTap: () => _VehicleDialog.show(context, ref, vehicle),
                     ),
                 ],
               ),
               _Section(
-                title: 'Packing supplies & help · once-off',
+                title: 'Items not on the list',
+                basis: 'By size, per month',
+                rows: [
+                  _PriceRow(
+                    icon: Icons.straighten,
+                    title: catalog.measuredItem.label,
+                    detail: 'Measured by the driver at pickup · minimum '
+                        '${formatZar(catalog.measuredItem.minMonthlyZar)} '
+                        'an item',
+                    zar: catalog.measuredItem.perM3Zar,
+                    per: _Per.cubicMetreMonth,
+                    active: catalog.measuredItem.active,
+                    onTap: () => _MeasuredDialog.show(
+                        context, ref, catalog.measuredItem),
+                  ),
+                ],
+              ),
+              _Section(
+                title: 'Packing supplies & help',
+                basis: 'Once-off',
                 onAdd: () => _SupplyDialog.show(context, ref, null),
                 rows: [
                   for (final supply in catalog.supplies)
@@ -111,7 +140,8 @@ class AdminPricingScreen extends ConsumerWidget {
                       icon: Icons.layers_outlined,
                       title: supply.label,
                       detail: supply.description,
-                      price: formatZar(supply.onceOffZar),
+                      zar: supply.onceOffZar,
+                      per: _Per.onceOff,
                       active: supply.active,
                       onTap: () => _SupplyDialog.show(context, ref, supply),
                     ),
@@ -120,7 +150,8 @@ class AdminPricingScreen extends ConsumerWidget {
                     title: catalog.packingHelper.label,
                     detail:
                         'Minimum ${catalog.packingHelper.minHours} hours',
-                    price: '${formatZar(catalog.packingHelper.hourlyZar)}/h',
+                    zar: catalog.packingHelper.hourlyZar,
+                    per: _Per.hour,
                     active: catalog.packingHelper.active,
                     onTap: () => _HelperDialog.show(
                         context, ref, catalog.packingHelper),
@@ -185,12 +216,19 @@ class _LoadErrorBanner extends StatelessWidget {
 class _Section extends StatelessWidget {
   const _Section({
     required this.title,
-    required this.onAdd,
+    required this.basis,
+    this.onAdd,
     required this.rows,
   });
 
   final String title;
-  final VoidCallback onAdd;
+
+  /// How everything in the section is charged ("Per box, per month"), on
+  /// its own line so it never truncates on a phone.
+  final String basis;
+
+  /// Null for a section with a fixed set of rows.
+  final VoidCallback? onAdd;
   final List<Widget> rows;
 
   @override
@@ -207,10 +245,21 @@ class _Section extends StatelessWidget {
         children: [
           SectionHeader(
             title: title,
-            action: TextButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add'),
+            action: onAdd == null
+                ? null
+                : TextButton.icon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
+                  ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              basis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -221,12 +270,26 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// What a price is charged per. Every row on the page shows its price as
+/// the amount followed by one of these, so no two sections read differently.
+enum _Per {
+  month('/mo'),
+  hour('/h'),
+  trip('/trip'),
+  cubicMetreMonth('/m³/mo'),
+  onceOff(' once-off');
+
+  const _Per(this.suffix);
+  final String suffix;
+}
+
 class _PriceRow extends StatelessWidget {
   const _PriceRow({
     required this.icon,
     required this.title,
     required this.detail,
-    required this.price,
+    required this.zar,
+    required this.per,
     required this.active,
     required this.onTap,
   });
@@ -234,7 +297,10 @@ class _PriceRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String detail;
-  final String price;
+
+  /// What the client pays, in whole Rand.
+  final int zar;
+  final _Per per;
   final bool active;
   final VoidCallback onTap;
 
@@ -276,6 +342,7 @@ class _PriceRow extends StatelessWidget {
                       style: textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
                       ),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                 ],
@@ -291,10 +358,20 @@ class _PriceRow extends StatelessWidget {
                   ),
                 ),
               ),
-            Text(
-              price,
-              style: textTheme.titleSmall?.copyWith(
-                color: muted ?? AppColors.accentDeep,
+            Text.rich(
+              TextSpan(
+                text: formatZar(zar),
+                style: textTheme.titleSmall?.copyWith(
+                  color: muted ?? AppColors.accentDeep,
+                ),
+                children: [
+                  TextSpan(
+                    text: per.suffix,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: muted ?? AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
@@ -446,11 +523,20 @@ Widget _textField(
   ),
 );
 
-Widget _priceField(TextEditingController controller, String label) => Padding(
+Widget _priceField(
+  TextEditingController controller,
+  String label, {
+  String? helperText,
+}) => Padding(
   padding: const EdgeInsets.only(bottom: AppSpacing.md),
   child: TextFormField(
     controller: controller,
-    decoration: InputDecoration(labelText: label, prefixText: 'R '),
+    decoration: InputDecoration(
+      labelText: label,
+      prefixText: 'R ',
+      helperText: helperText,
+      helperMaxLines: 2,
+    ),
     keyboardType: TextInputType.number,
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     validator: _price,
@@ -595,7 +681,12 @@ class _VehicleDialog {
           validator: (v) =>
               (double.tryParse(v ?? '') ?? 0) > 0 ? null : 'A number above 0',
         ),
-        _priceField(price, 'Once-off pickup fee'),
+        _priceField(
+          price,
+          'Price per trip',
+          helperText: 'A pickup pays for two trips: the collection and the '
+              'return delivery. Invoices list them separately.',
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Recommended'),
@@ -703,6 +794,53 @@ class _HelperDialog {
           description: desc.text.trim(),
           hourlyZar: int.parse(price.text),
           minHours: int.parse(minHours.text),
+          active: active,
+        ),
+      ),
+    );
+  }
+}
+
+class _MeasuredDialog {
+  static Future<void> show(
+    BuildContext context,
+    WidgetRef ref,
+    MeasuredItemPrice measured,
+  ) {
+    final label = TextEditingController(text: measured.label);
+    final desc = TextEditingController(text: measured.description);
+    final price = TextEditingController(text: measured.perM3Zar.toString());
+    final minimum =
+        TextEditingController(text: measured.minMonthlyZar.toString());
+    var active = measured.active;
+    final edits = ref.read(pricingEditorProvider.notifier);
+    return _showEditor(
+      context,
+      title: 'Items priced by size',
+      isNew: false,
+      active: active,
+      onActive: (v) => active = v,
+      fields: (setState) => [
+        _textField(label, 'Name', validator: _required),
+        _textField(desc, 'Short description'),
+        _priceField(price, 'Per cubic metre, per month'),
+        _textField(
+          minimum,
+          'Minimum per item, per month (R)',
+          validator: (v) {
+            final n = int.tryParse(v ?? '');
+            return n == null || n < 0 || n > maxPriceZar
+                ? 'R0 to R$maxPriceZar'
+                : null;
+          },
+        ),
+      ],
+      onSave: () => edits.setMeasuredItem(
+        measured.copyWith(
+          label: label.text.trim(),
+          description: desc.text.trim(),
+          perM3Zar: int.parse(price.text),
+          minMonthlyZar: int.parse(minimum.text),
           active: active,
         ),
       ),

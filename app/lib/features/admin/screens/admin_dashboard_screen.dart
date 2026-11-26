@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/audit_event.dart';
 import '../../../core/models/job.dart';
@@ -19,6 +20,7 @@ import '../providers/jobs_providers.dart';
 import '../providers/notifications_providers.dart';
 import '../../../core/widgets/table_scroll.dart';
 import '../../../core/utils/public_ref.dart';
+import '../../../core/widgets/stat_grid.dart';
 
 /// Admin landing page: alert banner, summary counts, today's jobs table and
 /// the recent activity feed. Design: admin_portal_dashboard/screen.png.
@@ -36,9 +38,10 @@ class AdminDashboardScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Banners carry their own bottom gap, so an empty queue leaves
+            // no blank band above the stats.
             const _UnlinkedQrBanner(),
             const _ActionQueue(),
-            const SizedBox(height: 24),
             _SummaryRow(desktop: desktop),
             const SizedBox(height: 24),
             if (desktop)
@@ -75,6 +78,7 @@ class _UnlinkedQrBanner extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.statusWarningBg,
@@ -139,7 +143,7 @@ class _ActionQueue extends ConsumerWidget {
     Widget card(String title, IconData icon, List<Job> jobs, JobStatus status,
             String cta) =>
         Container(
-          margin: const EdgeInsets.only(top: 16),
+          margin: const EdgeInsets.only(bottom: 16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
@@ -249,24 +253,9 @@ class _SummaryRow extends ConsumerWidget {
       ),
     ];
 
-    if (desktop) {
-      return Row(
-        children: [
-          for (final (index, card) in cards.indexed) ...[
-            if (index > 0) const SizedBox(width: 24),
-            Expanded(child: card),
-          ],
-        ],
-      );
-    }
-
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 16,
-      crossAxisSpacing: 16,
-      childAspectRatio: 1.4,
+    return StatGrid(
+      columns: desktop ? cards.length : 2,
+      spacing: desktop ? 24 : 16,
       children: cards,
     );
   }
@@ -302,22 +291,29 @@ class _TodaysJobsCardState extends ConsumerState<_TodaysJobsCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(context.isCompact ? 16 : 20),
             child: Row(
               children: [
                 Expanded(
                   child: Text("Today's Jobs", style: textTheme.headlineSmall),
                 ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    side: const BorderSide(color: AppColors.border),
+                if (context.isCompact)
+                  IconButton(
+                    tooltip: 'Filter',
+                    onPressed: () => context.go('/admin/jobs'),
+                    icon: const Icon(Icons.filter_list),
+                  )
+                else
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    onPressed: () => context.go('/admin/jobs'),
+                    icon: const Icon(Icons.filter_list, size: 18),
+                    label: const Text('Filter'),
                   ),
-                  onPressed: () => context.go('/admin/jobs'),
-                  icon: const Icon(Icons.filter_list, size: 18),
-                  label: const Text('Filter'),
-                ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(

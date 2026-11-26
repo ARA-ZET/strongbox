@@ -5,12 +5,15 @@ Node 22, Firebase Functions v2, region `us-central1` (Firestore is in `nam5`).
 | Function | Trigger | What it does |
 |---|---|---|
 | `onJobCreated` | `jobs/{id}` create | Unassigned job → alert to all admins; job created with a driver → that driver |
-| `onJobUpdated` | `jobs/{id}` update | Driver (re)assigned → driver · started → client · completed → client + admins · cancelled → client + driver |
+| `onJobUpdated` | `jobs/{id}` update | Driver (re)assigned → driver · started → client · completed → client + admins · cancelled → client + driver · **pickup signed for → first invoice** |
 | `onIssueReported` | `issueReports/{id}` create | Alert to all admins |
 | `onNotificationCreated` | `notifications/{id}` create | Stamps `route`; FCM push to every token on `users/{uid}.fcmTokens` (prunes dead ones); email to clients who opted in |
 | `onClientCreated` | `clients/{id}` create | Welcome email (only for records with a login) |
 | `onInvoiceUpdated` | `invoices/{id}` update | Recomputes the client's `subscriptionStatus`; "payment received" to the client |
-| `monthlyInvoices` | 06:00 SAST on the 1st | One invoice per client: every billable unit at its recorded rate (same maths as `StorageBill`). Idempotent — id `{clientId}_{YYYY-MM}`. **Held** (admins alerted) until Settings has EFT payment details |
+| `amendPickup` | Callable (the pickup's client, its driver, or an admin) | Adds, removes or re-sizes a pickup's items before the client signs: the client until the driver arrives, the driver at the door. Prices come from the price list; an unlisted item is priced by its measured volume. See `src/amend.js` |
+| `createInvoicePayment` | Callable (the client) | Opens a Paystack checkout for the caller's own open invoice, for exactly its amount; returns the checkout address |
+| `paystackWebhook` | HTTPS (Paystack) | Checks Paystack's signature, re-reads the charge from Paystack, then marks the invoice paid (`paidBy: paystack`) with an audit event. Records every confirmed charge in `payments`; one that can't be applied (invoice already settled, wrong amount) alerts admins |
+| `dailyInvoices` | 06:00 SAST daily | Renews every unit whose paid-for month has run out (one invoice per client per day), and sweeps up anything a sign-off left unbilled. The **first** invoice is raised by `onJobUpdated` when the client signs for a pickup: the units scanned + the job's once-off charges. Idempotent — deterministic ids, one transaction per invoice. See `src/billing.js` (and its TODO on the billing cycle) |
 | `dailyBillingSweep` | 07:00 SAST daily | Open invoices past due → client `pastDue`; settled → `active` |
 | `weeklyUnlinkedQrSweep` | 07:00 SAST Mondays | Alerts admins to QR labels unused for 30+ days |
 | `onMailCreated` | `mail/{id}` create | Sends the email over SMTP (`SMTP_URL` secret); records `delivery` on the doc |
@@ -25,11 +28,12 @@ settled by the app in the job transaction — the functions only notify.
 
 ## Billing model
 
-Invoices only, no payment provider yet. Clients pay by EFT quoting the invoice
-reference (`INV-202611-AB12CD`); an admin marks the invoice paid (or voids it)
-on the client page. Bank details come from **Admin → Settings → EFT payment
-details**. A card provider can be added later by writing the same `invoices`
-docs from its webhook.
+Invoices are the source of truth. Clients pay one online through Paystack
+(**Pay now** → `createInvoicePayment` → checkout → `paystackWebhook` settles
+it), or by EFT quoting the invoice reference (`INV-202611-AB12CD`), which an
+admin marks paid (or voids) on the client page. Bank details come from
+**Admin → Settings → EFT payment details**. See `src/payments.js` and
+`docs/23_BILLING.md` → Online payments.
 
 ## One-time setup
 
@@ -51,11 +55,24 @@ docs from its webhook.
      provider has verified.
    - Redeploy functions. The emulator uses `functions/.secret.local`
      (`SMTP_URL=json://`), which builds messages without sending.
-3. **Web push** — Firebase Console → Project settings → Cloud Messaging →
+3. **Online payments (Paystack)** — both payment functions need the secret
+   key, and every functions deploy fails until it exists:
+   ```sh
+   firebase functions:secrets:set PAYSTACK_SECRET_KEY --project strongbox-app
+   # paste the key at the prompt: sk_test_… while testing, sk_live_… once live
+   ```
+   Then in the Paystack dashboard → Settings → API Keys & Webhooks, set the
+   webhook URL (test and live each have their own field) to
+   `https://us-central1-strongbox-app.cloudfunctions.net/paystackWebhook`.
+   Leave the callback URL empty — the app supplies it. Going live = set the
+   secret to the live key, redeploy functions, set the live webhook URL.
+   To try it: `node scripts/test-invoice.cjs <client email> --yes` issues an
+   open test invoice; pay it with a test card from Paystack's docs.
+4. **Web push** — Firebase Console → Project settings → Cloud Messaging →
    *Web Push certificates* → generate a key pair. Save the public key as the
    GitHub **variable** `FCM_VAPID_KEY` (Settings → Secrets and variables →
    Actions → Variables). Without it the web app runs with push off.
-4. **iOS push** (when shipping iOS) — upload an APNs key in the Firebase
+5. **iOS push** (when shipping iOS) — upload an APNs key in the Firebase
    Console and enable *Push Notifications* + *Background Modes → Remote
    notifications* on the Runner target in Xcode.
 

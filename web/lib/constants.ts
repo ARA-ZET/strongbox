@@ -106,7 +106,8 @@ export const OPENING_HOURS_LINES = OPENING_HOURS.map(
  * add a price here.
  *
  * Storage is billed monthly per box or item, with no term or prepay
- * discounts. The pickup fee is a one-off per collection.
+ * discounts. Transport is priced per trip by vehicle; a pickup pays for two
+ * trips (the collection and the return delivery), both at collection.
  */
 
 export const FAQ_ITEMS = [
@@ -132,7 +133,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Do you collect from my suburb?",
-    a: "Almost certainly. We cover the whole City of Cape Town — the Atlantic Seaboard and City Bowl, the Southern and Northern Suburbs, the Cape Flats, Mitchells Plain and Khayelitsha, Blouberg and the West Coast, the South Peninsula and the Helderberg. The collection fee depends on the size of vehicle you need, not on where you live. Check your suburb on our areas page, or WhatsApp us if it is not listed.",
+    a: "Almost certainly. We cover the whole City of Cape Town — the Atlantic Seaboard and City Bowl, the Southern and Northern Suburbs, the Cape Flats, Mitchells Plain and Khayelitsha, Blouberg and the West Coast, the South Peninsula and the Helderberg. The transport fee, which covers the collection and the return delivery, depends on the size of vehicle you need, not on where you live. Check your suburb on our areas page, or WhatsApp us if it is not listed.",
   },
   {
     q: "Do you also do moves?",

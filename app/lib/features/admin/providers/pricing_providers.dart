@@ -71,6 +71,9 @@ class PricingEditor extends _$PricingEditor {
   Future<void> setPackingHelper(PackingHelperPrice helper) =>
       _save((c) => c.copyWith(packingHelper: helper));
 
+  Future<void> setMeasuredItem(MeasuredItemPrice measured) =>
+      _save((c) => c.copyWith(measuredItem: measured));
+
   Future<void> _save(PriceCatalog Function(PriceCatalog) change) async {
     try {
       await ref
@@ -164,6 +167,14 @@ List<String> validatePriceCatalog(PriceCatalog catalog) {
     checkPrice('The packing helper', helper.hourlyZar);
     if (helper.minHours < 1 || helper.minHours > 12) {
       problems.add('Packing help needs a minimum of 1–12 hours.');
+    }
+  }
+  final measured = catalog.measuredItem;
+  if (measured.active) {
+    checkPrice('Items priced by size (per m³)', measured.perM3Zar);
+    if (measured.minMonthlyZar < 0 || measured.minMonthlyZar > maxPriceZar) {
+      problems.add('The minimum for an item priced by size must be between '
+          'R0 and R$maxPriceZar.');
     }
   }
   return problems;

@@ -36,6 +36,20 @@ class SupplyLine with _$SupplyLine {
       _$SupplyLineFromJson(json);
 }
 
+/// One once-off charge on a job, as its invoice lists it: a transport trip
+/// ("Collection · Small Van", "Return delivery · Small Van"), a packing
+/// supply or the packing helper. Written by the `bookPickup` function.
+@freezed
+class ChargeLine with _$ChargeLine {
+  const factory ChargeLine({
+    @Default('') String label,
+    @Default(0) int amountZar,
+  }) = _ChargeLine;
+
+  factory ChargeLine.fromJson(Map<String, dynamic> json) =>
+      _$ChargeLineFromJson(json);
+}
+
 /// Per-user notification delivery preferences (doc 03).
 @freezed
 class NotificationPrefs with _$NotificationPrefs {

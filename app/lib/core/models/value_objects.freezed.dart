@@ -488,6 +488,162 @@ abstract class _SupplyLine implements SupplyLine {
       throw _privateConstructorUsedError;
 }
 
+ChargeLine _$ChargeLineFromJson(Map<String, dynamic> json) {
+  return _ChargeLine.fromJson(json);
+}
+
+/// @nodoc
+mixin _$ChargeLine {
+  String get label => throw _privateConstructorUsedError;
+  int get amountZar => throw _privateConstructorUsedError;
+
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+  @JsonKey(ignore: true)
+  $ChargeLineCopyWith<ChargeLine> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ChargeLineCopyWith<$Res> {
+  factory $ChargeLineCopyWith(
+          ChargeLine value, $Res Function(ChargeLine) then) =
+      _$ChargeLineCopyWithImpl<$Res, ChargeLine>;
+  @useResult
+  $Res call({String label, int amountZar});
+}
+
+/// @nodoc
+class _$ChargeLineCopyWithImpl<$Res, $Val extends ChargeLine>
+    implements $ChargeLineCopyWith<$Res> {
+  _$ChargeLineCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? amountZar = null,
+  }) {
+    return _then(_value.copyWith(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      amountZar: null == amountZar
+          ? _value.amountZar
+          : amountZar // ignore: cast_nullable_to_non_nullable
+              as int,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$ChargeLineImplCopyWith<$Res>
+    implements $ChargeLineCopyWith<$Res> {
+  factory _$$ChargeLineImplCopyWith(
+          _$ChargeLineImpl value, $Res Function(_$ChargeLineImpl) then) =
+      __$$ChargeLineImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String label, int amountZar});
+}
+
+/// @nodoc
+class __$$ChargeLineImplCopyWithImpl<$Res>
+    extends _$ChargeLineCopyWithImpl<$Res, _$ChargeLineImpl>
+    implements _$$ChargeLineImplCopyWith<$Res> {
+  __$$ChargeLineImplCopyWithImpl(
+      _$ChargeLineImpl _value, $Res Function(_$ChargeLineImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? amountZar = null,
+  }) {
+    return _then(_$ChargeLineImpl(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      amountZar: null == amountZar
+          ? _value.amountZar
+          : amountZar // ignore: cast_nullable_to_non_nullable
+              as int,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$ChargeLineImpl implements _ChargeLine {
+  const _$ChargeLineImpl({this.label = '', this.amountZar = 0});
+
+  factory _$ChargeLineImpl.fromJson(Map<String, dynamic> json) =>
+      _$$ChargeLineImplFromJson(json);
+
+  @override
+  @JsonKey()
+  final String label;
+  @override
+  @JsonKey()
+  final int amountZar;
+
+  @override
+  String toString() {
+    return 'ChargeLine(label: $label, amountZar: $amountZar)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ChargeLineImpl &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.amountZar, amountZar) ||
+                other.amountZar == amountZar));
+  }
+
+  @JsonKey(ignore: true)
+  @override
+  int get hashCode => Object.hash(runtimeType, label, amountZar);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ChargeLineImplCopyWith<_$ChargeLineImpl> get copyWith =>
+      __$$ChargeLineImplCopyWithImpl<_$ChargeLineImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$ChargeLineImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _ChargeLine implements ChargeLine {
+  const factory _ChargeLine({final String label, final int amountZar}) =
+      _$ChargeLineImpl;
+
+  factory _ChargeLine.fromJson(Map<String, dynamic> json) =
+      _$ChargeLineImpl.fromJson;
+
+  @override
+  String get label;
+  @override
+  int get amountZar;
+  @override
+  @JsonKey(ignore: true)
+  _$$ChargeLineImplCopyWith<_$ChargeLineImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 NotificationPrefs _$NotificationPrefsFromJson(Map<String, dynamic> json) {
   return _NotificationPrefs.fromJson(json);
 }

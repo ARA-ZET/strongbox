@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -114,6 +116,50 @@ AppException friendlyAuthError(FirebaseAuthException error) {
   return AppException(code: error.code, message: message, original: error);
 }
 
+/// The Android Google account picker's failures, worded like the web
+/// popup's in [friendlyAuthError]. A wrong SHA-1 fingerprint or a stale
+/// `google-services.json` usually surfaces here as `canceled` or a
+/// configuration error — the raw description goes to the debug log.
+AppException friendlyGoogleSignInError(GoogleSignInException error) {
+  final message = switch (error.code) {
+    GoogleSignInExceptionCode.canceled =>
+      'Google sign-in was closed before it finished.',
+    GoogleSignInExceptionCode.interrupted =>
+      'Google sign-in was interrupted. Please try again.',
+    GoogleSignInExceptionCode.clientConfigurationError ||
+    GoogleSignInExceptionCode.providerConfigurationError =>
+      'Google sign-in isn\'t available on this device. Sign in with your '
+          'email and password instead.',
+    _ when (error.description ?? '').startsWith('No credential available') =>
+      'There\'s no Google account on this device. Add one in your phone\'s '
+          'settings, or sign in with your email and password.',
+    _ => 'Google sign-in failed. Please try again, or sign in with your '
+        'email and password.',
+  };
+  return AppException(
+    code: 'google-${error.code.name}',
+    message: message,
+    original: error,
+  );
+}
+
+/// [GoogleSignIn.initialize] may run only once per app — every caller
+/// awaits this. Native (Android) only; web signs in with a popup.
+Future<void>? _googleSignInReady;
+
+Future<void> _initGoogleSignIn() {
+  // No serverClientId: Android reads `default_web_client_id` from
+  // google-services.json, which lists it once Google sign-in is enabled and
+  // the app's SHA-1 fingerprint is registered in Firebase.
+  return _googleSignInReady ??=
+      GoogleSignIn.instance
+          .initialize()
+          .catchError((Object error, StackTrace stack) {
+    _googleSignInReady = null; // let the next tap retry
+    Error.throwWithStackTrace(error, stack);
+  });
+}
+
 /// Auth error codes the screens react to (surfaced via [AppException]).
 abstract final class AuthErrorCodes {
   /// The email belongs to a Google-only account — use Google sign-in.
@@ -141,6 +187,50 @@ class AuthNotifier extends _$AuthNotifier {
   FutureOr<void> build() {}
 
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
+
+  /// Signs in to Firebase with a Google account: the Google popup on web,
+  /// the native account picker on Android (its ID token becomes the Firebase
+  /// credential). Either way the same Google account reaches the same uid.
+  Future<UserCredential> _signInWithGoogleAccount() async {
+    if (kIsWeb) return _auth.signInWithPopup(GoogleAuthProvider());
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      // iOS needs its own client ID + URL scheme before the native SDK can
+      // run (it crashes without them), so fail politely until that is set up.
+      throw const AppException(
+        code: 'google-unsupported',
+        message: 'Google sign-in isn\'t available in this app yet. Sign in '
+            'with your email and password.',
+      );
+    }
+    try {
+      await _initGoogleSignIn();
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw const AppException(
+          code: 'google-no-token',
+          message: 'Google sign-in didn\'t complete. Please try again.',
+        );
+      }
+      return await _auth.signInWithCredential(
+          GoogleAuthProvider.credential(idToken: idToken));
+    } on GoogleSignInException catch (error) {
+      debugPrint('Google sign-in failed: ${error.code} ${error.description}');
+      throw friendlyGoogleSignInError(error);
+    }
+  }
+
+  /// Forgets the Google account chosen on Android, so the next sign-in
+  /// shows the account picker again. Nothing to do on web.
+  Future<void> _signOutOfGoogle() async {
+    if (kIsWeb || _googleSignInReady == null) return;
+    try {
+      await _googleSignInReady;
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Best effort — the Firebase sign-out is what matters.
+    }
+  }
 
   /// Which sign-in providers exist for [email]. Returns an empty list when
   /// unknown (e.g. email-enumeration protection is enabled).
@@ -238,7 +328,7 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       try {
-        final credential = await _auth.signInWithPopup(GoogleAuthProvider());
+        final credential = await _signInWithGoogleAccount();
         final user = credential.user;
         if (user == null) return;
         // Idempotent: a password-first account keeps its uid here, so no
@@ -315,13 +405,19 @@ class AuthNotifier extends _$AuthNotifier {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final credential = await _auth.signInWithPopup(GoogleAuthProvider());
+      final UserCredential credential;
+      try {
+        credential = await _signInWithGoogleAccount();
+      } on FirebaseAuthException catch (error) {
+        throw friendlyAuthError(error);
+      }
       final user = credential.user;
       if (user == null) return;
 
       final googleEmail = user.email?.toLowerCase() ?? '';
       if (googleEmail != email.toLowerCase()) {
         await _auth.signOut();
+        await _signOutOfGoogle(); // so the picker offers the other account
         throw AppException(
           code: 'email-mismatch',
           message:
@@ -350,6 +446,7 @@ class AuthNotifier extends _$AuthNotifier {
     state = const AsyncLoading();
     // While still signed in — the rules only let a user edit their own doc.
     await ref.read(pushNotificationsProvider.notifier).unregister();
+    await _signOutOfGoogle();
     state = await AsyncValue.guard(_auth.signOut);
   }
 

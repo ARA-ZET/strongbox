@@ -67,12 +67,9 @@ void main() {
   late StreamController<AppUser?> user;
   late ProviderContainer container;
 
-  String path() => container
-      .read(appRouterProvider)
-      .routerDelegate
-      .currentConfiguration
-      .uri
-      .path;
+  // The page on top: one opened with `push` (e.g. the quote builder over the
+  // dashboard) sits above the location of the last `go`.
+  String path() => container.read(appRouterProvider).state.uri.path;
 
   Future<String> start(
     WidgetTester tester,

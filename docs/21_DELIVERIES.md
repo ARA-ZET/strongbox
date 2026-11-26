@@ -7,7 +7,9 @@
 > - Driver: Start (at the facility) → **scan out** each unit (`inTransit`) → "Loaded — on my way"
 >   → "Arrived" → **handover scan** each unit → photos → client signs → `completed`, units
 >   `delivered`. The client sees the driver's name and E-ID.
-> - No delivery fee in v1.
+> - No delivery fee. The return delivery is prepaid: a pickup charges its vehicle fee ×
+>   `pickupTransportTrips` (2 — the collection and the return), see `20_PICKUPS.md`. Delivery jobs
+>   carry `onceOffZar: 0`.
 
 ## Purpose
 Cover the full lifecycle of a delivery job: client requests it, admin schedules and assigns a driver, driver executes the delivery in the field (scans units at facility exit, drives to client address, delivers, collects sign-off). Deliveries are the exit point for items leaving the facility.

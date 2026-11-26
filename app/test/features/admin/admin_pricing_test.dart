@@ -143,4 +143,48 @@ void main() {
       expect(find.text('Dining Table'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'vehicles are priced per trip, like every other row reads its unit',
+    (tester) async {
+      GoogleFonts.config.allowRuntimeFetching = false;
+      tester.view.physicalSize = const Size(1400, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: AdminPricingScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.takeException(); // Inter isn't bundled in tests.
+
+      // Default Small Van: R250 a trip — the figure the website shows. Never
+      // the doubled pickup total.
+      final van = PriceList.catalog.vehicles.firstWhere(
+        (v) => v.id == 'small-van',
+      );
+      expect(find.text('R${van.tripZar}/trip'), findsOneWidget);
+      expect(find.textContaining('R${van.transportZar}'), findsNothing);
+      // Every section reads the same way: amount, then what it's per.
+      expect(find.text('R295/mo'), findsOneWidget); // Medium Box
+      expect(find.text('R250/h'), findsOneWidget);
+      expect(find.text('R50 once-off'), findsOneWidget);
+      expect(find.text('R200/m³/mo'), findsOneWidget);
+
+      await tester.tap(find.text('Small Van'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Price per trip'),
+        '300',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = repo.stored!.vehicles.firstWhere((v) => v.id == van.id);
+      expect(saved.tripZar, 300);
+      expect(find.text('R300/trip'), findsOneWidget);
+    },
+  );
 }

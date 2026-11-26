@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../core/constants/firestore_collections.dart';
 import '../core/enums/app_enums.dart';
@@ -8,13 +9,21 @@ import 'repository_base.dart';
 
 /// Monthly storage invoices (doc 09, doc 23).
 ///
-/// Invoices are issued by the `monthlyInvoices` Cloud Function. Clients pay
-/// by EFT; an admin records the payment here. Settling an invoice moves the
+/// Invoices are issued by Cloud Functions — at pickup sign-off, then
+/// monthly per unit (`dailyInvoices`). Clients pay
+/// online ([startPayment] — the `paystackWebhook` function then settles the
+/// invoice) or by EFT, which an admin records here. Settling an invoice moves the
 /// client's billing status — the `onInvoiceUpdated` function does that, so
 /// the app never writes `subscriptionStatus` itself (rule 25).
 abstract class SubscriptionRepository {
   /// A client's invoices, newest first.
   Stream<List<Invoice>> watchInvoices(String tenantId, String clientId);
+
+  /// Opens an online checkout for the client's own open [invoice] and
+  /// returns its address. Nothing is settled here: the invoice turns paid
+  /// when the payment provider confirms the charge. [returnUrl] is where the
+  /// client lands afterwards (defaults to the app's billing page).
+  Future<Uri> startPayment(Invoice invoice, {String? returnUrl});
 
   /// Records that an open invoice was paid.
   Future<void> markPaid(Invoice invoice,
@@ -28,10 +37,39 @@ abstract class SubscriptionRepository {
 class FirestoreSubscriptionRepository
     with FirestoreRepository
     implements SubscriptionRepository {
-  FirestoreSubscriptionRepository(this.db);
+  FirestoreSubscriptionRepository(this.db, this.functions);
 
   @override
   final FirebaseFirestore db;
+  final FirebaseFunctions functions;
+
+  @override
+  Future<Uri> startPayment(Invoice invoice, {String? returnUrl}) async {
+    const fallback = 'Could not start the payment. Try again, or pay by EFT.';
+    try {
+      final result =
+          await functions.httpsCallable('createInvoicePayment').call({
+        'invoiceId': invoice.id,
+        if (returnUrl != null) 'returnUrl': returnUrl,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final uri = Uri.tryParse(data['authorizationUrl'] as String? ?? '');
+      if (uri == null || uri.scheme != 'https') {
+        throw const AppException(code: 'unavailable', message: fallback);
+      }
+      return uri;
+    } on AppException {
+      rethrow;
+    } on FirebaseFunctionsException catch (error) {
+      throw AppException(
+        code: error.code,
+        message: error.message ?? fallback,
+        original: error,
+      );
+    } catch (error) {
+      throw AppException.from(error, fallback);
+    }
+  }
 
   @override
   Stream<List<Invoice>> watchInvoices(String tenantId, String clientId) =>

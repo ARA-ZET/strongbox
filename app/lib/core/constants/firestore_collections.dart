@@ -22,7 +22,7 @@ class Collections {
   /// One doc per tenant, id = tenantId. Public read — the website shows it.
   static const priceLists = 'priceLists';
 
-  /// Billing. `invoices` is written by the monthlyInvoices Cloud Function;
+  /// Billing. `invoices` is written by the invoicing Cloud Functions;
   /// `customers` / `subscriptions` are reserved for a future card provider.
   static const customers = 'customers';
   static const subscriptions = 'subscriptions';

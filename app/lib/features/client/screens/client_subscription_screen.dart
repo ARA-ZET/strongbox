@@ -13,15 +13,20 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../billing/widgets/invoice_table.dart';
+import '../../billing/widgets/pay_online.dart';
 import '../providers/client_providers.dart';
+import '../widgets/client_shell.dart';
 
 /// Billing (ZAR). Storage is charged per box or loose item per month at the
 /// shared price list — the same numbers as strongbox.co.za — with no
-/// contract or term discounts. Pickups are a once-off fee per collection.
+/// contract or term discounts. Transport is priced per trip; a pickup pays
+/// for the collection and the return delivery, as two invoice lines.
 class ClientSubscriptionScreen extends ConsumerWidget {
   const ClientSubscriptionScreen({super.key});
 
@@ -37,7 +42,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
       final summary = _MonthlySummary(bill: bill);
 
       final termCard = Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: EdgeInsets.all(context.cardPadding),
         decoration: const BoxDecoration(
           color: AppColors.navyDeep,
           borderRadius: AppRadius.md,
@@ -67,8 +72,48 @@ class ClientSubscriptionScreen extends ConsumerWidget {
         ),
       );
 
+      final priceList = [
+        Text('Price List', style: tt.headlineSmall),
+        const SizedBox(height: AppSpacing.sm + 4),
+        const _PriceListCard(),
+        const SizedBox(height: AppSpacing.lg),
+      ];
+      final invoices = [
+        Text('Invoices', style: tt.headlineSmall),
+        const SizedBox(height: AppSpacing.sm + 4),
+        if (client != null)
+          InvoiceTable(
+            invoices: ref.watch(myInvoicesProvider),
+            client: client,
+            canPay: true,
+            onRetry: () => ref.invalidate(myInvoicesProvider),
+          ),
+        const SizedBox(height: AppSpacing.lg),
+      ];
+
+      if (!desktop) {
+        // Phone: what's owed and the invoices first; the rate card last.
+        return MobilePage(
+          title: 'Billing',
+          largeTitle: true,
+          actions: ClientHeaderActions.all,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              summary,
+              const SizedBox(height: AppSpacing.md),
+              termCard,
+              const SizedBox(height: AppSpacing.lg),
+              ...invoices,
+              ...priceList,
+              const ContactUsCard(dense: true),
+            ],
+          ),
+        );
+      }
+
       return SingleChildScrollView(
-        padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -80,36 +125,19 @@ class ClientSubscriptionScreen extends ConsumerWidget {
                 style:
                     tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: AppSpacing.lg),
-            if (desktop)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 55, child: summary),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(flex: 45, child: termCard),
-                  ],
-                ),
-              )
-            else ...[
-              summary,
-              const SizedBox(height: AppSpacing.lg),
-              termCard,
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            Text('Price List', style: tt.headlineSmall),
-            const SizedBox(height: AppSpacing.sm + 4),
-            const _PriceListCard(),
-            const SizedBox(height: AppSpacing.lg),
-            Text('Invoices', style: tt.headlineSmall),
-            const SizedBox(height: AppSpacing.sm + 4),
-            if (client != null)
-              InvoiceTable(
-                invoices: ref.watch(myInvoicesProvider),
-                client: client,
-                onRetry: () => ref.invalidate(myInvoicesProvider),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 55, child: summary),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(flex: 45, child: termCard),
+                ],
               ),
+            ),
             const SizedBox(height: AppSpacing.lg),
+            ...priceList,
+            ...invoices,
             const ContactUsCard(dense: true),
           ],
         ),
@@ -120,8 +148,9 @@ class ClientSubscriptionScreen extends ConsumerWidget {
 
 // ------------------------------------------------------------ how to pay
 
-/// What is owed and how to pay it: EFT quoting the invoice reference, to
-/// the bank details set in Admin → Settings.
+/// What is owed and how to pay it: online (card, Instant EFT, Capitec Pay),
+/// or by EFT quoting the invoice reference, to the bank details set in
+/// Admin → Settings.
 class _PaymentPanel extends ConsumerWidget {
   const _PaymentPanel();
 
@@ -142,7 +171,8 @@ class _PaymentPanel extends ConsumerWidget {
           Expanded(
             child: Text(
               invoices.isEmpty
-                  ? 'Invoices are issued on the 1st of each month.'
+                  ? 'Your first invoice is issued when we collect your items, '
+                      'then monthly from that date.'
                   : 'You\'re all paid up — thank you.',
               style: light,
             ),
@@ -172,8 +202,41 @@ class _PaymentPanel extends ConsumerWidget {
           if (oldest.dueAt != null)
             Text('Due ${DateFormat('d MMM y').format(oldest.dueAt!)}',
                 style: light),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Pay by EFT using reference', style: light),
+          const SizedBox(height: AppSpacing.md),
+          if (isCheckoutReturn(Uri.base)) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.hourglass_top, size: 18, color: AppColors.sky),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'If you have just paid, we are confirming it — this '
+                    'page updates by itself, usually within a minute.',
+                    style: light,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (oldest.amount > 0) ...[
+            PayNowButton(invoice: oldest),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              open.length == 1
+                  ? 'Card, Instant EFT or Capitec Pay — secured by Paystack.'
+                  : 'Pays ${oldest.reference}. Card, Instant EFT or Capitec '
+                      'Pay — secured by Paystack.',
+              style: tt.bodySmall?.copyWith(color: AppColors.onNavyVariant),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          Text(
+              oldest.amount > 0
+                  ? 'Or pay by EFT using reference'
+                  : 'Pay by EFT using reference',
+              style: light),
           Row(
             children: [
               Flexible(
@@ -223,7 +286,7 @@ class _MonthlySummary extends ConsumerWidget {
     final units = bill.billableUnits;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,
@@ -261,16 +324,27 @@ class _MonthlySummary extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: [
+                    // Size under the name, so the name keeps the width on
+                    // a phone instead of truncating beside it.
                     Expanded(
-                      child: Text(
-                        unit.label.isEmpty ? unit.qrCodeId : unit.label,
-                        style: tt.bodyMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            unit.label.isEmpty ? unit.qrCodeId : unit.label,
+                            style: tt.bodyMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            prices.labelFor(unit.priceKey) ?? 'Being sized',
+                            style: tt.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
-                    Text(prices.labelFor(unit.priceKey) ?? 'Being sized',
-                        style: tt.bodySmall),
                     const SizedBox(width: AppSpacing.md),
                     SizedBox(
                       width: 72,
@@ -357,14 +431,16 @@ class _PriceListCard extends ConsumerWidget {
       for (final box in prices.activeBoxes)
         row(box.label, box.description, '${formatZar(box.monthlyZar)}/mo'),
     ]);
-    final pickups = section('PICKUP · ONCE-OFF PER COLLECTION', [
+    final pickups = section('TRANSPORT · PER TRIP', [
       for (final vehicle in prices.activeVehicles)
         row(vehicle.label, vehicle.description,
-            formatZar(vehicle.onceOffZar)),
+            '${formatZar(vehicle.tripZar)}/trip'),
+      Text('A pickup is two trips: the collection and your return delivery.',
+          style: tt.bodySmall),
     ]);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,

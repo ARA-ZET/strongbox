@@ -2,6 +2,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../constants/price_list.g.dart';
 import '../utils/timestamp_converter.dart';
 
 part 'price_catalog.freezed.dart';
@@ -47,7 +48,11 @@ class LooseItemPrice with _$LooseItemPrice {
       _$LooseItemPriceFromJson(json);
 }
 
-/// A pickup vehicle, charged once per collection.
+/// A pickup vehicle. [VehiclePrice.onceOffZar] is the price per trip admins
+/// set — shown everywhere as [VehicleTransport.tripZar] ("R650/trip"). A
+/// pickup charges [VehicleTransport.transportZar]: the collection and the
+/// client's return delivery, both paid at collection, listed as separate
+/// lines.
 @freezed
 class VehiclePrice with _$VehiclePrice {
   const factory VehiclePrice({
@@ -98,6 +103,39 @@ class PackingHelperPrice with _$PackingHelperPrice {
       _$PackingHelperPriceFromJson(json);
 }
 
+/// An item that is not on the list, charged per month by the volume the
+/// driver measures at pickup: [perM3Zar] × its cubic metres, and never less
+/// than [minMonthlyZar]. The `amendPickup` function does the pricing; this
+/// mirrors it for previews.
+@freezed
+class MeasuredItemPrice with _$MeasuredItemPrice {
+  const MeasuredItemPrice._();
+
+  const factory MeasuredItemPrice({
+    @Default('Other item (by size)') String label,
+    @JsonKey(name: 'desc') @Default('') String description,
+    @JsonKey(name: 'price') @Default(0) int perM3Zar,
+    @JsonKey(name: 'minMonthly') @Default(0) int minMonthlyZar,
+    @Default(true) bool active,
+  }) = _MeasuredItemPrice;
+
+  factory MeasuredItemPrice.fromJson(Map<String, dynamic> json) =>
+      _$MeasuredItemPriceFromJson(json);
+
+  /// Volume in m³ (2 decimals, at least 0.01) of [lengthCm] × [widthCm] ×
+  /// [heightCm].
+  static double volumeM3(int lengthCm, int widthCm, int heightCm) {
+    final hundredths = (lengthCm * widthCm * heightCm / 10000).round();
+    return (hundredths < 1 ? 1 : hundredths) / 100;
+  }
+
+  /// Monthly price of an item of [volume] m³, rounded up to the Rand.
+  int monthlyFor(double volume) {
+    final byVolume = (volume * perM3Zar - 1e-9).ceil();
+    return byVolume < minMonthlyZar ? minMonthlyZar : byVolume;
+  }
+}
+
 /// The live price list — `priceLists/{tenantId}`, edited by admins and read
 /// by the app and the website. Until an admin first saves, everyone uses
 /// the defaults in packages/pricing/pricing.json (`PriceList.catalog`).
@@ -113,6 +151,7 @@ class PriceCatalog with _$PriceCatalog {
     @Default([]) List<VehiclePrice> vehicles,
     @Default([]) List<SupplyPrice> supplies,
     @Default(PackingHelperPrice()) PackingHelperPrice packingHelper,
+    @Default(MeasuredItemPrice()) MeasuredItemPrice measuredItem,
     @NullableTimestampConverter() DateTime? updatedAt,
     String? updatedBy,
   }) = _PriceCatalog;
@@ -162,13 +201,29 @@ class PriceCatalog with _$PriceCatalog {
     return null;
   }
 
+  /// Whether an item that is not on the list can be added by its size.
+  bool get offersMeasured => measuredItem.active && measuredItem.perM3Zar > 0;
+
   /// Whether a packing helper can be booked.
   bool get offersHelper => packingHelper.active && packingHelper.hourlyZar > 0;
 
   int get boxFrom => _min(activeBoxes.map((b) => b.monthlyZar));
   int get looseItemFrom => _min(activeLooseItems.map((i) => i.monthlyZar));
-  int get pickupFrom => _min(activeVehicles.map((v) => v.onceOffZar));
+  /// Cheapest vehicle, per trip.
+  int get pickupFrom => _min(activeVehicles.map((v) => v.tripZar));
 
   static int _min(Iterable<int> prices) =>
       prices.isEmpty ? 0 : prices.reduce((a, b) => a < b ? a : b);
+}
+
+/// What a pickup charges for transport.
+extension VehicleTransport on VehiclePrice {
+  /// The price of one trip — what admins enter and what clients see.
+  int get tripZar => onceOffZar;
+
+  /// The collection to the facility and the return delivery later, both
+  /// charged when the pickup is booked: the one-way price ×
+  /// [PriceList.pickupTransportTrips]. Deliveries charge no transport.
+  /// Mirrors `transportZar()` in functions/src/booking.js.
+  int get transportZar => onceOffZar * PriceList.pickupTransportTrips;
 }

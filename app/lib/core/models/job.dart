@@ -29,6 +29,11 @@ class Job with _$Job {
     @Default(Address()) Address address,
     @Default([]) List<String> storageUnitIds,
     @Default([]) List<String> scannedUnitIds,
+
+    /// Pickup units the driver found weren't there to collect (the client
+    /// packed fewer than they booked). They are cancelled, never billed,
+    /// and no longer hold up the sign-off.
+    @Default([]) List<String> notCollectedUnitIds,
     @Default([]) List<String> itemIds,
     String? notes,
     String? driverNotes,
@@ -72,6 +77,11 @@ class Job with _$Job {
     /// on the client's next monthly invoice.
     @Default(0) int onceOffZar,
 
+    /// [onceOffZar] line by line — each transport trip at the per-trip
+    /// price, each supply, the helper — as the invoice shows it. Empty on
+    /// jobs booked before it existed; see [itemisedCharges].
+    @Default([]) List<ChargeLine> onceOffLines,
+
     /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
     String? invoicedIn,
     @NullableTimestampConverter() DateTime? confirmedAt,
@@ -109,13 +119,22 @@ class Job with _$Job {
   factory Job.fromFirestore(DocumentSnapshot doc) =>
       Job.fromJson({...doc.data()! as Map<String, dynamic>, 'id': doc.id});
 
+  /// The units this job actually moves: its manifest less anything marked
+  /// not collected.
+  List<String> get expectedUnitIds => notCollectedUnitIds.isEmpty
+      ? storageUnitIds
+      : [
+          for (final id in storageUnitIds)
+            if (!notCollectedUnitIds.contains(id)) id,
+        ];
+
   bool get allUnitsScanned =>
-      storageUnitIds.isNotEmpty &&
-      scannedUnitIds.toSet().containsAll(storageUnitIds);
+      expectedUnitIds.isNotEmpty &&
+      scannedUnitIds.toSet().containsAll(expectedUnitIds);
 
   bool get allUnitsReceived =>
-      storageUnitIds.isNotEmpty &&
-      receivedUnitIds.toSet().containsAll(storageUnitIds);
+      expectedUnitIds.isNotEmpty &&
+      receivedUnitIds.toSet().containsAll(expectedUnitIds);
 
   bool get allUnitsHandedOver =>
       storageUnitIds.isNotEmpty &&
@@ -125,6 +144,18 @@ class Job with _$Job {
   int get supplyItemCount =>
       supplies.fold(0, (total, s) => total + s.qty) +
       emptyBoxes.values.fold(0, (total, n) => total + n);
+
+  /// [onceOffLines] when they add up to [onceOffZar] (what the invoice
+  /// lists), else empty — the same check billing makes
+  /// (`itemisedLines` in functions/src/billing.js).
+  List<ChargeLine> get itemisedCharges {
+    if (onceOffLines.isEmpty ||
+        onceOffLines.any((l) => l.label.trim().isEmpty || l.amountZar < 0)) {
+      return const [];
+    }
+    final sum = onceOffLines.fold(0, (total, l) => total + l.amountZar);
+    return sum == onceOffZar ? onceOffLines : const [];
+  }
 }
 
 /// A timeline event on a job (jobs/{id}/events subcollection, doc 05).

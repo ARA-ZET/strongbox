@@ -86,7 +86,10 @@ ItemRepository itemRepository(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 SubscriptionRepository subscriptionRepository(Ref ref) =>
-    FirestoreSubscriptionRepository(ref.watch(firestoreProvider));
+    FirestoreSubscriptionRepository(
+      ref.watch(firestoreProvider),
+      ref.watch(firebaseFunctionsProvider),
+    );
 
 @Riverpod(keepAlive: true)
 PriceListRepository priceListRepository(Ref ref) =>

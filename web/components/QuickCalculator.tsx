@@ -196,8 +196,9 @@ export default function QuickCalculator({ prices }: { prices: Prices }) {
                     <span className="text-on-navy-variant text-sm">/mo</span>
                   </div>
                   <p className="text-xs text-on-navy-variant mt-4">
-                    Plus a once-off pickup from R{PICKUP_FROM}, depending on the
-                    vehicle your load needs.
+                    Plus transport from R{PICKUP_FROM} a trip, depending on the
+                    vehicle your load needs: one trip to collect, one to bring
+                    everything back.
                   </p>
                 </div>
                 <div className="space-y-3 mt-8">

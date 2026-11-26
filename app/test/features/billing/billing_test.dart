@@ -9,13 +9,24 @@ import 'package:strong_box/core/models/invoice.dart';
 import 'package:strong_box/core/theme/app_theme.dart';
 import 'package:strong_box/features/auth/providers/auth_provider.dart';
 import 'package:strong_box/features/billing/providers/billing_providers.dart';
+import 'package:strong_box/core/errors/app_exception.dart';
 import 'package:strong_box/features/billing/widgets/invoice_table.dart';
+import 'package:strong_box/features/billing/widgets/pay_online.dart';
 import 'package:strong_box/repositories/repository_providers.dart';
 import 'package:strong_box/repositories/subscription_repository.dart';
 
 class _FakeBillingRepository implements SubscriptionRepository {
   final paid = <(String, String, String?)>[];
   final voided = <(String, String, String)>[];
+  final started = <(String, String?)>[];
+  Object? startError;
+
+  @override
+  Future<Uri> startPayment(Invoice invoice, {String? returnUrl}) async {
+    started.add((invoice.id, returnUrl));
+    if (startError != null) throw startError!;
+    return Uri.parse('https://checkout.paystack.com/test');
+  }
 
   @override
   Stream<List<Invoice>> watchInvoices(String tenantId, String clientId) =>
@@ -124,13 +135,74 @@ void main() {
           .voidInvoice(invoice, 'Billed in error');
       expect(repo.voided, [('inv-1', 'admin-1', 'Billed in error')]);
     });
+
+    test('starting a payment returns the checkout and settles nothing',
+        () async {
+      final checkout = await container
+          .read(invoiceActionsProvider.notifier)
+          .startPayment(invoice, returnUrl: 'https://app.strongbox.co.za/x');
+      expect(checkout.host, 'checkout.paystack.com');
+      expect(repo.started, [('inv-1', 'https://app.strongbox.co.za/x')]);
+      expect(repo.paid, isEmpty);
+    });
+
+    test('a checkout that cannot be opened surfaces its message', () async {
+      repo.startError = const AppException(
+          code: 'failed-precondition',
+          message: 'This invoice is no longer open.');
+      await expectLater(
+        container.read(invoiceActionsProvider.notifier).startPayment(invoice),
+        throwsA(isA<AppException>()
+            .having((e) => e.message, 'message', contains('no longer open'))),
+      );
+    });
+  });
+
+  group('checkout return address', () {
+    test('is the current page without its query', () {
+      expect(
+        checkoutReturnUrl(Uri.parse(
+            'https://app.strongbox.co.za/client/subscription?reference=old')),
+        'https://app.strongbox.co.za/client/subscription',
+      );
+      expect(
+        checkoutReturnUrl(
+            Uri.parse('http://localhost:5000/client/subscription')),
+        'http://localhost:5000/client/subscription',
+      );
+    });
+
+    test('keeps a hash route but not its query', () {
+      expect(
+        checkoutReturnUrl(Uri.parse('https://app.strongbox.co.za/'
+            '?trxref=old#/client/subscription?reference=old')),
+        'https://app.strongbox.co.za/#/client/subscription',
+      );
+    });
+
+    test('a return from the checkout is recognised either way', () {
+      expect(
+          isCheckoutReturn(Uri.parse(
+              'https://app.strongbox.co.za/client/subscription?trxref=a&reference=a')),
+          isTrue);
+      expect(
+          isCheckoutReturn(Uri.parse(
+              'https://app.strongbox.co.za/#/client/subscription?reference=a')),
+          isTrue);
+      expect(
+          isCheckoutReturn(
+              Uri.parse('https://app.strongbox.co.za/client/subscription')),
+          isFalse);
+    });
   });
 
   group('InvoiceTable', () {
     setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
     Future<_FakeBillingRepository> pump(WidgetTester tester,
-        {required bool canSettle, PaymentStatus status = PaymentStatus.open}) async {
+        {required bool canSettle,
+        bool canPay = false,
+        PaymentStatus status = PaymentStatus.open}) async {
       final repo = _FakeBillingRepository();
       final invoice = Invoice.fromJson(
           {..._functionDoc(), 'id': 'inv-1', 'status': status.name});
@@ -149,6 +221,7 @@ void main() {
               invoices: AsyncData([invoice]),
               client: _client,
               canSettle: canSettle,
+              canPay: canPay,
             ),
           ),
         ),
@@ -161,6 +234,27 @@ void main() {
       expect(find.text('Storage — November 2026'), findsOneWidget);
       expect(find.text('INV-202611-ABC123'), findsOneWidget);
       expect(find.text('R490.00'), findsOneWidget);
+    });
+
+    testWidgets('a client can pay an open invoice online from its menu',
+        (tester) async {
+      final repo = await pump(tester, canSettle: false, canPay: true);
+      await tester.tap(find.byTooltip('Invoice actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark paid…'), findsNothing);
+      await tester.tap(find.text('Pay online'));
+      await tester.pump();
+      expect(repo.started.single.$1, 'inv-1');
+      expect(repo.paid, isEmpty);
+    });
+
+    testWidgets('a settled invoice offers no online payment', (tester) async {
+      await pump(tester,
+          canSettle: false, canPay: true, status: PaymentStatus.paid);
+      await tester.tap(find.byTooltip('Invoice actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay online'), findsNothing);
+      expect(find.text('Download PDF'), findsOneWidget);
     });
 
     testWidgets('clients can only download', (tester) async {

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { planBooking, catalogFrom, MAX_UNITS } = require("../src/booking");
+const { planBooking, catalogFrom, MAX_UNITS, PICKUP_TRANSPORT_TRIPS } =
+  require("../src/booking");
 
 const catalog = {
   boxes: [
@@ -41,6 +42,14 @@ test("one unit per item, priced from the server's list", () => {
   assert.equal(plan.monthlyZar, 195 * 2 + 295 + 150);
   assert.equal(plan.vehicle.onceOffZar, 250);
   assert.equal(plan.address.country, "ZA");
+});
+
+test("transport covers the collection and the return delivery", () => {
+  assert.equal(PICKUP_TRANSPORT_TRIPS, 2);
+  const plan = planBooking(base, catalog, NOW);
+  assert.equal(plan.vehicle.onceOffZar, 250); // the one-way price
+  assert.equal(plan.transportZar, 500);
+  assert.equal(plan.onceOffZar, 500); // no supplies or helper in [base]
 });
 
 test("prices in the request are ignored", () => {
@@ -94,7 +103,17 @@ test("supplies and packing help are priced as once-off charges", () => {
   assert.deepEqual(plan.supplies,
       [{ id: "bubble-wrap", label: "Bubble wrap", qty: 3, unitZar: 50 }]);
   assert.equal(plan.helperZar, 500);
-  assert.equal(plan.onceOffZar, 250 + 150 + 500);
+  // Transport: the R250 vehicle there and back (collection + return).
+  assert.equal(plan.onceOffZar, 250 * 2 + 150 + 500);
+  // The invoice lists each trip at the per-trip price, then the extras.
+  assert.deepEqual(plan.onceOffLines, [
+    { label: "Collection · Bakkie", amountZar: 250 },
+    { label: "Return delivery · Bakkie", amountZar: 250 },
+    { label: "Bubble wrap × 3", amountZar: 150 },
+    { label: "Packing helper · 2 h", amountZar: 500 },
+  ]);
+  assert.equal(plan.onceOffLines.reduce((sum, l) => sum + l.amountZar, 0),
+      plan.onceOffZar);
   assert.equal(plan.supplyDrop, null); // Path B: brought on the day
   rejects({ helperHours: 1 }, /minimum of 2 hours/);
   rejects({ helperHours: 2.5 }, /whole hours/);

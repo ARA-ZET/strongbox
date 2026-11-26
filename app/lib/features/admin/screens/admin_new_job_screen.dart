@@ -884,7 +884,7 @@ class _ConfirmStep extends ConsumerWidget {
         selected.map((unit) => unit.copyWith(status: StorageStatus.inStorage)),
         prices);
     final pickup = draft.type == JobType.pickup;
-    final vehicleFees = prices.activeVehicles.map((v) => v.onceOffZar).toList()
+    final vehicleFees = prices.activeVehicles.map((v) => v.tripZar).toList()
       ..sort();
 
     final overview = Column(
@@ -1075,7 +1075,7 @@ class _ConfirmStep extends ConsumerWidget {
                   storage.monthlyZar, textTheme),
               if (pickup && vehicleFees.isNotEmpty)
                 _feeRow(
-                    'Pickup (once-off, by vehicle)',
+                    'Transport per trip (collection + return = 2)',
                     vehicleFees.first,
                     textTheme,
                     upTo: vehicleFees.last),
@@ -1088,7 +1088,8 @@ class _ConfirmStep extends ConsumerWidget {
                     style: textTheme.bodySmall),
               ],
               const SizedBox(height: 6),
-              Text('From the price list. Storage is invoiced on the 1st.',
+              Text('From the price list. Storage is invoiced when the client signs '
+                  'for the pickup, then monthly.',
                   style: textTheme.bodySmall),
             ],
           ),

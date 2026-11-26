@@ -46,6 +46,18 @@ Map<String, dynamic> _$$SupplyLineImplToJson(_$SupplyLineImpl instance) =>
       'unitZar': instance.unitZar,
     };
 
+_$ChargeLineImpl _$$ChargeLineImplFromJson(Map<String, dynamic> json) =>
+    _$ChargeLineImpl(
+      label: json['label'] as String? ?? '',
+      amountZar: (json['amountZar'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$$ChargeLineImplToJson(_$ChargeLineImpl instance) =>
+    <String, dynamic>{
+      'label': instance.label,
+      'amountZar': instance.amountZar,
+    };
+
 _$NotificationPrefsImpl _$$NotificationPrefsImplFromJson(
         Map<String, dynamic> json) =>
     _$NotificationPrefsImpl(

@@ -21,6 +21,7 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
     looseItems: LOOSE_ITEMS,
     supplies: SUPPLIES,
     packingHelper: HELPER,
+    transportTrips: TRIPS,
   } = prices;
   const [boxes, setBoxes] = useState<Record<string, number>>(
     Object.fromEntries(BOX_TYPES.map((b) => [b.id, 0]))
@@ -87,7 +88,8 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
   const looseTotal = selectedLoose.reduce((s, i) => s + loose[i.id] * i.price, 0);
   const monthlyTotal = boxTotal + looseTotal;
   const vehicle = VEHICLES.find((v) => v.id === vehicleId) ?? VEHICLES[0];
-  const onceOffTotal = vehicle.price + suppliesTotal + helperTotal;
+  // Both trips are paid at collection; the summary lists them separately.
+  const onceOffTotal = vehicle.price * TRIPS + suppliesTotal + helperTotal;
   const registerHref = `${APP_URL}/register${quoteQuery({
     boxes,
     loose,
@@ -312,7 +314,7 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                     </span>
                     <p className="font-body-strong text-sm text-navy-deep">{v.label}</p>
                     <p className="text-xs text-on-surface-variant">{v.desc}</p>
-                    <p className="text-xs font-bold text-navy-deep mt-1">R{v.price} once-off</p>
+                    <p className="text-xs font-bold text-navy-deep mt-1">R{v.price} per trip</p>
                   </div>
                 </label>
               ))}
@@ -344,10 +346,22 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
               {monthlyTotal === 0 && (
                 <p className="text-on-navy-variant/60 text-sm italic">No items selected yet.</p>
               )}
-              {(selectedSupplies.length > 0 || helperHours > 0) && (
-                <p className="pt-2 text-label-caps text-on-navy-variant uppercase tracking-widest text-xs">
-                  Once-off
-                </p>
+              <p className="pt-2 text-label-caps text-on-navy-variant uppercase tracking-widest text-xs">
+                Once-off
+              </p>
+              <div className="flex justify-between text-on-navy-variant">
+                <span>Collection · {vehicle.label}</span>
+                <span className="font-bold text-surface-white">
+                  R{vehicle.price.toLocaleString("en-ZA")}
+                </span>
+              </div>
+              {TRIPS > 1 && (
+                <div className="flex justify-between text-on-navy-variant">
+                  <span>Return delivery · {vehicle.label}</span>
+                  <span className="font-bold text-surface-white">
+                    R{(vehicle.price * (TRIPS - 1)).toLocaleString("en-ZA")}
+                  </span>
+                </div>
               )}
               {selectedSupplies.map((s) => (
                 <div key={s.id} className="flex justify-between text-on-navy-variant">

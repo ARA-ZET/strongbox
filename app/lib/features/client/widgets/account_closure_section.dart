@@ -9,6 +9,7 @@ import '../../../core/models/client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/account_closure.dart';
 import '../../../core/widgets/closure_checklist.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -108,7 +109,7 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.statusPastDueBg,
         borderRadius: AppRadius.md,
@@ -179,7 +180,7 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.statusErrorBg,
         borderRadius: AppRadius.md,

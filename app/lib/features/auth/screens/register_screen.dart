@@ -224,8 +224,9 @@ class _MarketingPanel extends ConsumerWidget {
             _FeatureBullet(
               icon: Icons.local_shipping_outlined,
               title: 'We collect',
-              description: 'From your door, anywhere in Cape Town. Pickup '
-                  'from ${formatZar(prices.pickupFrom)} once-off.',
+              description: 'From your door, anywhere in Cape Town. '
+                  'Transport from ${formatZar(prices.pickupFrom)} a trip: '
+                  'one to collect, one to bring it back.',
             ),
             const SizedBox(height: 24),
             _FeatureBullet(

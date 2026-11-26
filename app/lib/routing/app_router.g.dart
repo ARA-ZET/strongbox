@@ -6,7 +6,7 @@ part of 'app_router.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$appRouterHash() => r'2620214502a502c9342eb93bdcbbcec6a4188675';
+String _$appRouterHash() => r'51b1ea4270d73051fc3b3fd37a86af95d481d29f';
 
 /// App router. Redirect rules:
 /// - Signed-out visitors land on /login, which links out to the website

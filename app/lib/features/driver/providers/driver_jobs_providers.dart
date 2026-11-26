@@ -128,8 +128,16 @@ enum ScanStep {
 
   /// Units already done for this step.
   List<String> doneOn(Job job) => switch (this) {
-        ScanStep.collect || ScanStep.load => job.scannedUnitIds,
-        ScanStep.receive => job.receivedUnitIds,
+        // Not-collected units need no scan at the door or at the facility.
+        ScanStep.collect => [
+            ...job.scannedUnitIds,
+            ...job.notCollectedUnitIds,
+          ],
+        ScanStep.load => job.scannedUnitIds,
+        ScanStep.receive => [
+            ...job.receivedUnitIds,
+            ...job.notCollectedUnitIds,
+          ],
         ScanStep.handOver => job.handedOverUnitIds,
       };
 }
@@ -170,6 +178,12 @@ class DriverJobActions extends _$DriverJobActions {
 
   Future<void> markArrived(Job job) => _run(() =>
       ref.read(jobRepositoryProvider).markArrived(job, actorId: _actorId));
+
+  /// A booked item that isn't there to collect (the client packed fewer
+  /// than they booked): cancelled, so the pickup can still be signed off.
+  Future<void> markNotCollected(Job job, String unitId) => _run(() => ref
+      .read(jobRepositoryProvider)
+      .markNotCollected(job, unitId, actorId: _actorId));
 
   /// Records a scanned [unitId] for [step] on [job] (re-read so the
   /// manifest and step are current).

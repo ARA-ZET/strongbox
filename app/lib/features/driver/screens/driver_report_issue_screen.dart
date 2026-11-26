@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/photo_upload_zone.dart';
 import '../../../core/enums/app_enums.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../providers/issue_report_providers.dart';
 
 /// Maintenance & support report form. Design:
@@ -66,9 +67,7 @@ class _DriverReportIssueScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Report submitted')),
         );
-        context.go(widget.jobId == null
-            ? '/driver/account'
-            : '/driver/jobs/${widget.jobId}');
+        _leave();
       }
     } catch (error) {
       if (mounted) {
@@ -80,6 +79,18 @@ class _DriverReportIssueScreenState
     }
   }
 
+  /// Back to where the report was started: pop, or open the job / account
+  /// when this page was opened from a link.
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(widget.jobId == null
+          ? '/driver/account'
+          : '/driver/jobs/${widget.jobId}');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
@@ -87,10 +98,7 @@ class _DriverReportIssueScreenState
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/driver/account'),
-        ),
+        leading: PageBackButton(onPressed: _leave),
         title: const Text('Report Issue'),
       ),
       body: ListView(
@@ -131,7 +139,8 @@ class _DriverReportIssueScreenState
           const SizedBox(height: 8),
           PhotoUploadZone(
             photos: _photos,
-            label: 'Add photos of the issue',
+            label: 'Tap to photograph the issue',
+            cameraOnly: true,
             onPhotosSelected: (bytes) =>
                 setState(() => _photos = [..._photos, ...bytes]),
           ),

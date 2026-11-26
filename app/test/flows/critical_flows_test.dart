@@ -510,6 +510,112 @@ void main() {
     await expectLater(jobs.signOff(job, 'sig', actorId: 'driver-1'),
         throwsA(isA<AppException>()));
   });
+
+  test('a short pickup: an item that is not there is written off, and the '
+      'rest is signed for and received', () async {
+    await seedJob('job-1', {
+      'type': 'pickup',
+      'source': 'quote',
+      'status': 'assigned',
+      'driverId': 'driver-1',
+    });
+    await seedUnits(StorageStatus.pendingPickup, jobId: 'job-1');
+    final driver = containerFor('driver-1');
+    final actions = driver.read(driverJobActionsProvider.notifier);
+    final jobs = driver.read(jobRepositoryProvider);
+    Future<Job> job() async => (await jobs.getJob('job-1'))!;
+
+    await actions.startJob(await job());
+    await actions.markArrived(await job());
+    await actions.confirmUnit('job-1', 'u1', step: ScanStep.collect);
+    // Without it the pickup could never be signed off.
+    expect((await job()).allUnitsScanned, isFalse);
+    expect(scanStepFor(await job()), ScanStep.collect);
+
+    await actions.markNotCollected(await job(), 'u2');
+    final short = await job();
+    expect(short.notCollectedUnitIds, ['u2']);
+    expect(short.expectedUnitIds, ['u1']);
+    expect(short.allUnitsScanned, isTrue);
+    expect(scanStepFor(short), isNull); // nothing left to scan
+    // Cancelled, so it is never billed; and off the job.
+    expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'cancelled'});
+    expect((await unitData('u2'))['jobId'], isNull);
+    // What is already on the truck can't be written off.
+    await expectLater(actions.markNotCollected(await job(), 'u1'),
+        throwsA(isA<AppException>()));
+
+    await actions.completeJob(await job(), Uint8List.fromList([1]));
+    expect((await job()).status, JobStatus.collected);
+    // Receiving the one unit that came back completes the job.
+    await actions.confirmUnit('job-1', 'u1', step: ScanStep.receive);
+    expect((await job()).status, JobStatus.completed);
+    expect(await unitStatuses(), {'u1': 'inStorage', 'u2': 'cancelled'});
+  });
+
+  test("an admin can't dispatch a job the client cancelled moments ago",
+      () async {
+    await seedJob('job-1', {'type': 'pickup', 'source': 'quote'});
+    await seedUnits(StorageStatus.pendingPickup, jobId: 'job-1');
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+    final stale = (await jobs.getJob('job-1'))!; // still on the admin's screen
+
+    // What cancelOrder writes server-side.
+    await db.collection('jobs').doc('job-1').update(
+        {'status': 'cancelled', 'cancelledBy': 'client'});
+    for (final id in ['u1', 'u2']) {
+      await db.collection('storageUnits').doc(id)
+          .update({'status': 'cancelled', 'jobId': null});
+    }
+
+    await expectLater(
+      jobs.assignDriver(stale, 'driver-1', actorId: 'admin-1'),
+      throwsA(isA<AppException>()
+          .having((e) => e.message, 'message', contains('cancelled'))),
+    );
+    final job = (await jobs.getJob('job-1'))!;
+    expect(job.status, JobStatus.cancelled); // not brought back to life
+    expect(job.driverId, isNull);
+    expect(await unitStatuses(), {'u1': 'cancelled', 'u2': 'cancelled'});
+  });
+
+  test('cancelling a delivery that is under way brings its units back to '
+      'storage', () async {
+    await seedJob('job-1', {
+      'type': 'delivery',
+      'status': 'inProgress',
+      'driverId': 'driver-1',
+      'scannedUnitIds': ['u1'],
+    });
+    await seedUnits(StorageStatus.pendingDelivery, jobId: 'job-1');
+    // u1 is already scanned onto the truck.
+    await db.collection('storageUnits').doc('u1')
+        .update({'status': 'inTransit'});
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+
+    await jobs.cancel((await jobs.getJob('job-1'))!, actorId: 'admin-1');
+
+    expect((await jobs.getJob('job-1'))!.status, JobStatus.cancelled);
+    expect(await unitStatuses(), {'u1': 'inStorage', 'u2': 'inStorage'});
+    expect((await unitData('u1'))['jobId'], isNull);
+  });
+
+  test("a job the client has signed for can't be cancelled", () async {
+    await seedJob('job-1', {'type': 'pickup', 'source': 'quote'});
+    await seedUnits(StorageStatus.inTransit, jobId: 'job-1');
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+    final stale = (await jobs.getJob('job-1'))!; // not started, on screen
+
+    await db.collection('jobs').doc('job-1').update({'status': 'collected'});
+
+    await expectLater(jobs.cancel(stale, actorId: 'admin-1'),
+        throwsA(isA<AppException>()));
+    expect((await jobs.getJob('job-1'))!.status, JobStatus.collected);
+    expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'inTransit'});
+  });
 }
 
 /// The requestDelivery callable stand-in: records what the client sent.

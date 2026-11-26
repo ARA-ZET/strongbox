@@ -291,7 +291,7 @@ export function regionServiceJsonLd(region: Region, boxFrom: number) {
 
 /**
  * The service itself, with the box tiers as offers. Prices are the monthly
- * storage rate; the one-off collection fee is quoted separately and is
+ * storage rate; the once-off transport fee is quoted separately and is
  * deliberately not folded in here.
  */
 export function serviceJsonLd(boxes: readonly BoxType[]) {

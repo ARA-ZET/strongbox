@@ -8,8 +8,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/job.dart';
+import '../../../core/widgets/mobile_page.dart';
+import '../../../core/widgets/segmented_tabs.dart';
 import '../../admin/providers/clients_providers.dart';
 import '../providers/driver_jobs_providers.dart';
+import '../utils/job_address.dart';
+import '../widgets/driver_shell.dart';
 
 /// Driver's daily job list. Design: driver_portal_jobs/screen.png.
 class DriverJobsScreen extends ConsumerStatefulWidget {
@@ -31,25 +35,24 @@ class _DriverJobsScreenState extends ConsumerState<DriverJobsScreen> {
     final clientNames = ref.watch(clientNamesProvider);
     final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return MobilePage(
+      title: 'Jobs',
+      largeTitle: true,
+      actions: const [DriverNotificationBell()],
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Scan a label',
         backgroundColor: AppColors.accent,
         foregroundColor: AppColors.onAccent,
-        onPressed: () => context.go('/driver/scan'),
+        onPressed: () => context.push('/driver/scan'),
         child: const Icon(Icons.qr_code_scanner),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Active Jobs', style: textTheme.displaySmall),
-          const SizedBox(height: 4),
-          Text('Your assigned pickups and deliveries.',
-              style: textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: 16),
-          _SegToggle(
-            today: _today,
+          SegmentedTabs<bool>(
+            segments: const [(true, 'Today'), (false, 'Upcoming')],
+            selected: _today,
             onChanged: (value) => setState(() => _today = value),
           ),
           const SizedBox(height: 16),
@@ -90,70 +93,14 @@ class _DriverJobsScreenState extends ConsumerState<DriverJobsScreen> {
       );
     }
 
-    final children = <Widget>[];
-    for (final (index, job) in jobs.indexed) {
-      children.add(_JobCard(
-        job: job,
-        stopNumber: index + 1,
-        clientName: clientNames[job.clientId] ?? 'Client',
-      ));
-      // Warehouse-sync promo between the first two cards, matching the design.
-      if (index == 0 && jobs.length > 1) {
-        children.add(const _ScanPromoCard());
-      }
-    }
-    return Column(children: children);
-  }
-}
-
-class _SegToggle extends StatelessWidget {
-  const _SegToggle({required this.today, required this.onChanged});
-
-  final bool today;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          _segButton(context, 'Today', today, () => onChanged(true)),
-          _segButton(context, 'Upcoming', !today, () => onChanged(false)),
-        ],
-      ),
-    );
-  }
-
-  Widget _segButton(
-      BuildContext context, String label, bool active, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? AppColors.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: active ? const [AppTheme.cardShadow] : null,
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: active
-                      ? AppColors.navy
-                      : AppColors.textSecondary,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                ),
-          ),
+    return Column(children: [
+      for (final (index, job) in jobs.indexed)
+        _JobCard(
+          job: job,
+          stopNumber: index + 1,
+          clientName: clientNames[job.clientId] ?? 'Client',
         ),
-      ),
-    );
+    ]);
   }
 }
 
@@ -180,18 +127,25 @@ class _JobCard extends ConsumerWidget {
     final pickup = job.type == JobType.pickup;
     final inProgress = job.status == JobStatus.inProgress;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [AppTheme.cardShadow],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.go('/driver/jobs/${job.id}'),
-        child: Column(
+    final address = jobAddressLine(job);
+
+    // Fill and shadow on the Ink, under the InkWell, so the press shows.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          // Over the list, so back returns to it as it was.
+          onTap: () => context.push('/driver/jobs/${job.id}'),
+          child: Ink(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [AppTheme.cardShadow],
+            ),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -237,9 +191,11 @@ class _JobCard extends ConsumerWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    job.notes?.isNotEmpty == true
-                        ? job.notes!
-                        : 'Tap for manifest and address',
+                    address.isNotEmpty
+                        ? address
+                        : job.notes?.isNotEmpty == true
+                            ? job.notes!
+                            : 'Address on the job',
                     style: tt.bodyMedium
                         ?.copyWith(color: AppColors.textSecondary),
                     maxLines: 1,
@@ -268,13 +224,16 @@ class _JobCard extends ConsumerWidget {
                     backgroundColor: AppColors.navy,
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: () => _openMaps(clientName),
+                  onPressed: () =>
+                      _openMaps(address.isEmpty ? clientName : address),
                   icon: const Icon(Icons.navigation_outlined, size: 18),
                   label: const Text('Start Navigation'),
                 ),
               ),
             ],
           ],
+        ),
+          ),
         ),
       ),
     );
@@ -309,50 +268,6 @@ class _DriverStatusChip extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label, style: tt.bodySmall?.copyWith(color: color)),
       ],
-    );
-  }
-}
-
-class _ScanPromoCard extends StatelessWidget {
-  const _ScanPromoCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: AppColors.accent,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.qr_code_scanner,
-                color: AppColors.onAccent),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ready to scan?',
-                    style: tt.titleMedium?.copyWith(color: Colors.white)),
-                Text('Sync with the warehouse in one tap.',
-                    style: tt.bodySmall?.copyWith(color: Colors.white70)),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

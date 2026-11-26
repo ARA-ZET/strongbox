@@ -53,15 +53,17 @@ class OrderTile extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm + 4),
+      // The fill lives on the Ink with the shadow: a shadow drawn over a
+      // fill-less Ink shows through the card and greys it out.
       child: Material(
-        color: AppColors.surface,
-        borderRadius: AppRadius.md,
+        type: MaterialType.transparency,
         child: InkWell(
           borderRadius: AppRadius.md,
           onTap: () => context.go('/client/orders/${job.id}'),
           child: Ink(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: const BoxDecoration(
+              color: AppColors.surface,
               borderRadius: AppRadius.md,
               boxShadow: AppShadow.card,
             ),
@@ -77,11 +79,20 @@ class OrderTile extends ConsumerWidget {
                   child: Icon(icon, color: fg),
                 ),
                 const SizedBox(width: AppSpacing.sm + 4),
+                // Title gets the full width; the status chip sits under the
+                // text (beside the title, long statuses pushed it onto two
+                // lines; in its own column the date lines truncated).
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(orderTitle(job), style: tt.titleMedium),
+                      Text(
+                        orderTitle(job),
+                        style: tt.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         when,
                         style: tt.bodySmall,
@@ -97,24 +108,19 @@ class OrderTile extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: AppSpacing.sm),
+                      StatusChip(
+                        status: job.status.name,
+                        label: orderStatusLabel(job),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    StatusChip(
-                      status: job.status.name,
-                      label: orderStatusLabel(job),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    const Icon(
-                      Icons.chevron_right,
-                      color: AppColors.textHint,
-                      size: 20,
-                    ),
-                  ],
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.textHint,
+                  size: 20,
                 ),
               ],
             ),

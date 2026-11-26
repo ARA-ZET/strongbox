@@ -12,17 +12,21 @@ import 'view_as.dart';
 
 /// Navigation entry shared between sidebar, bottom nav and the More drawer.
 class _NavItem {
-  const _NavItem(this.label, this.icon, this.route);
+  const _NavItem(this.label, this.icon, this.route, {this.shortLabel});
 
   final String label;
   final IconData icon;
   final String route;
+
+  /// Bottom-nav label on phones, where five tabs get ~78px each.
+  final String? shortLabel;
 }
 
 const _mainNav = [
   _NavItem('Dashboard', Icons.grid_view_outlined, '/admin/dashboard'),
   _NavItem('Inventory', Icons.inventory_2_outlined, '/admin/inventory'),
-  _NavItem('Job Tracking', Icons.local_shipping_outlined, '/admin/jobs'),
+  _NavItem('Job Tracking', Icons.local_shipping_outlined, '/admin/jobs',
+      shortLabel: 'Jobs'),
   _NavItem('Fleet', Icons.directions_car_outlined, '/admin/fleet'),
   _NavItem('Clients', Icons.group_outlined, '/admin/clients'),
   _NavItem('Reports', Icons.bar_chart_outlined, '/admin/reports'),
@@ -74,6 +78,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 onViewAs: () => ViewAsDialog.show(context),
                 onLogout: _logout,
               ),
+        appBar: desktop ? null : _buildMobileBar(),
         bottomNavigationBar: desktop ? null : _buildBottomNav(),
         body: desktop
             ? Row(
@@ -217,6 +222,28 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     );
   }
 
+  // ------------------------------------------------------------- mobile bar
+
+  /// Slim top bar on phones, like the client and driver portals: logo, Quick
+  /// Scan and notifications (the desktop sidebar / top bar hold these).
+  PreferredSizeWidget _buildMobileBar() {
+    return AppBar(
+      automaticallyImplyLeading: false,
+      titleSpacing: 16,
+      title: const BrandLogo(fontSize: 20),
+      actions: [
+        IconButton(
+          tooltip: 'Quick Scan',
+          icon: const Icon(Icons.qr_code_scanner,
+              color: AppColors.textSecondary),
+          onPressed: _openQuickScan,
+        ),
+        _BellButton(onPressed: () => context.go('/admin/notifications')),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
   // ------------------------------------------------------------- bottom nav
 
   Widget _buildBottomNav() {
@@ -239,7 +266,8 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       },
       destinations: [
         for (final item in tabs)
-          NavigationDestination(icon: Icon(item.icon), label: item.label),
+          NavigationDestination(
+              icon: Icon(item.icon), label: item.shortLabel ?? item.label),
         const NavigationDestination(
             icon: Icon(Icons.menu), label: 'More'),
       ],

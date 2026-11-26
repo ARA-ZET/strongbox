@@ -9,6 +9,10 @@ import '../models/price_catalog.dart';
 class PriceList {
   PriceList._();
 
+  /// Trips a pickup's transport covers: the collection and the return
+  /// delivery. Vehicle prices are one-way; a pickup charges this many.
+  static const pickupTransportTrips = 2;
+
   static const catalog = PriceCatalog(
     boxes: [
       BoxPrice(id: 'small', label: 'Small Box (45L)', description: 'Documents, books, small tech', monthlyZar: 195),
@@ -89,5 +93,6 @@ class PriceList {
       SupplyPrice(id: 'tape', label: 'Packing tape', description: '48 mm roll', onceOffZar: 25),
     ],
     packingHelper: PackingHelperPrice(label: 'Packing helper', description: 'A professional packer helps you pack, wrap and label on pickup day', hourlyZar: 250, minHours: 2),
+    measuredItem: MeasuredItemPrice(label: 'Other item (by size)', description: 'Anything not on the list — measured at pickup and charged by volume', perM3Zar: 200, minMonthlyZar: 75),
   );
 }

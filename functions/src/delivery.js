@@ -13,6 +13,7 @@ const logger = require("firebase-functions/logger");
 
 const { COL } = require("./constants");
 const { sastDay } = require("./booking");
+const { orderingClient } = require("./store");
 
 const WINDOWS = new Set(["morning", "afternoon", "evening"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -77,21 +78,7 @@ function planDelivery(data, now) {
 function createDelivery(db) {
   /** data: { unitIds, date (ISO), timeWindow, address, notes? } → { jobId } */
   async function requestDelivery(request) {
-    const uid = request.auth && request.auth.uid;
-    if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-    const user = await db.collection(COL.users).doc(uid).get();
-    if (!user.exists || user.get("role") !== "client" ||
-      !user.get("clientId")) {
-      throw new HttpsError("permission-denied",
-          "Deliveries are requested from a client account.");
-    }
-    const clientId = user.get("clientId");
-    const tenantId = user.get("tenantId");
-    const client = await db.collection(COL.clients).doc(clientId).get();
-    if (client.exists && client.get("subscriptionStatus") === "cancelled") {
-      throw new HttpsError("failed-precondition",
-          "This account is closed — contact us to reopen it.");
-    }
+    const { uid, clientId, tenantId } = await orderingClient(db, request);
 
     const plan = planDelivery(request.data || {}, new Date());
     const jobRef = db.collection(COL.jobs).doc();

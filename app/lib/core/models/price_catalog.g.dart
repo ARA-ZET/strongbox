@@ -107,6 +107,26 @@ Map<String, dynamic> _$$PackingHelperPriceImplToJson(
       'active': instance.active,
     };
 
+_$MeasuredItemPriceImpl _$$MeasuredItemPriceImplFromJson(
+        Map<String, dynamic> json) =>
+    _$MeasuredItemPriceImpl(
+      label: json['label'] as String? ?? 'Other item (by size)',
+      description: json['desc'] as String? ?? '',
+      perM3Zar: (json['price'] as num?)?.toInt() ?? 0,
+      minMonthlyZar: (json['minMonthly'] as num?)?.toInt() ?? 0,
+      active: json['active'] as bool? ?? true,
+    );
+
+Map<String, dynamic> _$$MeasuredItemPriceImplToJson(
+        _$MeasuredItemPriceImpl instance) =>
+    <String, dynamic>{
+      'label': instance.label,
+      'desc': instance.description,
+      'price': instance.perM3Zar,
+      'minMonthly': instance.minMonthlyZar,
+      'active': instance.active,
+    };
+
 _$PriceCatalogImpl _$$PriceCatalogImplFromJson(Map<String, dynamic> json) =>
     _$PriceCatalogImpl(
       boxes: (json['boxes'] as List<dynamic>?)
@@ -137,6 +157,10 @@ _$PriceCatalogImpl _$$PriceCatalogImplFromJson(Map<String, dynamic> json) =>
           ? const PackingHelperPrice()
           : PackingHelperPrice.fromJson(
               json['packingHelper'] as Map<String, dynamic>),
+      measuredItem: json['measuredItem'] == null
+          ? const MeasuredItemPrice()
+          : MeasuredItemPrice.fromJson(
+              json['measuredItem'] as Map<String, dynamic>),
       updatedAt: const NullableTimestampConverter().fromJson(json['updatedAt']),
       updatedBy: json['updatedBy'] as String?,
     );
@@ -150,6 +174,7 @@ Map<String, dynamic> _$$PriceCatalogImplToJson(_$PriceCatalogImpl instance) =>
       'vehicles': instance.vehicles.map((e) => e.toJson()).toList(),
       'supplies': instance.supplies.map((e) => e.toJson()).toList(),
       'packingHelper': instance.packingHelper.toJson(),
+      'measuredItem': instance.measuredItem.toJson(),
       'updatedAt':
           const NullableTimestampConverter().toJson(instance.updatedAt),
       'updatedBy': instance.updatedBy,

@@ -1275,6 +1275,244 @@ abstract class _PackingHelperPrice implements PackingHelperPrice {
       throw _privateConstructorUsedError;
 }
 
+MeasuredItemPrice _$MeasuredItemPriceFromJson(Map<String, dynamic> json) {
+  return _MeasuredItemPrice.fromJson(json);
+}
+
+/// @nodoc
+mixin _$MeasuredItemPrice {
+  String get label => throw _privateConstructorUsedError;
+  @JsonKey(name: 'desc')
+  String get description => throw _privateConstructorUsedError;
+  @JsonKey(name: 'price')
+  int get perM3Zar => throw _privateConstructorUsedError;
+  @JsonKey(name: 'minMonthly')
+  int get minMonthlyZar => throw _privateConstructorUsedError;
+  bool get active => throw _privateConstructorUsedError;
+
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+  @JsonKey(ignore: true)
+  $MeasuredItemPriceCopyWith<MeasuredItemPrice> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $MeasuredItemPriceCopyWith<$Res> {
+  factory $MeasuredItemPriceCopyWith(
+          MeasuredItemPrice value, $Res Function(MeasuredItemPrice) then) =
+      _$MeasuredItemPriceCopyWithImpl<$Res, MeasuredItemPrice>;
+  @useResult
+  $Res call(
+      {String label,
+      @JsonKey(name: 'desc') String description,
+      @JsonKey(name: 'price') int perM3Zar,
+      @JsonKey(name: 'minMonthly') int minMonthlyZar,
+      bool active});
+}
+
+/// @nodoc
+class _$MeasuredItemPriceCopyWithImpl<$Res, $Val extends MeasuredItemPrice>
+    implements $MeasuredItemPriceCopyWith<$Res> {
+  _$MeasuredItemPriceCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? description = null,
+    Object? perM3Zar = null,
+    Object? minMonthlyZar = null,
+    Object? active = null,
+  }) {
+    return _then(_value.copyWith(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      perM3Zar: null == perM3Zar
+          ? _value.perM3Zar
+          : perM3Zar // ignore: cast_nullable_to_non_nullable
+              as int,
+      minMonthlyZar: null == minMonthlyZar
+          ? _value.minMonthlyZar
+          : minMonthlyZar // ignore: cast_nullable_to_non_nullable
+              as int,
+      active: null == active
+          ? _value.active
+          : active // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$MeasuredItemPriceImplCopyWith<$Res>
+    implements $MeasuredItemPriceCopyWith<$Res> {
+  factory _$$MeasuredItemPriceImplCopyWith(_$MeasuredItemPriceImpl value,
+          $Res Function(_$MeasuredItemPriceImpl) then) =
+      __$$MeasuredItemPriceImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {String label,
+      @JsonKey(name: 'desc') String description,
+      @JsonKey(name: 'price') int perM3Zar,
+      @JsonKey(name: 'minMonthly') int minMonthlyZar,
+      bool active});
+}
+
+/// @nodoc
+class __$$MeasuredItemPriceImplCopyWithImpl<$Res>
+    extends _$MeasuredItemPriceCopyWithImpl<$Res, _$MeasuredItemPriceImpl>
+    implements _$$MeasuredItemPriceImplCopyWith<$Res> {
+  __$$MeasuredItemPriceImplCopyWithImpl(_$MeasuredItemPriceImpl _value,
+      $Res Function(_$MeasuredItemPriceImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? description = null,
+    Object? perM3Zar = null,
+    Object? minMonthlyZar = null,
+    Object? active = null,
+  }) {
+    return _then(_$MeasuredItemPriceImpl(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      perM3Zar: null == perM3Zar
+          ? _value.perM3Zar
+          : perM3Zar // ignore: cast_nullable_to_non_nullable
+              as int,
+      minMonthlyZar: null == minMonthlyZar
+          ? _value.minMonthlyZar
+          : minMonthlyZar // ignore: cast_nullable_to_non_nullable
+              as int,
+      active: null == active
+          ? _value.active
+          : active // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$MeasuredItemPriceImpl extends _MeasuredItemPrice {
+  const _$MeasuredItemPriceImpl(
+      {this.label = 'Other item (by size)',
+      @JsonKey(name: 'desc') this.description = '',
+      @JsonKey(name: 'price') this.perM3Zar = 0,
+      @JsonKey(name: 'minMonthly') this.minMonthlyZar = 0,
+      this.active = true})
+      : super._();
+
+  factory _$MeasuredItemPriceImpl.fromJson(Map<String, dynamic> json) =>
+      _$$MeasuredItemPriceImplFromJson(json);
+
+  @override
+  @JsonKey()
+  final String label;
+  @override
+  @JsonKey(name: 'desc')
+  final String description;
+  @override
+  @JsonKey(name: 'price')
+  final int perM3Zar;
+  @override
+  @JsonKey(name: 'minMonthly')
+  final int minMonthlyZar;
+  @override
+  @JsonKey()
+  final bool active;
+
+  @override
+  String toString() {
+    return 'MeasuredItemPrice(label: $label, description: $description, perM3Zar: $perM3Zar, minMonthlyZar: $minMonthlyZar, active: $active)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$MeasuredItemPriceImpl &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.description, description) ||
+                other.description == description) &&
+            (identical(other.perM3Zar, perM3Zar) ||
+                other.perM3Zar == perM3Zar) &&
+            (identical(other.minMonthlyZar, minMonthlyZar) ||
+                other.minMonthlyZar == minMonthlyZar) &&
+            (identical(other.active, active) || other.active == active));
+  }
+
+  @JsonKey(ignore: true)
+  @override
+  int get hashCode => Object.hash(
+      runtimeType, label, description, perM3Zar, minMonthlyZar, active);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$MeasuredItemPriceImplCopyWith<_$MeasuredItemPriceImpl> get copyWith =>
+      __$$MeasuredItemPriceImplCopyWithImpl<_$MeasuredItemPriceImpl>(
+          this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$MeasuredItemPriceImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _MeasuredItemPrice extends MeasuredItemPrice {
+  const factory _MeasuredItemPrice(
+      {final String label,
+      @JsonKey(name: 'desc') final String description,
+      @JsonKey(name: 'price') final int perM3Zar,
+      @JsonKey(name: 'minMonthly') final int minMonthlyZar,
+      final bool active}) = _$MeasuredItemPriceImpl;
+  const _MeasuredItemPrice._() : super._();
+
+  factory _MeasuredItemPrice.fromJson(Map<String, dynamic> json) =
+      _$MeasuredItemPriceImpl.fromJson;
+
+  @override
+  String get label;
+  @override
+  @JsonKey(name: 'desc')
+  String get description;
+  @override
+  @JsonKey(name: 'price')
+  int get perM3Zar;
+  @override
+  @JsonKey(name: 'minMonthly')
+  int get minMonthlyZar;
+  @override
+  bool get active;
+  @override
+  @JsonKey(ignore: true)
+  _$$MeasuredItemPriceImplCopyWith<_$MeasuredItemPriceImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 PriceCatalog _$PriceCatalogFromJson(Map<String, dynamic> json) {
   return _PriceCatalog.fromJson(json);
 }
@@ -1288,6 +1526,7 @@ mixin _$PriceCatalog {
   List<VehiclePrice> get vehicles => throw _privateConstructorUsedError;
   List<SupplyPrice> get supplies => throw _privateConstructorUsedError;
   PackingHelperPrice get packingHelper => throw _privateConstructorUsedError;
+  MeasuredItemPrice get measuredItem => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get updatedAt => throw _privateConstructorUsedError;
   String? get updatedBy => throw _privateConstructorUsedError;
@@ -1312,10 +1551,12 @@ abstract class $PriceCatalogCopyWith<$Res> {
       List<VehiclePrice> vehicles,
       List<SupplyPrice> supplies,
       PackingHelperPrice packingHelper,
+      MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() DateTime? updatedAt,
       String? updatedBy});
 
   $PackingHelperPriceCopyWith<$Res> get packingHelper;
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem;
 }
 
 /// @nodoc
@@ -1338,6 +1579,7 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
     Object? vehicles = null,
     Object? supplies = null,
     Object? packingHelper = null,
+    Object? measuredItem = null,
     Object? updatedAt = freezed,
     Object? updatedBy = freezed,
   }) {
@@ -1370,6 +1612,10 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
           ? _value.packingHelper
           : packingHelper // ignore: cast_nullable_to_non_nullable
               as PackingHelperPrice,
+      measuredItem: null == measuredItem
+          ? _value.measuredItem
+          : measuredItem // ignore: cast_nullable_to_non_nullable
+              as MeasuredItemPrice,
       updatedAt: freezed == updatedAt
           ? _value.updatedAt
           : updatedAt // ignore: cast_nullable_to_non_nullable
@@ -1386,6 +1632,14 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
   $PackingHelperPriceCopyWith<$Res> get packingHelper {
     return $PackingHelperPriceCopyWith<$Res>(_value.packingHelper, (value) {
       return _then(_value.copyWith(packingHelper: value) as $Val);
+    });
+  }
+
+  @override
+  @pragma('vm:prefer-inline')
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem {
+    return $MeasuredItemPriceCopyWith<$Res>(_value.measuredItem, (value) {
+      return _then(_value.copyWith(measuredItem: value) as $Val);
     });
   }
 }
@@ -1406,11 +1660,14 @@ abstract class _$$PriceCatalogImplCopyWith<$Res>
       List<VehiclePrice> vehicles,
       List<SupplyPrice> supplies,
       PackingHelperPrice packingHelper,
+      MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() DateTime? updatedAt,
       String? updatedBy});
 
   @override
   $PackingHelperPriceCopyWith<$Res> get packingHelper;
+  @override
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem;
 }
 
 /// @nodoc
@@ -1431,6 +1688,7 @@ class __$$PriceCatalogImplCopyWithImpl<$Res>
     Object? vehicles = null,
     Object? supplies = null,
     Object? packingHelper = null,
+    Object? measuredItem = null,
     Object? updatedAt = freezed,
     Object? updatedBy = freezed,
   }) {
@@ -1463,6 +1721,10 @@ class __$$PriceCatalogImplCopyWithImpl<$Res>
           ? _value.packingHelper
           : packingHelper // ignore: cast_nullable_to_non_nullable
               as PackingHelperPrice,
+      measuredItem: null == measuredItem
+          ? _value.measuredItem
+          : measuredItem // ignore: cast_nullable_to_non_nullable
+              as MeasuredItemPrice,
       updatedAt: freezed == updatedAt
           ? _value.updatedAt
           : updatedAt // ignore: cast_nullable_to_non_nullable
@@ -1486,6 +1748,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
       final List<VehiclePrice> vehicles = const [],
       final List<SupplyPrice> supplies = const [],
       this.packingHelper = const PackingHelperPrice(),
+      this.measuredItem = const MeasuredItemPrice(),
       @NullableTimestampConverter() this.updatedAt,
       this.updatedBy})
       : _boxes = boxes,
@@ -1558,6 +1821,9 @@ class _$PriceCatalogImpl extends _PriceCatalog {
   @JsonKey()
   final PackingHelperPrice packingHelper;
   @override
+  @JsonKey()
+  final MeasuredItemPrice measuredItem;
+  @override
   @NullableTimestampConverter()
   final DateTime? updatedAt;
   @override
@@ -1565,7 +1831,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
 
   @override
   String toString() {
-    return 'PriceCatalog(boxes: $boxes, looseItemCategories: $looseItemCategories, looseItems: $looseItems, itemIcons: $itemIcons, vehicles: $vehicles, supplies: $supplies, packingHelper: $packingHelper, updatedAt: $updatedAt, updatedBy: $updatedBy)';
+    return 'PriceCatalog(boxes: $boxes, looseItemCategories: $looseItemCategories, looseItems: $looseItems, itemIcons: $itemIcons, vehicles: $vehicles, supplies: $supplies, packingHelper: $packingHelper, measuredItem: $measuredItem, updatedAt: $updatedAt, updatedBy: $updatedBy)';
   }
 
   @override
@@ -1584,6 +1850,8 @@ class _$PriceCatalogImpl extends _PriceCatalog {
             const DeepCollectionEquality().equals(other._supplies, _supplies) &&
             (identical(other.packingHelper, packingHelper) ||
                 other.packingHelper == packingHelper) &&
+            (identical(other.measuredItem, measuredItem) ||
+                other.measuredItem == measuredItem) &&
             (identical(other.updatedAt, updatedAt) ||
                 other.updatedAt == updatedAt) &&
             (identical(other.updatedBy, updatedBy) ||
@@ -1601,6 +1869,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
       const DeepCollectionEquality().hash(_vehicles),
       const DeepCollectionEquality().hash(_supplies),
       packingHelper,
+      measuredItem,
       updatedAt,
       updatedBy);
 
@@ -1627,6 +1896,7 @@ abstract class _PriceCatalog extends PriceCatalog {
       final List<VehiclePrice> vehicles,
       final List<SupplyPrice> supplies,
       final PackingHelperPrice packingHelper,
+      final MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() final DateTime? updatedAt,
       final String? updatedBy}) = _$PriceCatalogImpl;
   const _PriceCatalog._() : super._();
@@ -1648,6 +1918,8 @@ abstract class _PriceCatalog extends PriceCatalog {
   List<SupplyPrice> get supplies;
   @override
   PackingHelperPrice get packingHelper;
+  @override
+  MeasuredItemPrice get measuredItem;
   @override
   @NullableTimestampConverter()
   DateTime? get updatedAt;

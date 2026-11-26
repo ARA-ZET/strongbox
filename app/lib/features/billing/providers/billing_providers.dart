@@ -18,12 +18,26 @@ Stream<List<Invoice>> clientInvoices(Ref ref, String clientId) {
       .watchInvoices(tenantId, clientId);
 }
 
-/// Settles invoices: clients pay by EFT, an admin records it here. The
-/// client's billing status follows via the onInvoiceUpdated function.
+/// Invoice actions. A client starts an online payment (the paystackWebhook
+/// function settles the invoice when the charge is confirmed); for an EFT an
+/// admin records the payment. The client's billing status follows via the
+/// onInvoiceUpdated function.
 @Riverpod(keepAlive: true)
 class InvoiceActions extends _$InvoiceActions {
   @override
   FutureOr<void> build() {}
+
+  /// Opens an online checkout for the client's own open [invoice]; returns
+  /// the address to send them to.
+  Future<Uri> startPayment(Invoice invoice, {String? returnUrl}) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(() => ref
+        .read(subscriptionRepositoryProvider)
+        .startPayment(invoice, returnUrl: returnUrl));
+    state = result.whenData((_) {});
+    state.throwIfError();
+    return result.requireValue;
+  }
 
   /// Records that [invoice] was paid; [note] says how (bank, date, ref).
   Future<void> markPaid(Invoice invoice, {String? note}) async {

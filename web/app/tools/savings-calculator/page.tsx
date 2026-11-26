@@ -68,16 +68,16 @@ export default async function SavingsCalculatorPage() {
                 <span className="material-symbols-outlined text-accent-deep shrink-0">
                   check_circle
                 </span>
-                Our side uses the box rate you pick, our published one-off collection
-                fee for a small van, and nothing else. Collection and the photo
-                inventory are already inside that number.
+                Our side uses the box rate you pick, our published small-van
+                price for two trips (the collection and the return delivery),
+                and nothing else. The photo inventory is included.
               </li>
               <li className="flex gap-3">
                 <span className="material-symbols-outlined text-accent-deep shrink-0">
                   check_circle
                 </span>
-                Both sides exclude the return delivery, which is quoted when you ask for
-                your items back.
+                The unit side leaves out the final move-out, which favours the unit:
+                our transport fee already covers bringing your items back.
               </li>
               <li className="flex gap-3">
                 <span className="material-symbols-outlined text-accent-deep shrink-0">

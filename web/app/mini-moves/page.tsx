@@ -191,7 +191,7 @@ export default async function MiniMovesPage() {
       {/*
         The size limit, stated plainly. The vehicles come from the live price
         list, so a fleet change reaches this page without an edit. Their
-        collection fees are deliberately not shown: a move is quoted on more
+        transport fees are deliberately not shown: a move is quoted on more
         than the vehicle, and a storage fee here would read as a move price.
       */}
       <Section tone="mist">

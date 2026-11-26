@@ -16,6 +16,17 @@ typedef BookedPickup = ({
   int onceOffZar,
 });
 
+/// An item that is not on the price list, as measured at pickup.
+typedef MeasuredItem = ({
+  String label,
+  int lengthCm,
+  int widthCm,
+  int heightCm,
+});
+
+/// What a pickup comes to after a change.
+typedef AmendedPickup = ({int unitCount, int monthlyZar});
+
 /// When supplies are delivered ahead of the pickup (journey Path A).
 typedef SupplyDropSlot = ({DateTime date, TimeWindow timeWindow});
 
@@ -29,7 +40,23 @@ typedef SupplyDropSlot = ({DateTime date, TimeWindow timeWindow});
 /// Both arrive `pendingConfirmation` for an admin to confirm.
 /// - `cancelOrder` cancels the client's pickup or delivery until the
 ///   driver starts it, releasing its units.
+/// - `amendPickup` adds, removes or re-sizes a pickup's items before the
+///   client signs — the client until the driver arrives, the driver at the
+///   door. Prices are set server-side.
 abstract class BookingRepository {
+  /// Changes [jobId]'s items: [boxes] / [loose] are counts to add per
+  /// price-list id, [measured] items priced by size (driver or admin only),
+  /// [removeUnitIds] come off, and [resize] maps a unit id to its new
+  /// price-list id.
+  Future<AmendedPickup> amendPickup(
+    String jobId, {
+    Map<String, int> boxes = const {},
+    Map<String, int> loose = const {},
+    List<MeasuredItem> measured = const [],
+    List<String> removeUnitIds = const [],
+    Map<String, String> resize = const {},
+  });
+
   Future<BookedPickup> bookPickup({
     required QuoteDraft quote,
     required String vehicleId,
@@ -108,6 +135,54 @@ class FunctionsBookingRepository implements BookingRepository {
       );
     } catch (error) {
       throw AppException.from(error, 'Could not book the pickup. Try again.');
+    }
+  }
+
+  @override
+  Future<AmendedPickup> amendPickup(
+    String jobId, {
+    Map<String, int> boxes = const {},
+    Map<String, int> loose = const {},
+    List<MeasuredItem> measured = const [],
+    List<String> removeUnitIds = const [],
+    Map<String, String> resize = const {},
+  }) async {
+    const fallback = 'Could not update the pickup. Try again.';
+    try {
+      final result = await functions.httpsCallable('amendPickup').call({
+        'jobId': jobId,
+        'add': {
+          'boxes': boxes,
+          'loose': loose,
+          'measured': [
+            for (final item in measured)
+              {
+                'label': item.label,
+                'lengthCm': item.lengthCm,
+                'widthCm': item.widthCm,
+                'heightCm': item.heightCm,
+              },
+          ],
+        },
+        'remove': removeUnitIds,
+        'resize': [
+          for (final entry in resize.entries)
+            {'unitId': entry.key, 'priceKey': entry.value},
+        ],
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      return (
+        unitCount: (data['unitCount'] as num).toInt(),
+        monthlyZar: (data['monthlyZar'] as num).toInt(),
+      );
+    } on FirebaseFunctionsException catch (error) {
+      throw AppException(
+        code: error.code,
+        message: error.message ?? fallback,
+        original: error,
+      );
+    } catch (error) {
+      throw AppException.from(error, fallback);
     }
   }
 

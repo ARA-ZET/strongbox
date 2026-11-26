@@ -6,6 +6,7 @@ import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../providers/quote_providers.dart';
 import '../widgets/quote_widgets.dart';
 
@@ -90,7 +91,8 @@ class QuoteScreen extends ConsumerWidget {
             const QuoteSection(
               title: 'Pickup vehicle',
               subtitle:
-                  'A once-off fee per collection — pick the size that '
+                  'Priced per trip: one to collect, one for your return '
+                  'delivery, both paid at collection. Pick the size that '
                   'fits your load.',
               child: VehicleChoice(),
             ),
@@ -161,15 +163,16 @@ class QuoteScreen extends ConsumerWidget {
           ),
         );
 
-        // The ClientShell already has a Scaffold (and its own bottom nav), so
-        // the running total sits under the page instead.
         if (inPortal) {
           if (desktop) return page;
-          return Column(
-            children: [
-              Expanded(child: page),
-              const QuoteBottomBar(),
-            ],
+          // Phone: a full-screen flow over the tabs, the running total
+          // pinned underneath.
+          return MobilePage(
+            title: 'Store more items',
+            leading: PageLeading.close,
+            fallbackRoute: '/client/dashboard',
+            bottomBar: const QuoteBottomBar(),
+            child: builder,
           );
         }
         return PublicScaffold(

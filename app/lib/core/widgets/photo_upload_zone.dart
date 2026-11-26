@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme/app_colors.dart';
+import 'camera_capture.dart';
 
 /// Dashed-border upload zone. Tap to pick photos; shows thumbnails once added.
+/// With [cameraOnly], a tap opens the in-app camera instead and adds one
+/// photo per tap — nothing can be picked from the gallery (drivers).
 class PhotoUploadZone extends StatelessWidget {
   const PhotoUploadZone({
     super.key,
     required this.onPhotosSelected,
     this.photos = const [],
     this.label = 'Tap to photograph or upload',
+    this.cameraOnly = false,
   });
 
   /// Called with the picked images' bytes.
@@ -22,7 +26,15 @@ class PhotoUploadZone extends StatelessWidget {
 
   final String label;
 
-  Future<void> _pick() async {
+  /// Take photos with the camera only — never choose existing ones.
+  final bool cameraOnly;
+
+  Future<void> _pick(BuildContext context) async {
+    if (cameraOnly) {
+      final shot = await CameraCapture.open(context, allowFiles: false);
+      if (shot != null) onPhotosSelected([shot]);
+      return;
+    }
     final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
     if (picked.isEmpty) return;
     final bytes = await Future.wait(picked.map((f) => f.readAsBytes()));
@@ -32,7 +44,7 @@ class PhotoUploadZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: _pick,
+      onTap: () => _pick(context),
       borderRadius: BorderRadius.circular(8),
       child: CustomPaint(
         painter: _DashedBorderPainter(),

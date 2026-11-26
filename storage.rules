@@ -13,25 +13,48 @@ service firebase.storage {
       return request.auth != null && me().tenantId == tenantId;
     }
     function isStaff() {
-      return me().role == 'admin' || me().role == 'driver';
+      return (me().role == 'admin' || me().role == 'driver') &&
+        me().get('isDeleted', false) != true;
     }
     function isImage(maxMb) {
       return request.resource.contentType.matches('image/.*') &&
         request.resource.size < maxMb * 1024 * 1024;
     }
 
+    function isClient() {
+      return me().role == 'client' && me().get('isDeleted', false) != true;
+    }
+    function myUnit(unitId) {
+      return firestore.get(/databases/(default)/documents/storageUnits/$(unitId)).data.clientId == me().clientId;
+    }
+    function myJob(jobId) {
+      return firestore.get(/databases/(default)/documents/jobs/$(jobId)).data.clientId == me().clientId;
+    }
+
+    // Staff read and write everything in their tenant.
     match /{tenantId}/{allPaths=**} {
+      allow read, write: if inTenant(tenantId) && isStaff();
+    }
+    // A client sees only the photos of their own units and orders
+    // (driver captures, their signature) — never another client's.
+    match /{tenantId}/storageUnits/{unitId}/{allPaths=**} {
+      allow read: if inTenant(tenantId) && isClient() && myUnit(unitId);
+    }
+    match /{tenantId}/jobs/{jobId}/{allPaths=**} {
+      allow read: if inTenant(tenantId) && isClient() && myJob(jobId);
+    }
+    // The driver's profile photo, shown on the client's order.
+    match /{tenantId}/drivers/{uid}/{fileName} {
       allow read: if inTenant(tenantId);
-      allow write: if inTenant(tenantId) && isStaff();
     }
 
     // A client photographs their own box while packing it, until it's
     // collected. Photos are never overwritten or deleted from the client.
     match /{tenantId}/storageUnits/{unitId}/client/{fileName} {
       allow create: if inTenant(tenantId) &&
-        me().role == 'client' &&
+        isClient() &&
         isImage(10) &&
-        firestore.get(/databases/(default)/documents/storageUnits/$(unitId)).data.clientId == me().clientId &&
+        myUnit(unitId) &&
         firestore.get(/databases/(default)/documents/storageUnits/$(unitId)).data.status == 'pendingPickup';
     }
   }

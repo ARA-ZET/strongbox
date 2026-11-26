@@ -45,7 +45,7 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | 1 | Discovers StrongBox and browses prices | Website `/`, `/pricing`, `/loose-items` | Quick calculator (boxes + loose items) and full calculator (boxes, loose items, **packing & supplies**, pickup vehicle). No account needed. |
 | 2 | "Book Your Pickup" | Website → app `/register?boxes=…&loose=…&vehicle=…&supplies=…&helper=…` | The quote rides along in the link. |
 | 3 | Creates an account | App `/register` (or Google on `/login`) | `users` + `clients` docs created; welcome email queued. The quote is restored after sign-up. |
-| 4 | Reviews / edits the quote | `/client/order` | Boxes, loose items, supplies (bubble wrap, paper, tape — once-off), packing helper (R/hour, min hours), vehicle. Running monthly + once-off totals. |
+| 4 | Reviews / edits the quote | `/client/order` | Boxes, loose items, supplies (bubble wrap, paper, tape — once-off), packing helper (R/hour, min hours), vehicle (transport = one-way price × 2: collection + return delivery). Running monthly + once-off totals. |
 | 5 | Books the pickup | `/client/order/book` | Date (from tomorrow), time window, address, **access notes**, notes. Optional **"Deliver supplies before the pickup"** with its own date (≥ 1 day before pickup) and window — journey **Path A**; otherwise the driver brings supplies on the day — **Path B**. |
 | 6 | Sees "Booking received" | Notification + `/client/orders/:jobId` (opened straight after booking) | `bookPickup` creates the pickup (+ supply drop-off for Path A) as **Awaiting confirmation**, one unit per item (`pendingPickup`, rate locked) each with its own QR code. |
 | 6a | *(Optional)* Cancels the order | `/client/orders/:jobId` → **Change of plans?** → Cancel pickup | Allowed while the order is awaiting confirmation, confirmed or assigned — until the driver sets off. `cancelOrder` cancels the job (`cancelledBy: client`, optional reason) and its items; a Path A pickup's supply drop-off goes with it, but once the supplies are on their way or delivered the client contacts us instead. Client, admins and any assigned driver are notified. |
@@ -61,7 +61,7 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | 15 | Requests a delivery | `/client/requests/new` | Pick in-storage units (partial retrieval is just picking a subset), date tomorrow → +30 days, window, saved or different address, instructions. `requestDelivery` checks ownership/status, moves units to `pendingDelivery`, job **Awaiting confirmation**. The client can cancel it from the order page until the driver starts loading — the units go back to **In storage**. |
 | 16 | Gets "Delivery confirmed" → "On the way" (E-ID) → "Arrived" | Notifications | |
 | 17 | Receives items, signs | Driver's phone | "Delivery complete — signed for by …" (also emailed). Units `delivered`. |
-| 18 | Pays the monthly invoice by EFT | `/client/subscription` | Issued on the 1st: storage lines for billable units + **once-off lines** (vehicle, supplies, helper) for jobs collected/completed since the last invoice. Delivered units drop off the next invoice. |
+| 18 | Pays invoices online (Pay now) or by EFT | `/client/subscription` | The first is issued when they sign for the pickup: a month's storage for each unit collected + **once-off lines** (transport for the collection and return delivery, supplies, helper). Each unit then renews monthly from that day. Delivered units are not renewed. A past-due account can't place new orders. |
 | 19 | Books more | `/client/order` | Same flow again. |
 
 ## Admin / Ops
@@ -77,7 +77,7 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | 7 | Receives at the facility (fallback) | Dashboard **Collected — arriving** → job sheet | Tick units + bay → `inStorage`, when the driver couldn't scan them in. |
 | 8 | Handles driver issues | `/admin/issues` | Open → in review → resolved (or reopen). |
 | 9 | Prints/reprints labels; links blank QR batches | Job sheet · `/admin/qr` | Same code reprinted scans the same. |
-| 10 | Bills | Automatic on the 1st · client page | Mark invoices paid (EFT ref) or void. Clients go `pastDue` when overdue. |
+| 10 | Bills | Automatic at pickup sign-off, then monthly per unit · client page | Online payments settle themselves; mark EFT invoices paid or void. Clients go `pastDue` when overdue. |
 
 ## Driver
 
@@ -111,3 +111,13 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | Once-off charges on invoices | `functions/src/billing.js` (`onceOffCharges`) |
 | Prices (incl. supplies, helper) | `packages/pricing/pricing.json` → `node packages/pricing/build.mjs` |
 | End-to-end tests | `app/test/flows/critical_flows_test.dart`, `functions/test/*.test.js` |
+
+---
+
+## Changing a pickup (added after v5)
+
+A booking is an estimate. The client can add, remove or re-size items on the order page until the
+driver arrives; at the door the driver does it with them (including measuring anything that is not
+on the price list). The client signs against the final list and its monthly price, and billing
+starts from that signature. Details: `docs/20_PICKUPS.md` → Changing a pickup.
+

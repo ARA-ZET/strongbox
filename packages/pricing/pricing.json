@@ -1,5 +1,5 @@
 {
-  "$comment": "Default StrongBox prices (ZAR) and the shape of the live price list. Admins edit prices in the app (Admin → Pricing), which writes Firestore priceLists/{tenantId}; the app and the website both read that document, and fall back to this file until an admin first saves. Editing here changes only the defaults: run `node packages/pricing/build.mjs` to regenerate web/lib/pricing.g.ts and app/lib/core/constants/price_list.g.dart. Box and loose-item prices are per unit per month; vehicle prices are a once-off pickup fee. Supplies are a once-off charge each, and the packing helper is charged per hour (price, minimum minHours) — both are billed on the next invoice. No term or prepay discounts. An entry with \"active\": false is retired: hidden from the website and new units, but still names units already stored under it. itemIcons is the set of Material Symbols an admin may give a loose item — the website bundles only these glyphs.",
+  "$comment": "Default StrongBox prices (ZAR) and the shape of the live price list. Admins edit prices in the app (Admin → Pricing), which writes Firestore priceLists/{tenantId}; the app and the website both read that document, and fall back to this file until an admin first saves. Editing here changes only the defaults: run `node packages/pricing/build.mjs` to regenerate web/lib/pricing.g.ts and app/lib/core/constants/price_list.g.dart. Box and loose-item prices are per unit per month; vehicle prices are a once-off pickup fee. An item that is not on the list is priced by its measured volume: measuredItem.price is Rand per cubic metre per month, with a minimum of minMonthly per item — the driver measures it at pickup. Supplies are a once-off charge each, and the packing helper is charged per hour (price, minimum minHours) — both are billed on the next invoice. No term or prepay discounts. An entry with \"active\": false is retired: hidden from the website and new units, but still names units already stored under it. itemIcons is the set of Material Symbols an admin may give a loose item — the website bundles only these glyphs.",
   "boxes": [
     {
       "id": "small",
@@ -225,6 +225,8 @@
       "recommended": false
     }
   ],
+  "$pickupTransportTripsComment": "Transport is charged at booking for both legs: the collection to our facility and the return delivery later. Vehicle prices above are one-way (what admins enter); a pickup charges price × pickupTransportTrips, and deliveries charge no transport.",
+  "pickupTransportTrips": 2,
   "supplies": [
     {
       "id": "bubble-wrap",
@@ -250,5 +252,11 @@
     "desc": "A professional packer helps you pack, wrap and label on pickup day",
     "price": 250,
     "minHours": 2
+  },
+  "measuredItem": {
+    "label": "Other item (by size)",
+    "desc": "Anything not on the list — measured at pickup and charged by volume",
+    "price": 200,
+    "minMonthly": 75
   }
 }

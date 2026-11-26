@@ -52,15 +52,20 @@ class AppColors {
 
 Font: **Inter** via `google_fonts`. Load once in `app_theme.dart`.
 
-| Style name | Size | Weight | Use |
-|---|---|---|---|
-| display | 28px | Bold (700) | Page headlines |
-| headline | 22px | Bold (700) | Card titles |
-| title | 16px | SemiBold (600) | Section headers |
-| label | 14px | Medium (500) | Table headers, chips, nav |
-| body | 14px | Regular (400) | Table rows, body text |
-| caption | 12px | Regular (400) | Timestamps, hints |
-| overline | 11px | Medium (500) | ALL CAPS labels |
+| Style name | Size (desktop) | Size (phone, <600px) | Weight | Use |
+|---|---|---|---|---|
+| display | 28px | 24px | Bold (700) | Page headlines (`displaySmall`) |
+| headline | 22px | 18px | Bold (700) | Section / card titles (`headlineSmall`) |
+| title | 16px | 16px | SemiBold (600) | Card and list titles (`titleMedium`) |
+| label | 14px | 14px | Medium (500) | Table headers, chips, buttons (`labelLarge`) |
+| body | 14px | 14px | Regular (400) | Table rows, body text (`bodyMedium`) |
+| caption | 12px | 12px | Regular (400) | Timestamps, hints (`bodySmall`) |
+| overline | 11px | 11px | Medium (500) | ALL CAPS labels (`labelSmall`) |
+
+Phone sizes come from `font.sizeCompact` in `packages/tokens/tokens.json`; `ResponsiveTheme`
+applies them below 600px. Tracking: 0 for text sizes, slightly negative for display and
+headline (Inter). All 15 Material text styles are defined — none fall back to Material's
+larger, wider-tracked defaults.
 
 ```dart
 // Usage

@@ -336,9 +336,13 @@ class _DriverScannerScreenState extends ConsumerState<DriverScannerScreen> {
                   children: [
                     _circleButton(
                         Icons.close,
-                        () => context.go(widget.jobId == null
-                            ? '/driver/jobs'
-                            : '/driver/jobs/${widget.jobId}')),
+                        // Opened over a tab: pop back to it. From a job
+                        // (or a link): open the job / the list.
+                        () => context.canPop()
+                            ? context.pop()
+                            : context.go(widget.jobId == null
+                                ? '/driver/jobs'
+                                : '/driver/jobs/${widget.jobId}')),
                     Row(
                       children: [
                         _circleButton(Icons.bolt,

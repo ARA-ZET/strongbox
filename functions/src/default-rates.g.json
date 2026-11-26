@@ -206,6 +206,13 @@
       "hourlyZar": 250,
       "minHours": 2,
       "active": true
+    },
+    "measuredItem": {
+      "label": "Other item (by size)",
+      "perM3Zar": 200,
+      "minMonthlyZar": 75,
+      "active": true
     }
-  }
+  },
+  "pickupTransportTrips": 2
 }

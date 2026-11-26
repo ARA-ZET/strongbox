@@ -93,9 +93,9 @@ String closureBlockerText(ClosureBlocker blocker, {required bool forClient}) {
           : '${_plural(n, 'unpaid invoice')} ($zar). Mark paid or void.',
     ClosureBlockerKind.unbilledCharges =>
       forClient
-          ? '$zar in once-off charges, invoiced on the 1st.'
+          ? '$zar in once-off charges still to be invoiced.'
           : '$zar in once-off charges not invoiced yet. They go on the '
-                "1st's invoice.",
+                "client's next invoice (within a day).",
   };
 }
 

@@ -23,13 +23,69 @@ const logger = require("firebase-functions/logger");
 
 const { COL, SAST_OFFSET_MS } = require("./constants");
 const { freshUnitCodes } = require("./qr");
-const defaults = require("./default-rates.g.json").catalog;
+const { orderingClient } = require("./store");
+const rates = require("./default-rates.g.json");
+const defaults = rates.catalog;
+
+/**
+ * Trips a pickup's transport covers: the collection to the facility and the
+ * client's return delivery, both charged at booking (deliveries charge no
+ * transport). Vehicle prices are one-way. From packages/pricing/pricing.json.
+ */
+const PICKUP_TRANSPORT_TRIPS = rates.pickupTransportTrips;
+
+/**
+ * Transport for a pickup with [vehicle]: its one-way price for each trip.
+ * @param {{onceOffZar: number}} vehicle
+ * @return {number}
+ */
+function transportZar(vehicle) {
+  return vehicle.onceOffZar * PICKUP_TRANSPORT_TRIPS;
+}
+
+/**
+ * A pickup's once-off charges, line by line, as the invoice shows them:
+ * each transport trip at the vehicle's per-trip price (the collection, then
+ * the return delivery), each packing supply, and the packing helper. They
+ * add up to the job's onceOffZar.
+ * @param {{label: string, onceOffZar: number}} vehicle
+ * @param {Array<{label: string, qty: number, unitZar: number}>} supplies
+ * @param {{label?: string}} helper
+ * @param {number} helperHours
+ * @param {number} helperZar
+ * @return {Array<{label: string, amountZar: number}>}
+ */
+function onceOffLines(vehicle, supplies, helper, helperHours, helperZar) {
+  const lines = [];
+  for (let trip = 0; trip < PICKUP_TRANSPORT_TRIPS; trip++) {
+    lines.push({
+      label: `${trip === 0 ? "Collection" : "Return delivery"} · ` +
+        vehicle.label,
+      amountZar: vehicle.onceOffZar,
+    });
+  }
+  for (const supply of supplies) {
+    const amountZar = supply.qty * supply.unitZar;
+    if (amountZar > 0) {
+      lines.push({ label: `${supply.label} × ${supply.qty}`, amountZar });
+    }
+  }
+  if (helperZar > 0) {
+    lines.push({
+      label: `${helper.label || "Packing helper"} · ${helperHours} h`,
+      amountZar: helperZar,
+    });
+  }
+  return lines;
+}
 
 /** One booking writes job + units + QR codes + audit in one batch (≤ 500). */
 const MAX_UNITS = 200;
 /** gRPC ALREADY_EXISTS — a QR code taken between check and write. */
 const ALREADY_EXISTS = 6;
 const MAX_PER_ITEM = 99;
+/** Pickup bookings one client may have awaiting confirmation at once. */
+const MAX_UNCONFIRMED_PICKUPS = 3;
 const MAX_HELPER_HOURS = 12;
 const WINDOWS = new Set(["morning", "afternoon", "evening"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +118,13 @@ function catalogFrom(priceList) {
       minHours: Number(priceList.packingHelper.minHours) || 1,
       active: priceList.packingHelper.active !== false,
     } : defaults.packingHelper,
+    // An item not on the list, priced by its measured volume.
+    measuredItem: priceList.measuredItem ? {
+      label: priceList.measuredItem.label || "Other item (by size)",
+      perM3Zar: Number(priceList.measuredItem.price) || 0,
+      minMonthlyZar: Number(priceList.measuredItem.minMonthly) || 0,
+      active: priceList.measuredItem.active !== false,
+    } : defaults.measuredItem,
   };
 }
 
@@ -85,7 +148,8 @@ function sastDay(date) {
  *   accessNotes: string|null, supplies: Array<object>, helperHours: number,
  *   helperZar: number, emptyBoxes: Object<string, number>,
  *   supplyDrop: {scheduledDate: Date, timeWindow: string}|null,
- *   monthlyZar: number, onceOffZar: number}}
+ *   monthlyZar: number, transportZar: number, onceOffZar: number,
+ *   onceOffLines: Array<{label: string, amountZar: number}>}}
  */
 function planBooking(data, catalog, now) {
   const counts = (raw) => {
@@ -232,7 +296,10 @@ function planBooking(data, catalog, now) {
     emptyBoxes,
     supplyDrop,
     monthlyZar: units.reduce((sum, unit) => sum + unit.monthlyRateZar, 0),
-    onceOffZar: vehicle.onceOffZar + suppliesZar + helperZar,
+    transportZar: transportZar(vehicle),
+    onceOffZar: transportZar(vehicle) + suppliesZar + helperZar,
+    onceOffLines: onceOffLines(vehicle, supplies, helper, helperHours,
+        helperZar),
   };
 }
 
@@ -247,18 +314,21 @@ function createBooking(db) {
    * → { jobId, supplyJobId, unitIds, monthlyZar, pickupZar, onceOffZar }
    */
   async function bookPickup(request) {
-    const uid = request.auth && request.auth.uid;
-    if (!uid) throw new HttpsError("unauthenticated", "Sign in to book.");
-    const user = await db.collection(COL.users).doc(uid).get();
-    if (!user.exists || user.get("role") !== "client") {
-      throw new HttpsError("permission-denied",
-          "Pickups are booked from a client account.");
-    }
-    const clientId = user.get("clientId");
-    const tenantId = user.get("tenantId");
-    if (!clientId) {
-      throw new HttpsError("failed-precondition",
-          "Your account is still being set up — try again in a moment.");
+    const { uid, clientId, tenantId } = await orderingClient(db, request);
+
+    // A cap on bookings nobody has confirmed yet: each one creates up to
+    // MAX_UNITS units and QR codes, and admins are alerted to every one.
+    const waiting = await db.collection(COL.jobs)
+        .where("tenantId", "==", tenantId)
+        .where("clientId", "==", clientId)
+        .where("status", "==", "pendingConfirmation")
+        .get();
+    const open = waiting.docs.filter((doc) =>
+      doc.get("type") === "pickup" && doc.get("isDeleted") !== true).length;
+    if (open >= MAX_UNCONFIRMED_PICKUPS) {
+      throw new HttpsError("resource-exhausted",
+          `You already have ${open} pickups waiting for us to confirm. ` +
+          "We'll confirm them shortly — or cancel one to book another.");
     }
 
     const priceList = await db.collection(COL.priceLists).doc(tenantId).get();
@@ -319,9 +389,12 @@ function createBooking(db) {
         emptyBoxes: {},
         helperHours: plan.helperHours,
         pickupVehicleId: plan.vehicle.id,
-        estimatedFee: plan.vehicle.onceOffZar,
-        // Every once-off charge rides on the pickup, billed once collected.
+        // Collection + return delivery (vehicle price × trips).
+        estimatedFee: plan.transportZar,
+        // Every once-off charge rides on the pickup, billed once collected;
+        // the invoice lists [onceOffLines] (they add up to onceOffZar).
         onceOffZar: plan.onceOffZar,
+        onceOffLines: plan.onceOffLines,
         linkedJobId: supplyRef ? supplyRef.id : null,
       });
       if (supplyRef) {
@@ -393,7 +466,7 @@ function createBooking(db) {
       supplyJobId: supplyRef ? supplyRef.id : null,
       unitIds: unitRefs.map((ref) => ref.id),
       monthlyZar: plan.monthlyZar,
-      pickupZar: plan.vehicle.onceOffZar,
+      pickupZar: plan.transportZar,
       onceOffZar: plan.onceOffZar,
     };
   }
@@ -401,4 +474,5 @@ function createBooking(db) {
   return { bookPickup };
 }
 
-module.exports = { createBooking, planBooking, catalogFrom, sastDay, MAX_UNITS };
+module.exports = { createBooking, planBooking, catalogFrom, sastDay, MAX_UNITS,
+  MAX_PER_ITEM, PICKUP_TRANSPORT_TRIPS, transportZar, onceOffLines };

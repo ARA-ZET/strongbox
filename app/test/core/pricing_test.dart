@@ -41,6 +41,27 @@ void main() {
     final helper = json['packingHelper'] as Map<String, dynamic>;
     expect(defaults.packingHelper.hourlyZar, helper['price']);
     expect(defaults.packingHelper.minHours, helper['minHours']);
+    final measured = json['measuredItem'] as Map<String, dynamic>;
+    expect(defaults.measuredItem.perM3Zar, measured['price']);
+    expect(defaults.measuredItem.minMonthlyZar, measured['minMonthly']);
+  });
+
+  test('pickup transport covers the collection and the return delivery', () {
+    // One number for the app, the booking function and the website.
+    final functions = jsonDecode(
+      File('../functions/src/default-rates.g.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect(PriceList.pickupTransportTrips, json['pickupTransportTrips']);
+    expect(functions['pickupTransportTrips'], json['pickupTransportTrips']);
+    expect(PriceList.pickupTransportTrips, 2);
+
+    final van = defaults.vehicles.firstWhere((v) => v.id == 'small-van');
+    expect(van.tripZar, van.onceOffZar);
+    expect(van.transportZar, van.tripZar * 2);
+    // "From R… a trip": shown per trip, never the two-trip total.
+    expect(defaults.pickupFrom,
+        defaults.activeVehicles.map((v) => v.tripZar).reduce(
+            (a, b) => a < b ? a : b));
   });
 
   test('there are no term or prepay discounts in the price list', () {

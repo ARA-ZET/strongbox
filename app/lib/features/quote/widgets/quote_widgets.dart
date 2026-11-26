@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/quantity_stepper.dart';
@@ -20,7 +21,8 @@ import '../providers/quote_providers.dart';
 void startBooking(BuildContext context, WidgetRef ref) {
   final user = ref.read(currentUserProvider).valueOrNull;
   if (user != null && user.role == UserRole.client) {
-    context.go('/client/order/book');
+    // On top of the quote, so back returns to it.
+    context.push('/client/order/book');
     return;
   }
   ref.read(quoteControllerProvider.notifier).requestBooking();
@@ -130,7 +132,7 @@ class QuoteSummaryCard extends ConsumerWidget {
         );
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.navyDeep,
         borderRadius: AppRadius.md,
@@ -174,11 +176,18 @@ class QuoteSummaryCard extends ConsumerWidget {
                 style: tt.bodySmall
                     ?.copyWith(color: AppColors.sky, letterSpacing: 1)),
             const SizedBox(height: AppSpacing.xs),
-            if (totals.vehicle != null)
-              row('Pickup (${totals.vehicle!.label})',
-                  formatZar(totals.pickupZar),
+            // Transport is both trips, paid now: the collection and the
+            // return delivery when the client wants their things back.
+            if (totals.vehicle != null) ...[
+              row('Collection (${totals.vehicle!.label})',
+                  formatZar(totals.vehicle!.tripZar),
                   style: tt.bodySmall
                       ?.copyWith(color: AppColors.onNavyVariant)),
+              row('Return delivery (${totals.vehicle!.label})',
+                  formatZar(totals.pickupZar - totals.vehicle!.tripZar),
+                  style: tt.bodySmall
+                      ?.copyWith(color: AppColors.onNavyVariant)),
+            ],
             for (final line in totals.supplyLines)
               row('${line.quantity} × ${line.name}',
                   formatZar(line.quantity * line.unitZar),
@@ -256,7 +265,12 @@ class QuoteBottomBar extends ConsumerWidget {
                 ),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+                // The theme's disabled colours vanish on navy.
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  disabledBackgroundColor: AppColors.navySoft,
+                  disabledForegroundColor: AppColors.onNavyVariant,
+                ),
                 onPressed: totals.isEmpty
                     ? null
                     : viewQuote
@@ -686,7 +700,7 @@ class VehicleChoice extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Text(formatZar(vehicle.onceOffZar),
+                    Text('${formatZar(vehicle.tripZar)}/trip',
                         style: tt.titleSmall),
                   ],
                 ),
@@ -718,7 +732,7 @@ class QuoteSection extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,

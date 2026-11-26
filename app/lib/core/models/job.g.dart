@@ -32,6 +32,10 @@ _$JobImpl _$$JobImplFromJson(Map<String, dynamic> json) => _$JobImpl(
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      notCollectedUnitIds: (json['notCollectedUnitIds'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
       itemIds: (json['itemIds'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
@@ -61,6 +65,10 @@ _$JobImpl _$$JobImplFromJson(Map<String, dynamic> json) => _$JobImpl(
       suppliesFirst: json['suppliesFirst'] as bool? ?? false,
       linkedJobId: json['linkedJobId'] as String?,
       onceOffZar: (json['onceOffZar'] as num?)?.toInt() ?? 0,
+      onceOffLines: (json['onceOffLines'] as List<dynamic>?)
+              ?.map((e) => ChargeLine.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
       invoicedIn: json['invoicedIn'] as String?,
       confirmedAt:
           const NullableTimestampConverter().fromJson(json['confirmedAt']),
@@ -105,6 +113,7 @@ Map<String, dynamic> _$$JobImplToJson(_$JobImpl instance) => <String, dynamic>{
       'address': instance.address.toJson(),
       'storageUnitIds': instance.storageUnitIds,
       'scannedUnitIds': instance.scannedUnitIds,
+      'notCollectedUnitIds': instance.notCollectedUnitIds,
       'itemIds': instance.itemIds,
       'notes': instance.notes,
       'driverNotes': instance.driverNotes,
@@ -122,6 +131,7 @@ Map<String, dynamic> _$$JobImplToJson(_$JobImpl instance) => <String, dynamic>{
       'suppliesFirst': instance.suppliesFirst,
       'linkedJobId': instance.linkedJobId,
       'onceOffZar': instance.onceOffZar,
+      'onceOffLines': instance.onceOffLines.map((e) => e.toJson()).toList(),
       'invoicedIn': instance.invoicedIn,
       'confirmedAt':
           const NullableTimestampConverter().toJson(instance.confirmedAt),

@@ -2,17 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/models/app_user.dart';
+import '../../../core/models/client.dart';
 import '../../../core/models/value_objects.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/grouped_list.dart';
 import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/secondary_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/client_providers.dart';
 import '../widgets/account_closure_section.dart';
+import '../widgets/client_shell.dart';
 import '../../../core/utils/public_ref.dart';
 
 /// Account settings: personal info, security, closing the account.
@@ -96,7 +103,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
       final desktop = constraints.maxWidth > 900;
 
       final profileRail = Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: EdgeInsets.all(context.cardPadding),
         decoration: const BoxDecoration(
           color: AppColors.surface,
           borderRadius: AppRadius.md,
@@ -138,7 +145,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                 dense: true,
                 leading: const Icon(Icons.notifications_outlined),
                 title: const Text('Notification Settings'),
-                onTap: () => context.go('/client/notifications'),
+                onTap: () => context.push('/client/notifications'),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -157,7 +164,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
         children: [
           // Personal settings ------------------------------------------------
           Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.all(context.cardPadding),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               borderRadius: AppRadius.md,
@@ -229,7 +236,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
           const SizedBox(height: AppSpacing.lg),
           // Security ---------------------------------------------------------
           Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.all(context.cardPadding),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               borderRadius: AppRadius.md,
@@ -274,12 +281,14 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text('Two-Factor Authentication',
                                   style: tt.labelLarge?.copyWith(
                                       color: AppColors.textHint)),
-                              const SizedBox(width: AppSpacing.sm),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: AppSpacing.sm,
@@ -313,32 +322,163 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
         ],
       );
 
+      if (!desktop) return _phoneLayout(user, client, tt);
+
       return SingleChildScrollView(
-        padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
-            desktop
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 300, child: profileRail),
-                      const SizedBox(width: AppSpacing.lg),
-                      Expanded(child: content),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      profileRail,
-                      const SizedBox(height: AppSpacing.lg),
-                      content,
-                    ],
-                  ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 300, child: profileRail),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: content),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
             const ContactUsCard(dense: true),
           ],
         ),
       );
     });
+  }
+
+  /// Phone: a settings screen — who you are, grouped settings, and sign
+  /// out at the bottom where phones put it.
+  Widget _phoneLayout(AppUser? user, Client? client, TextTheme tt) {
+    return MobilePage(
+      title: 'Account',
+      largeTitle: true,
+      actions: const [NotificationBell()],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GroupedSection(children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  InitialsAvatar(name: user?.name, size: 56),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(user?.name ?? '—', style: tt.titleLarge),
+                        Text(user?.email ?? '',
+                            style: tt.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                        if (client != null)
+                          Text('Account ${clientRef(client.id)}',
+                              style: tt.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ]),
+          GroupedSection(
+            title: 'Personal details',
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _field('Full Name', _name, tt),
+                    const SizedBox(height: AppSpacing.md),
+                    _lockedField('Email Address', user?.email ?? '', tt),
+                    const SizedBox(height: AppSpacing.md),
+                    _field('Phone Number', _phone, tt),
+                    const SizedBox(height: AppSpacing.md),
+                    _field('Default Delivery Address', _address, tt),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () {
+                                  _seeded = false;
+                                  setState(_seed);
+                                },
+                          child: const Text('Discard'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _saving ? null : _save,
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.accentDeep),
+                                  )
+                                : const Text('Save Changes'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          GroupedSection(
+            title: 'Preferences',
+            children: [
+              GroupedTile(
+                icon: Icons.notifications_outlined,
+                title: 'Notifications',
+                subtitle: 'Updates and email / SMS alerts',
+                onTap: () => context.push('/client/notifications'),
+              ),
+            ],
+          ),
+          GroupedSection(
+            title: 'Security',
+            children: [
+              GroupedTile(
+                icon: Icons.lock_reset,
+                title: 'Change password',
+                subtitle: 'We\'ll email you a secure link',
+                onTap: _changePassword,
+              ),
+              GroupedTile(
+                icon: Icons.shield_outlined,
+                title: 'Two-factor authentication',
+                subtitle: 'Coming soon',
+              ),
+            ],
+          ),
+          const AccountClosureSection(),
+          const SizedBox(height: AppSpacing.lg),
+          GroupedSection(children: [
+            GroupedTile(
+              icon: Icons.logout,
+              title: 'Sign out',
+              destructive: true,
+              onTap: () async {
+                final ok = await showConfirmDialog(
+                  context,
+                  title: 'Sign out?',
+                  message: 'You can sign back in any time with your email.',
+                  confirmLabel: 'Sign out',
+                );
+                if (ok) ref.read(authNotifierProvider.notifier).signOut();
+              },
+            ),
+          ]),
+          const ContactUsCard(dense: true),
+        ],
+      ),
+    );
   }
 
   Widget _field(String label, TextEditingController controller, TextTheme tt) {

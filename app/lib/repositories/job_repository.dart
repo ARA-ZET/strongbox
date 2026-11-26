@@ -67,6 +67,10 @@ abstract class JobRepository {
       {required String actorId, String? bay, UserRole role = UserRole.driver});
 
   /// Delivery, at the facility: unit scanned out onto the truck.
+  /// A booked pickup unit that isn't there to collect: cancelled, never
+  /// billed, and no longer needed for the sign-off.
+  Future<void> markNotCollected(Job job, String unitId,
+      {required String actorId});
   Future<void> loadUnit(Job job, String unitId, {required String actorId});
 
   /// Delivery, at the door: unit scanned and handed to the client.
@@ -279,22 +283,33 @@ class FirestoreJobRepository
           String? fleetVehicleId}) =>
       guardRepo(() async {
         await db.runTransaction((txn) async {
+          // Re-read: the screen's copy may be stale — the client can cancel
+          // (or the job finish) while the admin is choosing a driver, and
+          // dispatching then would bring a dead job back to life.
+          final status = await _freshStatus(txn, job);
+          if (status == JobStatus.cancelled || status == JobStatus.completed) {
+            throw AppException(
+                code: 'failed-precondition',
+                message: status == JobStatus.cancelled
+                    ? 'This job was cancelled — it can no longer be '
+                        'dispatched.'
+                    : 'This job is already completed.');
+          }
+          final notStarted = status.index <= JobStatus.assigned.index;
           txn.update(_jobs.doc(job.id), {
             'driverId': driverId,
             'driverName': driverName,
             if (fleetVehicleId != null) 'fleetVehicleId': fleetVehicleId,
             // Assigning a booking nobody confirmed yet confirms it.
-            if (job.status == JobStatus.pendingConfirmation) ...{
+            if (status == JobStatus.pendingConfirmation) ...{
               'confirmedAt': _now(),
               'confirmedBy': actorId,
             },
             // Reassigning a job already under way keeps its status.
-            if (job.status.index <= JobStatus.assigned.index)
-              'status': JobStatus.assigned.name,
+            if (notStarted) 'status': JobStatus.assigned.name,
             'updatedAt': _now(),
           });
-          if (job.type != JobType.supplyDrop &&
-              job.status.index <= JobStatus.assigned.index) {
+          if (job.type != JobType.supplyDrop && notStarted) {
             final pending = job.type == JobType.pickup
                 ? StorageStatus.pendingPickup
                 : StorageStatus.pendingDelivery;
@@ -320,16 +335,27 @@ class FirestoreJobRepository
         });
       });
 
-  /// Cancels a job that hasn't started and releases its units: a delivery's
-  /// units go back to storage; a booked pickup's units are cancelled (they
-  /// only existed for that booking); an ops pickup's stay pending pickup.
+  /// Cancels a job the client hasn't signed for yet and releases its units:
+  /// a delivery's units go back to storage (the truck brings back any
+  /// already loaded); a booked pickup's units are cancelled (they only
+  /// existed for that booking); an ops pickup's go back to pending pickup.
   /// Units that have since moved to another job are left alone. A Path A
   /// pickup takes its supply drop-off with it, unless the driver has
-  /// already set off with the supplies.
+  /// already set off with the supplies. Once the client has signed
+  /// (collected / completed) there is nothing left to cancel.
   @override
   Future<void> cancel(Job job, {required String actorId, String? reason}) =>
       guardRepo(() async {
         await db.runTransaction((txn) async {
+          // Re-read: the driver may have finished it since the screen loaded.
+          final status = await _freshStatus(txn, job);
+          if (status == JobStatus.cancelled) return; // already done
+          if (status.index > JobStatus.inProgress.index) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'The client has already signed for this job — it '
+                    "can't be cancelled.");
+          }
           final drop = job.type == JobType.pickup
               ? await _linked(txn, job, _notStarted)
               : null;
@@ -457,7 +483,11 @@ class FirestoreJobRepository
             ...List<String>.from(jobSnap.data()?['receivedUnitIds'] ?? []),
             unitId,
           };
-          final done = received.containsAll(job.storageUnitIds);
+          // Complete once everything that was collected is in — units
+          // marked not collected at the door never arrive.
+          final collected =
+              List<String>.from(jobSnap.data()?['scannedUnitIds'] ?? []);
+          final done = collected.isNotEmpty && received.containsAll(collected);
           txn.update(unitSnap.reference, {
             'status': StorageStatus.inStorage.name,
             if (bay != null && bay.trim().isNotEmpty)
@@ -482,6 +512,59 @@ class FirestoreJobRepository
               entityType: 'storageUnit',
               entityId: unitId,
               metadata: {'jobId': job.id, if (bay != null) 'bay': bay},
+            ),
+          );
+        });
+      });
+
+  @override
+  Future<void> markNotCollected(Job job, String unitId,
+          {required String actorId}) =>
+      guardRepo(() async {
+        _checkOnJob(job, unitId);
+        await db.runTransaction((txn) async {
+          final jobSnap = await txn.get(_jobs.doc(job.id));
+          final unitSnap = await txn.get(_unit(unitId));
+          final fresh = jobSnap.data() ?? const {};
+          if (fresh['type'] != JobType.pickup.name ||
+              fresh['status'] != JobStatus.inProgress.name) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'Items are marked not collected at the pickup, '
+                    'before the client signs.');
+          }
+          if (List<String>.from(fresh['scannedUnitIds'] ?? [])
+              .contains(unitId)) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'That item is already scanned onto the truck.');
+          }
+          if (_statusOf(unitSnap) == StorageStatus.pendingPickup &&
+              unitSnap.data()?['jobId'] == job.id) {
+            txn.update(unitSnap.reference, {
+              'status': StorageStatus.cancelled.name,
+              'jobId': null,
+              'updatedAt': _now(),
+            });
+          }
+          txn.update(_jobs.doc(job.id), {
+            'notCollectedUnitIds': FieldValue.arrayUnion([unitId]),
+            'updatedAt': _now(),
+          });
+          txn.set(
+            auditDoc(),
+            auditEventData(
+              tenantId: job.tenantId,
+              actorId: actorId,
+              actorRole: UserRole.driver,
+              action: AuditAction.unitStatusChanged,
+              entityType: 'storageUnit',
+              entityId: unitId,
+              metadata: {
+                'jobId': job.id,
+                'toStatus': StorageStatus.cancelled.name,
+                'reason': 'notCollected',
+              },
             ),
           );
         });
@@ -537,6 +620,13 @@ class FirestoreJobRepository
               message: 'Scan every unit before the client signs.');
         }
         await db.runTransaction((txn) async {
+          // Re-read: ops may have cancelled it while the client was signing.
+          if (await _freshStatus(txn, job) != JobStatus.inProgress) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'This job is no longer in progress — check your '
+                    'job list.');
+          }
           final pickup = job.type == JobType.pickup;
           txn.update(_jobs.doc(job.id), {
             'status':
@@ -653,6 +743,18 @@ class FirestoreJobRepository
         });
       });
 
+  /// The job's status as stored now (inside [txn]), not as the screen
+  /// last saw it.
+  Future<JobStatus> _freshStatus(Transaction txn, Job job) async {
+    final snap = await txn.get(_jobs.doc(job.id));
+    final status = JobStatus.values.asNameMap()[snap.data()?['status']];
+    if (!snap.exists || status == null) {
+      throw const AppException(
+          code: 'not-found', message: 'That job no longer exists.');
+    }
+    return status;
+  }
+
   void _checkOnJob(Job job, String unitId) {
     if (!job.storageUnitIds.contains(unitId)) {
       throw const AppException(
@@ -713,14 +815,20 @@ class FirestoreJobRepository
       List<DocumentSnapshot<Map<String, dynamic>>> snaps) {
     for (final snap in snaps) {
       final status = snap.data()?['status'];
+      // Under way when cancelled: units already scanned onto the truck
+      // (inTransit) are released too, so none is left stranded and billed.
+      final waiting = job.type == JobType.delivery
+          ? StorageStatus.pendingDelivery.name
+          : StorageStatus.pendingPickup.name;
+      final held = status == waiting || status == StorageStatus.inTransit.name;
       txn.update(snap.reference, {
-        if (job.type == JobType.delivery &&
-            status == StorageStatus.pendingDelivery.name)
+        if (job.type == JobType.delivery && held)
           'status': StorageStatus.inStorage.name,
-        if (job.type == JobType.pickup &&
-            job.source == 'quote' &&
-            status == StorageStatus.pendingPickup.name)
-          'status': StorageStatus.cancelled.name,
+        if (job.type == JobType.pickup && held)
+          'status': (job.source == 'quote'
+                  ? StorageStatus.cancelled
+                  : StorageStatus.pendingPickup)
+              .name,
         'jobId': null,
         'updatedAt': _now(),
       });

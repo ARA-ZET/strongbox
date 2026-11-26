@@ -136,11 +136,14 @@ PhotoUploadZone(
   onPhotosSelected: (files) {},
   existingPhotos: [],
   maxPhotos: 5,
+  cameraOnly: false,
 )
 ```
 - Dashed border, camera icon, "Tap to photograph or upload"
 - Shows thumbnail strip once photos added
 - Tapping opens `ImagePicker` (camera or gallery)
+- `cameraOnly: true` opens the in-app camera (`CameraCapture`, no file fallback)
+  instead, one photo per tap — used on the driver side
 
 ---
 

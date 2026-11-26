@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import { DEFAULT_PRICES } from "./pricing.g";
+import { DEFAULT_PRICES, PICKUP_TRANSPORT_TRIPS } from "./pricing.g";
 import { ICON_NAMES } from "./icons";
 
 /**
@@ -40,6 +40,12 @@ export type Vehicle = {
   label: string;
   desc: string;
   capacityM3: number;
+  /**
+   * Price per trip — what admins enter, and what the site shows. A pickup is
+   * [Prices.transportTrips] trips (the collection and the return delivery),
+   * both paid at collection: totals use `price * transportTrips` (the app's
+   * `VehiclePrice.transportZar`).
+   */
   price: number;
   recommended: boolean;
   icon: string;
@@ -68,7 +74,13 @@ export type Prices = {
   /** Cheapest box, for "from R…" copy. */
   boxFrom: number;
   looseItemFrom: number;
+  /** Cheapest vehicle, per trip. */
   pickupFrom: number;
+  /**
+   * Trips a pickup pays for: the collection and the return delivery. Shown
+   * as separate lines wherever transport is totalled.
+   */
+  transportTrips: number;
 };
 
 type Raw = Record<string, unknown>;
@@ -190,6 +202,7 @@ function normalise(raw: Raw): Prices | null {
     boxFrom: min(boxes.map((b) => b.price)),
     looseItemFrom: min(looseItems.map((i) => i.price)),
     pickupFrom: min(vehicles.map((v) => v.price)),
+    transportTrips: PICKUP_TRANSPORT_TRIPS,
   };
 }
 

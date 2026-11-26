@@ -13,11 +13,20 @@ import '../theme/app_spacing.dart';
 /// Unlike `ImagePicker(source: camera)` — which on the web is a file input
 /// that only phones turn into a camera — this opens the camera itself in
 /// every browser (getUserMedia) and natively on iOS / Android. With no
-/// camera, or permission refused, it offers choosing a file instead.
+/// camera, or permission refused, it offers choosing a file instead —
+/// unless [allowFiles] is false (drivers' evidence photos must be taken
+/// on the spot, never picked from the gallery).
 class CameraCapture extends StatefulWidget {
-  const CameraCapture({super.key, this.title = 'Take photo'});
+  const CameraCapture({
+    super.key,
+    this.title = 'Take photo',
+    this.allowFiles = true,
+  });
 
   final String title;
+
+  /// Whether to offer "Choose a photo instead" when there's no camera.
+  final bool allowFiles;
 
   /// Lists the device's cameras — swapped out in tests.
   @visibleForTesting
@@ -28,10 +37,11 @@ class CameraCapture extends StatefulWidget {
   static Future<Uint8List?> open(
     BuildContext context, {
     String title = 'Take photo',
+    bool allowFiles = true,
   }) => Navigator.of(context, rootNavigator: true).push<Uint8List>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => CameraCapture(title: title),
+      builder: (_) => CameraCapture(title: title, allowFiles: allowFiles),
     ),
   );
 
@@ -128,7 +138,7 @@ class _CameraCaptureState extends State<CameraCapture>
         code.contains('Permission') ||
         code == 'permissionDenied') {
       return 'Camera access is blocked. Allow the camera for this site or '
-          'app in your settings, or choose a photo from your files.';
+          'app in your settings${widget.allowFiles ? ', or choose a photo from your files' : ', then try again'}.';
     }
     if (code == 'cameraNotFound' || code == 'notFound') {
       return 'No camera found on this device.';
@@ -201,11 +211,12 @@ class _CameraCaptureState extends State<CameraCapture>
                 style: tt.bodyMedium?.copyWith(color: AppColors.onNavy),
               ),
               const SizedBox(height: AppSpacing.lg),
-              ElevatedButton.icon(
-                onPressed: _chooseFile,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Choose a photo instead'),
-              ),
+              if (widget.allowFiles)
+                ElevatedButton.icon(
+                  onPressed: _chooseFile,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Choose a photo instead'),
+                ),
               TextButton(
                 onPressed: _start,
                 child: const Text(

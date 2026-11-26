@@ -253,5 +253,15 @@ export const DEFAULT_PRICES = {
     "desc": "A professional packer helps you pack, wrap and label on pickup day",
     "price": 250,
     "minHours": 2
+  },
+  "measuredItem": {
+    "label": "Other item (by size)",
+    "desc": "Anything not on the list — measured at pickup and charged by volume",
+    "price": 200,
+    "minMonthly": 75
   }
 };
+
+/** Trips a pickup's transport covers: collection + return delivery. A
+ *  vehicle's price is one-way; a pickup charges it this many times. */
+export const PICKUP_TRANSPORT_TRIPS = 2;

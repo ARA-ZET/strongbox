@@ -10,6 +10,7 @@ import '../../../core/models/job.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../admin/providers/clients_providers.dart';
 import '../providers/driver_jobs_providers.dart';
+import '../../../core/utils/currency.dart';
 import '../../../core/utils/public_ref.dart';
 
 /// Client sign-off on the driver's device: the client reviews the item
@@ -152,8 +153,18 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
     final tt = Theme.of(context).textTheme;
     final clientName =
         ref.watch(clientNamesProvider)[job.clientId] ?? 'Client';
-    final units = ref.watch(jobManifestProvider(job.id)).valueOrNull ?? [];
+    // What is actually being signed for: not what was marked not collected.
+    final expected = job.expectedUnitIds.toSet();
+    final units = [
+      for (final unit
+          in ref.watch(jobManifestProvider(job.id)).valueOrNull ??
+              const <StorageUnit>[])
+        if (expected.contains(unit.id)) unit,
+    ];
     final supplyRun = job.type == JobType.supplyDrop;
+    final pickup = job.type == JobType.pickup;
+    final monthly =
+        units.fold<int>(0, (sum, unit) => sum + unit.monthlyRateZar);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -198,6 +209,9 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                                 style: tt.bodyMedium)),
                         Text(
                             [
+                              // The price being agreed to, per item.
+                              if (pickup && unit.monthlyRateZar > 0)
+                                formatZarMonthly(unit.monthlyRateZar),
                               unit.displayCode,
                               if (unit.condition != null)
                                 unit.condition!.label,
@@ -210,9 +224,46 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                       ],
                     ),
                   ),
+                if (pickup) ...[
+                  const Divider(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                            '${units.length} '
+                            '${units.length == 1 ? 'item' : 'items'} to store',
+                            style: tt.titleSmall),
+                      ),
+                      Text(formatZarMonthly(monthly), style: tt.titleSmall),
+                    ],
+                  ),
+                  if (job.onceOffZar > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('Pickup and extras, once-off',
+                                style: tt.bodyMedium),
+                          ),
+                          Text(formatZar(job.onceOffZar),
+                              style: tt.bodyMedium),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
+          if (pickup) ...[
+            const SizedBox(height: 8),
+            Text(
+              'By signing you agree to this list and its monthly price. '
+              'Your first invoice — ${formatZar(monthly + job.onceOffZar)} — '
+              'is issued today and storage renews monthly from today.',
+              style: tt.bodySmall,
+            ),
+          ],
         ],
         const SizedBox(height: 16),
         TextField(
@@ -303,7 +354,7 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                   Text(
                       supplyRun
                           ? '$clientName · ${job.supplyItemCount} supplies'
-                          : '$clientName · ${job.storageUnitIds.length} items',
+                          : '$clientName · ${job.expectedUnitIds.length} items',
                       style: tt.titleMedium),
                 ],
               ),

@@ -190,8 +190,9 @@ class QuoteTotals {
   int get monthlyZar =>
       lines.fold(0, (sum, l) => sum + l.quantity * l.unitZar);
 
-  /// Once-off pickup fee for the chosen vehicle.
-  int get pickupZar => vehicle?.onceOffZar ?? 0;
+  /// Transport for the chosen vehicle: the collection and the return
+  /// delivery (see [VehicleTransport.transportZar]).
+  int get pickupZar => vehicle?.transportZar ?? 0;
 
   int get suppliesZar =>
       supplyLines.fold(0, (sum, l) => sum + l.quantity * l.unitZar);

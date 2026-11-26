@@ -43,11 +43,13 @@ const INCLUDED = [
 const rand = (n: number) => `R${Math.round(n).toLocaleString("en-ZA")}`;
 
 export default function SavingsCalculator({ prices }: { prices: Prices }) {
-  const { boxes: BOX_TYPES } = prices;
-  // Our cheapest collection — the small van on the default rate card.
+  const { boxes: BOX_TYPES, transportTrips: TRIPS } = prices;
+  // Our cheapest vehicle — the small van on the default rate card. Its price
+  // is per trip; storing takes the collection and the return delivery.
   const SMALL_VAN =
     prices.vehicles.find((v) => v.id === "small-van") ??
     prices.vehicles.find((v) => v.price === prices.pickupFrom)!;
+  const transport = SMALL_VAN.price * TRIPS;
   const [boxes, setBoxes] = useState(6);
   const [boxTypeId, setBoxTypeId] = useState(
     (BOX_TYPES.find((b) => b.id === "medium") ?? BOX_TYPES[0]).id
@@ -72,7 +74,7 @@ export default function SavingsCalculator({ prices }: { prices: Prices }) {
 
   // ── StrongBox side ──
   const rate = boxType.price;
-  const strongboxYear = rate * boxes * 12 + SMALL_VAN.price;
+  const strongboxYear = rate * boxes * 12 + transport;
 
   const gap = selfStorageYear - strongboxYear;
   const cheaper = gap > 0;
@@ -81,7 +83,7 @@ export default function SavingsCalculator({ prices }: { prices: Prices }) {
    * Largest whole number of boxes that still costs less than the unit. Stated
    * outright rather than left for the visitor to discover by dragging.
    */
-  const breakEven = Math.floor((selfStorageYear - SMALL_VAN.price) / (rate * 12));
+  const breakEven = Math.floor((selfStorageYear - transport) / (rate * 12));
 
   return (
     <div className="bg-surface-white rounded-3xl shadow-tactile-lg overflow-hidden border border-outline-variant">
@@ -274,9 +276,15 @@ export default function SavingsCalculator({ prices }: { prices: Prices }) {
                   <span className="tabular-nums">{rand(rate * boxes * 12)}</span>
                 </li>
                 <li className="flex justify-between gap-4">
-                  <span>One-off collection</span>
+                  <span>Collection</span>
                   <span className="tabular-nums">{rand(SMALL_VAN.price)}</span>
                 </li>
+                {TRIPS > 1 && (
+                  <li className="flex justify-between gap-4">
+                    <span>Return delivery</span>
+                    <span className="tabular-nums">{rand(SMALL_VAN.price * (TRIPS - 1))}</span>
+                  </li>
+                )}
                 <li className="flex justify-between gap-4">
                   <span>Trips to a facility</span>
                   <span>None</span>

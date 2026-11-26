@@ -23,7 +23,7 @@ export default async function AreasPage() {
 
   const facts = [
     { icon: "warehouse", title: `One facility, in ${HQ_SUBURB}`, body: "Monitored and climate-controlled. You never need to visit it." },
-    { icon: "payments", title: "Same prices across the city", body: `From R${boxFrom} a box per month. The collection fee depends on the vehicle you need, not your suburb.` },
+    { icon: "payments", title: "Same prices across the city", body: `From R${boxFrom} a box per month. The transport fee depends on the vehicle you need, not your suburb.` },
     { icon: "schedule", title: "Windows that suit you", body: "Morning, afternoon or evening collection, and returns the next business day." },
   ];
 

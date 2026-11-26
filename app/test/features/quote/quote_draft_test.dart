@@ -15,7 +15,7 @@ void main() {
     expect(QuoteDraft.inQuery({'helper': '2'}), isTrue);
   });
 
-  test('once-off totals add vehicle, supplies and packing help', () {
+  test('once-off totals add transport, supplies and packing help', () {
     const catalog = PriceList.catalog;
     final draft = const QuoteDraft(boxes: {'small': 1}, vehicleId: 'small-van')
         .withSupply('bubble-wrap', 2)
@@ -24,7 +24,9 @@ void main() {
     expect(totals.monthlyZar, 195); // supplies never touch the monthly bill
     expect(totals.suppliesZar, 2 * 50);
     expect(totals.helperZar, 2 * catalog.packingHelper.hourlyZar);
-    expect(totals.onceOffZar, 250 + 100 + 500);
+    // Transport: the R250 van for the collection and the return delivery.
+    expect(totals.pickupZar, 250 * 2);
+    expect(totals.onceOffZar, 250 * 2 + 100 + 500);
     expect(QuoteTotals(draft.withHelperHours(1), catalog).helperTooShort,
         isTrue);
   });

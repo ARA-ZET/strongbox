@@ -7,6 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_inbox.dart';
 import '../../notifications/widgets/push_permission_banner.dart';
@@ -54,8 +55,19 @@ class _ClientNotificationsScreenState
     final tt = Theme.of(context).textTheme;
     final prefs = _prefs ?? user?.notificationPrefs;
 
+    final phone = MediaQuery.sizeOf(context).width <= 900;
+    // Phone: opened over the tabs, so it has its own bar with a back button.
+    Widget frame(Widget body) => phone
+        ? MobilePage(
+            title: 'Notifications',
+            leading: PageLeading.back,
+            fallbackRoute: '/client/dashboard',
+            child: body,
+          )
+        : body;
+
     if (user == null || prefs == null) {
-      return const Center(child: CircularProgressIndicator());
+      return frame(const Center(child: CircularProgressIndicator()));
     }
 
     void update(NotificationPrefs next) => setState(() => _prefs = next);
@@ -63,20 +75,17 @@ class _ClientNotificationsScreenState
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth > 900;
 
-      return SingleChildScrollView(
-        padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
-            child: Column(
+      final content = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Notifications', style: tt.displaySmall),
-                const SizedBox(height: AppSpacing.xs),
-                Text('Updates on your pickups, deliveries and billing',
-                    style: tt.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary)),
-                const SizedBox(height: AppSpacing.lg),
+                if (desktop) ...[
+                  Text('Notifications', style: tt.displaySmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text('Updates on your pickups, deliveries and billing',
+                      style: tt.bodyMedium
+                          ?.copyWith(color: AppColors.textSecondary)),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
                 const PushPermissionBanner(),
                 const NotificationInbox(),
                 const SizedBox(height: AppSpacing.xl),
@@ -183,7 +192,15 @@ class _ClientNotificationsScreenState
                 const SizedBox(height: AppSpacing.lg),
                 const ContactUsCard(dense: true),
               ],
-            ),
+      );
+
+      if (!desktop) return frame(content);
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: content,
           ),
         ),
       );
