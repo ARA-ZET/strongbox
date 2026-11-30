@@ -58,9 +58,13 @@ void main() {
 
   test('first save writes the whole default list with the edit', () async {
     final editor = container.read(pricingEditorProvider.notifier);
-    await editor.upsertBox(small(PriceList.catalog).copyWith(monthlyZar: 205));
+    // A bigger small box: 60 L at R185/m³ = R11.10 → R12. The price in the
+    // request is ignored — it always comes from the size.
+    await editor.upsertBox(
+        small(PriceList.catalog).copyWith(litres: 60, monthlyZar: 1));
 
-    expect(small(repo.stored!).monthlyZar, 205);
+    expect(small(repo.stored!).litres, 60);
+    expect(small(repo.stored!).monthlyZar, 12);
     expect(
       repo.stored!.looseItems,
       hasLength(PriceList.catalog.looseItems.length),
@@ -74,15 +78,49 @@ void main() {
 
   test('later saves build on what is stored, not on the defaults', () async {
     final editor = container.read(pricingEditorProvider.notifier);
-    await editor.upsertBox(small(PriceList.catalog).copyWith(monthlyZar: 205));
+    await editor.upsertBox(small(PriceList.catalog).copyWith(litres: 60));
     final desk = PriceList.catalog.looseItems.firstWhere((i) => i.id == 'desk');
-    await editor.upsertLooseItem(desk.copyWith(monthlyZar: 120));
+    // 150 × 70 × 75 cm = 0.79 m³ → R146.15 → R147.
+    await editor.upsertLooseItem(desk.copyWith(lengthCm: 150));
 
-    expect(small(repo.stored!).monthlyZar, 205);
+    expect(small(repo.stored!).monthlyZar, 12);
     expect(
       repo.stored!.looseItems.firstWhere((i) => i.id == 'desk').monthlyZar,
-      120,
+      147,
     );
+  });
+
+  test('a new storage rate reprices every box and item', () async {
+    final editor = container.read(pricingEditorProvider.notifier);
+    await editor.setMeasuredItem(
+        PriceList.catalog.measuredItem.copyWith(perM3Zar: 200));
+    expect(repo.stored!.monthlyFor('queen-bed'), 342); // 1.71 m³
+    expect(repo.stored!.monthlyFor('large'), 24); // 120 L
+    // Vehicles and supplies keep their fixed prices.
+    expect(repo.stored!.vehicles, PriceList.catalog.vehicles);
+  });
+
+  test('a list published before sizes switches to volume pricing', () async {
+    repo.stored = PriceList.catalog.copyWith(
+      boxes: [
+        for (final b in PriceList.catalog.boxes)
+          b.copyWith(litres: 0, monthlyZar: 195),
+      ],
+      looseItems: [
+        const LooseItemPrice(
+            id: 'queen-bed', name: 'Queen Bed', category: 'Beds',
+            monthlyZar: 195),
+      ],
+    );
+    final editor = container.read(pricingEditorProvider.notifier);
+    // Other edits leave unsized entries on their fixed price…
+    await editor.upsertSupply(PriceList.catalog.supplies.first);
+    expect(repo.stored!.monthlyFor('small'), 195);
+    // …until the admin switches the list over.
+    await editor.applyVolumePricing();
+    expect(repo.stored!.monthlyFor('small'), 9);
+    expect(repo.stored!.monthlyFor('queen-bed'), 317);
+    expect(hasUnsizedPrices(repo.stored!), isFalse);
   });
 
   test('an invalid list is refused with the reason and not written', () async {
@@ -128,15 +166,18 @@ void main() {
       await tester.tap(find.text('Small Box (45L)'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Price per month'),
-        '205',
+        find.widgetWithText(TextFormField, 'Size'),
+        '60',
       );
+      await tester.pump();
+      // The price follows the size as it is typed.
+      expect(find.textContaining('R12 a month at R185/m³'), findsOneWidget);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
-      expect(small(repo.stored!).monthlyZar, 205);
-      expect(find.text('R205/mo'), findsOneWidget);
+      expect(small(repo.stored!).monthlyZar, 12);
+      expect(find.text('R12/mo'), findsOneWidget);
       expect(find.textContaining('Storage boxes'), findsOneWidget);
       expect(find.textContaining('Loose items'), findsOneWidget);
       expect(find.textContaining('Pickup vehicles'), findsOneWidget);
@@ -169,10 +210,12 @@ void main() {
       expect(find.text('R${van.tripZar}/trip'), findsOneWidget);
       expect(find.textContaining('R${van.transportZar}'), findsNothing);
       // Every section reads the same way: amount, then what it's per.
-      expect(find.text('R295/mo'), findsOneWidget); // Medium Box
+      expect(find.text('R23/mo'), findsOneWidget); // Large Box, 120 L
       expect(find.text('R250/h'), findsOneWidget);
       expect(find.text('R50 once-off'), findsOneWidget);
-      expect(find.text('R200/m³/mo'), findsOneWidget);
+      expect(find.text('R185/m³/mo'), findsOneWidget);
+      // Every default entry has a size: nothing to switch over.
+      expect(find.text('Use standard sizes'), findsNothing);
 
       await tester.tap(find.text('Small Van'));
       await tester.pumpAndSettle();

@@ -22,7 +22,7 @@ final quoteTotalsProvider = AutoDisposeProvider<QuoteTotals>.internal(
 );
 
 typedef QuoteTotalsRef = AutoDisposeProviderRef<QuoteTotals>;
-String _$quoteControllerHash() => r'8ebc4352788a038faa2bc2f0626f4e236abc15ec';
+String _$quoteControllerHash() => r'6b30e8a2a6d11495cc6cd52478e4c351577178cb';
 
 /// The quote being built, plus whether to open booking after sign-in.
 /// Open to everyone — no account needed until booking. Saved on the device

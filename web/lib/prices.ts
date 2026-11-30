@@ -27,14 +27,24 @@ const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? "strongbox-app";
 const TENANT_ID = process.env.STRONGBOX_TENANT_ID ?? "strongbox-default";
 const DOC_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/priceLists/${TENANT_ID}`;
 
-export type BoxType = { id: string; label: string; desc: string; price: number };
+/** A box size. `price` is its litres × the storage rate (0 litres = unknown). */
+export type BoxType = { id: string; label: string; desc: string; litres: number; price: number };
+/**
+ * A loose item at a standard size. `price` is its volume × the storage rate;
+ * sides are 0 on a list published before volume pricing.
+ */
 export type LooseItem = {
   id: string;
   name: string;
   category: string;
   icon: string;
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
   price: number;
 };
+/** Anything not on the list, by name and size (the driver checks it). */
+export type OwnItem = { label: string; desc: string };
 export type Vehicle = {
   id: string;
   label: string;
@@ -71,6 +81,10 @@ export type Prices = {
   supplies: Supply[];
   /** Null when packing help isn't offered. */
   packingHelper: PackingHelper | null;
+  /** Storage rate: Rand per m³ per month. Every box and item price is built on it. */
+  perM3: number;
+  /** Null when visitors can't add their own items. */
+  ownItem: OwnItem | null;
   /** Cheapest box, for "from R…" copy. */
   boxFrom: number;
   looseItemFrom: number;
@@ -116,6 +130,9 @@ function decodeFields(fields: Record<string, FsValue>): Raw {
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const price = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+/** A whole, positive size (litres or cm), else 0. */
+const size = (v: unknown) =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0;
 const onSale = (r: Raw) => r.active !== false;
 const list = (v: unknown): Raw[] =>
   Array.isArray(v) ? v.filter((x): x is Raw => !!x && typeof x === "object") : [];
@@ -127,7 +144,13 @@ const BUNDLED_ICONS = new Set<string>(ICON_NAMES);
 function normalise(raw: Raw): Prices | null {
   const boxes: BoxType[] = list(raw.boxes)
     .filter(onSale)
-    .map((b) => ({ id: str(b.id), label: str(b.label), desc: str(b.desc), price: price(b.price) }))
+    .map((b) => ({
+      id: str(b.id),
+      label: str(b.label),
+      desc: str(b.desc),
+      litres: size(b.litres),
+      price: price(b.price),
+    }))
     .filter((b) => b.id && b.label && b.price);
 
   const looseItems: LooseItem[] = list(raw.looseItems)
@@ -137,6 +160,9 @@ function normalise(raw: Raw): Prices | null {
       name: str(i.name),
       category: str(i.category) || "Other",
       icon: BUNDLED_ICONS.has(str(i.icon)) ? str(i.icon) : "inventory_2",
+      lengthCm: size(i.lengthCm),
+      widthCm: size(i.widthCm),
+      heightCm: size(i.heightCm),
       price: price(i.price),
     }))
     .filter((i) => i.id && i.name && i.price);
@@ -181,6 +207,17 @@ function normalise(raw: Raw): Prices | null {
         }
       : null;
 
+  // The storage rate (stored as measuredItem.price); lists published before
+  // it existed use the packaged default, as the app and the functions do.
+  const rawRate = ("measuredItem" in raw ? raw.measuredItem : DEFAULT_PRICES.measuredItem) as
+    | Raw
+    | undefined;
+  const perM3 = rawRate ? price(rawRate.price) : 0;
+  const ownItem: OwnItem | null =
+    rawRate && onSale(rawRate) && perM3
+      ? { label: str(rawRate.label) || "Your own item (by size)", desc: str(rawRate.desc) }
+      : null;
+
   // Calculators need at least one of each to render.
   if (!boxes.length || !vehicles.length) return null;
 
@@ -199,6 +236,8 @@ function normalise(raw: Raw): Prices | null {
     vehicles,
     supplies,
     packingHelper,
+    perM3,
+    ownItem,
     boxFrom: min(boxes.map((b) => b.price)),
     looseItemFrom: min(looseItems.map((i) => i.price)),
     pickupFrom: min(vehicles.map((v) => v.price)),

@@ -1,10 +1,13 @@
 /**
  * Pickup booking from a quote — the `bookPickup` callable.
  *
- * The client sends only what they chose: counts per price-list id, a pickup
- * vehicle, date, time window and address. Prices come from the server's
- * copy of the price list, never from the request, so a client cannot set
- * their own rate. One `storageUnits` doc is created per item, status
+ * The client sends only what they chose: counts per price-list id, their
+ * own items by name and size (`custom`), a pickup vehicle, date, time
+ * window and address. Prices come from the server's copy of the price list
+ * — listed boxes and items at their price, own items at their volume × the
+ * per-m³ rate (src/volume.js) — never from the request, so a client cannot
+ * set their own rate. The driver checks own items' sizes at pickup and can
+ * re-measure them (src/amend.js). One `storageUnits` doc is created per item, status
  * `pendingPickup`, rate locked in, each with its own QR code (`qrCodes`
  * doc, linked) — the client prints the labels and sticks them on while
  * packing, and the driver scans them at collection.
@@ -24,6 +27,7 @@ const logger = require("firebase-functions/logger");
 const { COL, SAST_OFFSET_MS } = require("./constants");
 const { freshUnitCodes } = require("./qr");
 const { orderingClient } = require("./store");
+const { sizedRate, sizedLabel, sizedSides, sizedUnit } = require("./volume");
 const rates = require("./default-rates.g.json");
 const defaults = rates.catalog;
 
@@ -84,6 +88,8 @@ const MAX_UNITS = 200;
 /** gRPC ALREADY_EXISTS — a QR code taken between check and write. */
 const ALREADY_EXISTS = 6;
 const MAX_PER_ITEM = 99;
+/** Own items (by size) one booking may list; each may have a quantity. */
+const MAX_CUSTOM = 20;
 /** Pickup bookings one client may have awaiting confirmation at once. */
 const MAX_UNCONFIRMED_PICKUPS = 3;
 const MAX_HELPER_HOURS = 12;
@@ -118,11 +124,10 @@ function catalogFrom(priceList) {
       minHours: Number(priceList.packingHelper.minHours) || 1,
       active: priceList.packingHelper.active !== false,
     } : defaults.packingHelper,
-    // An item not on the list, priced by its measured volume.
+    // The per-m³ rate: own items and items measured at the door.
     measuredItem: priceList.measuredItem ? {
-      label: priceList.measuredItem.label || "Other item (by size)",
+      label: priceList.measuredItem.label || "Your own item (by size)",
       perM3Zar: Number(priceList.measuredItem.price) || 0,
-      minMonthlyZar: Number(priceList.measuredItem.minMonthly) || 0,
       active: priceList.measuredItem.active !== false,
     } : defaults.measuredItem,
   };
@@ -187,6 +192,27 @@ function planBooking(data, catalog, now) {
   };
   add(boxes, catalog.boxes, "label", "closed");
   add(loose, catalog.looseItems, "name", "open");
+
+  // The client's own items, priced by the size they give.
+  const custom = data.custom == null ? [] : data.custom;
+  if (!Array.isArray(custom) || custom.length > MAX_CUSTOM) {
+    throw bad(`Add up to ${MAX_CUSTOM} of your own items.`);
+  }
+  if (custom.length > 0) {
+    const rate = sizedRate(catalog);
+    for (const raw of custom) {
+      const label = sizedLabel(raw);
+      const sides = sizedSides(raw, label);
+      const count = raw.count == null ? 1 : Number(raw.count);
+      if (!Number.isInteger(count) || count < 1 || count > MAX_PER_ITEM) {
+        throw bad(`Quantity for "${label}" must be 1–${MAX_PER_ITEM}.`);
+      }
+      for (let i = 1; i <= count; i++) {
+        units.push(sizedUnit(count > 1 ? `${label} ${i}` : label, sides,
+            rate));
+      }
+    }
+  }
 
   if (units.length === 0) throw bad("Add at least one box or item.");
   if (units.length > MAX_UNITS) {
@@ -308,7 +334,8 @@ function planBooking(data, catalog, now) {
  */
 function createBooking(db) {
   /**
-   * data: { boxes, loose, vehicle, date (ISO), timeWindow, address, notes?,
+   * data: { boxes, loose, custom?: [{label, lengthCm, widthCm, heightCm,
+   *   count?}], vehicle, date (ISO), timeWindow, address, notes?,
    *   accessNotes?, supplies?, helperHours?, suppliesFirst?, supplyDate?,
    *   supplyWindow? }
    * → { jobId, supplyJobId, unitIds, monthlyZar, pickupZar, onceOffZar }
@@ -420,6 +447,9 @@ function createBooking(db) {
           priceKey: unit.priceKey,
           monthlyRateZar: unit.monthlyRateZar,
           label: unit.label,
+          // Own items: the size the client gave, for the driver to check.
+          ...(unit.dimensionsCm ? { volumeM3: unit.volumeM3,
+            dimensionsCm: unit.dimensionsCm } : {}),
           status: "pendingPickup",
           jobId: jobRef.id,
           photoIds: [],
@@ -475,4 +505,4 @@ function createBooking(db) {
 }
 
 module.exports = { createBooking, planBooking, catalogFrom, sastDay, MAX_UNITS,
-  MAX_PER_ITEM, PICKUP_TRANSPORT_TRIPS, transportZar, onceOffLines };
+  MAX_PER_ITEM, MAX_CUSTOM, PICKUP_TRANSPORT_TRIPS, transportZar, onceOffLines };

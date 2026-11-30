@@ -32,8 +32,14 @@ strongbox/
   `package_2` + bold "StrongBox". In Flutter use `BrandLogo` / `BrandMark`
   (`lib/core/widgets/brand_logo.dart`) — never another icon. App launcher icons are rasterised from
   the site favicon (`web/app/icon.svg`) by `node packages/brand/build.mjs`. See `packages/brand/README.md`.
-- **Never hardcode a price.** Admins set prices (boxes, loose items, items priced by measured size, pickup vehicles, packing supplies, packing helper) in the app at
-  `/admin/pricing`, which writes Firestore `priceLists/{tenantId}`. The app reads it via
+- **Never hardcode a price.** Admins set prices in the app at `/admin/pricing`, which writes
+  Firestore `priceLists/{tenantId}`. **Storage is priced by volume:** one rate, Rand per m³ per
+  month (`measuredItem.price`, default R185, no minimum); every box (`litres`) and loose item
+  (standard `lengthCm/widthCm/heightCm`) costs its volume × that rate, rounded up to the Rand
+  (`PriceCatalog.repriced()`, worked out on every admin save and stored as each entry's `price`).
+  Clients add anything else by name and size (`CustomItem`). Vehicles, packing supplies and the
+  packing helper keep fixed prices. One formula in four places — `MeasuredItemPrice` (app),
+  `functions/src/volume.js`, `web/lib/volume.ts`, `packages/pricing/build.mjs` — keep them in step. The app reads it via
   `priceCatalogProvider` (live); the site via `getPrices()` in `web/lib/prices.ts` (≤5 min cache).
   `packages/pricing/pricing.json` holds only the defaults used before the first publish —
   run `node packages/pricing/build.mjs` after editing it. `app/test/core/pricing_test.dart` guards drift.
@@ -55,8 +61,8 @@ strongbox/
 **StrongBox Logistics** is a Flutter web app (responsive: desktop + mobile) for a storage-and-transport business. Clients hand over belongings in boxes. Staff pick them up, store them at a secure facility, and deliver them back on demand — without the client leaving home.
 
 **Billing model (matches the website):** storage is charged per unit per month — each
-`StorageUnit` has a `priceKey` (box size or loose item) and a `monthlyRateZar` recorded when it is
-registered. Units in `inTransit` / `inStorage` / `pendingDelivery` are billable. Billing is monthly
+`StorageUnit` has a `priceKey` (box size, loose item, or `measured` for an item priced by its own
+size — `dimensionsCm`, `volumeM3`) and a `monthlyRateZar` recorded when it is registered. Units in `inTransit` / `inStorage` / `pendingDelivery` are billable. Billing is monthly
 with no contract, no minimum term and **no term/prepay discounts**. Transport is priced **per trip**
 by vehicle: admins enter the per-trip price and the site and app show it as such ("R650/trip",
 `VehiclePrice.tripZar`) — never the doubled total. A pickup pays for **both trips** at sign-off
@@ -108,8 +114,9 @@ empty boxes + packing supplies first. **A booking is an estimate; what the clien
 signature a pickup's items can be added, removed or re-sized through the `amendPickup` callable
 (`functions/src/amend.js`; app: `PickupAmendments`, `AddPickupItemsDialog` in
 `lib/features/orders/`) — the client until the driver arrives, the driver at the door, an admin any
-time. Boxes and listed items take the list price; anything else is priced from the size the driver
-measures (`PriceCatalog.measuredItem`: Rand per m³ per month, with a minimum). Items a driver adds
+time. Boxes and listed items take the list price; anything else is priced by its size (volume × the
+per-m³ rate) — the client gives it when booking (`bookPickup` `custom`) or amending, and the driver
+can re-measure any loose item at the door (`amendPickup` `remeasure`, "Re-measure…"). Items a driver adds
 at the door count as collected and get their label printed at the facility (`labelPending`). The
 sign-off screen shows the final list and monthly price. A booked item that isn't there is marked
 **not collected** by the driver (`JobRepository.markNotCollected`, `Job.notCollectedUnitIds`) —
@@ -476,7 +483,7 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 /admin/reports
 /admin/notifications
 /admin/issues            ← driver issue reports: open → in review → resolved
-/admin/pricing           ← boxes, loose items, the per-m³ rate for unlisted items, vehicles, supplies, helper
+/admin/pricing           ← the per-m³ storage rate, boxes (litres), loose items (L×W×H), vehicles, supplies, helper
 /admin/settings
 
 /driver/jobs             ← redirect here if role == driver
@@ -495,7 +502,7 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 /client/orders            ← pickups, deliveries, supply drop-offs; ?view=past (old /client/deliveries redirects)
 /client/orders/:jobId     ← one order: timeline, items (→ unit), packing progress, driver E-ID, charges
 /client/requests/new      ← "Get items back" (request a delivery)
-/client/order             ← build a quote (boxes, loose items, pickup vehicle) — "New order"
+/client/order             ← build a quote (boxes, loose items, own items by size, pickup vehicle) — "New order"
 /client/order/book        ← book the pickup for that quote
 /client/subscription      ← billing: invoices + how to pay
 /client/account

@@ -17,6 +17,7 @@ const catalog = {
   ],
   packingHelper: { label: "Packing helper", hourlyZar: 250, minHours: 2,
     active: true },
+  measuredItem: { label: "Your own item", perM3Zar: 185, active: true },
 };
 // 10:00 SAST on Thu 15 Oct 2026.
 const NOW = new Date("2026-10-15T08:00:00Z");
@@ -69,6 +70,35 @@ test("off-menu, retired or silly quantities are refused", () => {
       new RegExp(`more than ${MAX_UNITS}`));
 });
 
+test("the client's own items are priced by the size they give", () => {
+  const plan = planBooking({ ...base, boxes: {}, loose: {}, custom: [
+    { label: " Piano ", lengthCm: 150, widthCm: 60, heightCm: 130 },
+    { label: "Garden chair", lengthCm: 60, widthCm: 60, heightCm: 90,
+      count: 2, monthlyRateZar: 1 },
+  ] }, catalog, NOW);
+  // 150 × 60 × 130 cm = 1.17 m³ × R185 = R216.45 → R217; a chair is
+  // 0.32 m³ → R59.20 → R60. The request's own rate is ignored.
+  assert.deepEqual(plan.units.map((u) => `${u.label}:${u.monthlyRateZar}`), [
+    "Piano (1.17 m³):217", "Garden chair 1 (0.32 m³):60",
+    "Garden chair 2 (0.32 m³):60",
+  ]);
+  assert.deepEqual(plan.units[0], { priceKey: "measured",
+    monthlyRateZar: 217, type: "open", label: "Piano (1.17 m³)",
+    volumeM3: 1.17, dimensionsCm: { length: 150, width: 60, height: 130 } });
+  assert.equal(plan.monthlyZar, 217 + 60 * 2);
+
+  const piano = { label: "Piano", lengthCm: 150, widthCm: 60, heightCm: 130 };
+  rejects({ custom: [{ ...piano, heightCm: 0 }] }, /whole centimetres/);
+  rejects({ custom: [{ ...piano, lengthCm: 501 }] }, /whole centimetres/);
+  rejects({ custom: [{ ...piano, label: " " }] }, /what the item is/);
+  rejects({ custom: [{ ...piano, count: 0 }] }, /Quantity/);
+  rejects({ custom: piano }, /own items/);
+  rejects({ custom: Array(21).fill(piano) }, /own items/);
+  assert.throws(() => planBooking({ ...base, custom: [piano] },
+      { ...catalog, measuredItem: { perM3Zar: 185, active: false } }, NOW),
+  /can't be added/);
+});
+
 test("needs a vehicle, a date from tomorrow, a window and an address", () => {
   rejects({ vehicle: "rocket" }, /vehicle/);
   rejects({ date: "2026-10-15T00:00:00.000+02:00" }, /tomorrow/); // today
@@ -95,6 +125,12 @@ test("before the first publish, the generated defaults are the catalog", () => {
   const defaults = catalogFrom(undefined);
   assert.ok(defaults.boxes.length > 0 && defaults.vehicles.length > 0);
   assert.ok(defaults.looseItems.every((i) => i.name && i.monthlyZar > 0));
+  // Priced by volume at the default rate, with no minimum.
+  assert.equal(defaults.measuredItem.perM3Zar, 185);
+  assert.equal(defaults.measuredItem.minMonthlyZar, undefined);
+  const price = (id) => defaults.looseItems.find((i) => i.id === id).monthlyZar;
+  assert.equal(price("queen-bed"), 317); // 188 × 152 × 60 cm = 1.71 m³
+  assert.equal(defaults.boxes.find((b) => b.id === "small").monthlyZar, 9);
 });
 
 test("supplies and packing help are priced as once-off charges", () => {

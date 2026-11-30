@@ -14,6 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LooseItemsPage() {
-  const { looseItems, looseItemCategories } = await getPrices();
-  return <LooseItemsView looseItems={looseItems} looseItemCategories={looseItemCategories} />;
+  const { looseItems, looseItemCategories, perM3, ownItem } = await getPrices();
+  return (
+    <LooseItemsView
+      looseItems={looseItems}
+      looseItemCategories={looseItemCategories}
+      perM3={perM3}
+      ownItem={ownItem}
+    />
+  );
 }

@@ -25,10 +25,16 @@ app never computes an invoice, changes an amount, or marks its own invoice paid.
 - Billable statuses: `inTransit`, `inStorage`, `pendingDelivery` (`StorageStatusX.isBillable`).
 - Units with no recorded rate fall back to the current price list (`priceLists/{tenantId}`, or
   the generated defaults); units with no size are not billed and are counted as *unpriced*.
-- Boxes and listed loose items have fixed monthly prices. **An item that is not on the list is
-  priced by volume**: the driver measures it at pickup (length × width × height, cm) and it costs
-  `measuredItem.price` Rand per m³ per month, rounded up, never less than `measuredItem.minMonthly`
-  (Admin → Pricing → *Items not on the list*). The rate is recorded on the unit like any other.
+- **Storage is priced by volume.** One rate — `measuredItem.price`, Rand per m³ per month (Admin →
+  Pricing → *Storage rate*, default R185) — and no minimum. A box costs its litres / 1000 × the
+  rate; a listed loose item its standard size (length × width × height, cm → m³ to 2 decimals) ×
+  the rate; both rounded up to the Rand and worked out whenever an admin saves the list. Anything
+  not on the list is priced the same way from the size the client gives (checked, and re-measured
+  if need be, by the driver at pickup). The rate is recorded on the unit like any other, so a new
+  rate only applies to units registered afterwards.
+- Why R185: the facility is a 3 × 2 × 6 m unit (36 m³) at R2,000 a month. About 60% of it
+  (21.6 m³) can be rented once there is a walkway and safe stacking height, so cost is R92.59/m³;
+  R185 doubles it (100% markup). Break-even is about 10.8 m³ rented.
 - Monthly from the day of collection, in advance, no contract, no minimum term, no discounts. Transport is priced
   **per trip** by vehicle and shown that way everywhere ("R650/trip"). A pickup pays for two trips — the collection
   and the return delivery — on the invoice raised at sign-off, as **separate lines** ("Collection · Small Van",

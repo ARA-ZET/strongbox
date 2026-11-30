@@ -58,6 +58,7 @@ export default function LooseItemPicker({
             key={item.id}
             onClick={() => onAdd(item.id)}
             aria-label={`Add ${item.name}, R${item.price} per month`}
+            title={item.lengthCm ? `${item.lengthCm} × ${item.widthCm} × ${item.heightCm} cm` : undefined}
             className="flex items-center gap-2 p-2 bg-surface-white border border-navy-deep/10 rounded-lg text-left hover:border-accent-deep transition-colors group"
           >
             <span className="material-symbols-outlined text-accent-deep text-xl shrink-0">

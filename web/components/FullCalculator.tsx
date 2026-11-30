@@ -3,12 +3,16 @@
 import { useEffect, useState } from "react";
 import { APP_URL } from "@/lib/constants";
 import type { Prices } from "@/lib/prices";
-import { parseQuote, quoteQuery } from "@/lib/quote";
+import { parseQuote, quoteQuery, type CustomItem } from "@/lib/quote";
+import { MAX_CUSTOM, monthlyFor, sizeLabel, volumeM3 } from "@/lib/volume";
 import LooseItemPicker from "@/components/LooseItemPicker";
+import OwnItemForm from "@/components/OwnItemForm";
 
 /**
  * The full quote builder on /pricing. Every number comes from the live
- * `prices` — the loose-item picker is the real loose-item list, not a copy.
+ * `prices` — the loose-item picker is the real loose-item list, not a copy —
+ * and anything not on the list can be added by its size, priced by volume
+ * (lib/volume.ts) exactly as the booking charges it.
  *
  * It opens on any quote in the URL (see lib/quote.ts), which is how the home
  * page's quick calculator and /loose-items "Add to Quote" hand over, and
@@ -34,16 +38,24 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
     (VEHICLES.find((v) => v.recommended) ?? VEHICLES[0]).id
   );
   const [showAddLoose, setShowAddLoose] = useState(false);
+  const [custom, setCustom] = useState<CustomItem[]>([]);
+  const [showOwnItem, setShowOwnItem] = useState(false);
+  const OWN = prices.ownItem;
   const [supplies, setSupplies] = useState<Record<string, number>>({});
   const [helperHours, setHelperHours] = useState(0);
 
   // Read after mount rather than via useSearchParams, so /pricing stays
   // statically rendered.
   useEffect(() => {
+    // /loose-items "Add by size" opens straight onto the own-item form.
+    if (prices.ownItem && new URLSearchParams(window.location.search).has("own")) {
+      setShowOwnItem(true);
+    }
     const quote = parseQuote(window.location.search, prices);
     if (!quote) return;
     setBoxes(Object.fromEntries(BOX_TYPES.map((b) => [b.id, quote.boxes[b.id] ?? 0])));
     setLoose(quote.loose);
+    setCustom(quote.custom ?? []);
     if (quote.vehicle) setVehicleId(quote.vehicle);
     setSupplies(quote.supplies ?? {});
     setHelperHours(quote.helperHours ?? 0);
@@ -60,6 +72,16 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
       return next;
     });
   };
+
+  const updateCustom = (index: number, delta: number) => {
+    setCustom((prev) =>
+      prev
+        .map((c, i) => (i === index ? { ...c, quantity: Math.min(99, c.quantity + delta) } : c))
+        .filter((c) => c.quantity > 0)
+    );
+  };
+  const customPrice = (c: CustomItem) =>
+    monthlyFor(volumeM3(c.lengthCm, c.widthCm, c.heightCm), prices.perM3);
 
   const updateSupply = (id: string, delta: number) => {
     setSupplies((prev) => {
@@ -86,13 +108,15 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
   const helperTotal = HELPER ? helperHours * HELPER.price : 0;
   const boxTotal = BOX_TYPES.reduce((s, b) => s + (boxes[b.id] ?? 0) * b.price, 0);
   const looseTotal = selectedLoose.reduce((s, i) => s + loose[i.id] * i.price, 0);
-  const monthlyTotal = boxTotal + looseTotal;
+  const customTotal = OWN ? custom.reduce((s, c) => s + c.quantity * customPrice(c), 0) : 0;
+  const monthlyTotal = boxTotal + looseTotal + customTotal;
   const vehicle = VEHICLES.find((v) => v.id === vehicleId) ?? VEHICLES[0];
   // Both trips are paid at collection; the summary lists them separately.
   const onceOffTotal = vehicle.price * TRIPS + suppliesTotal + helperTotal;
   const registerHref = `${APP_URL}/register${quoteQuery({
     boxes,
     loose,
+    custom: OWN ? custom : [],
     vehicle: vehicle.id,
     supplies,
     helperHours,
@@ -117,7 +141,9 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                 >
                   <div>
                     <p className="font-body-strong text-sm text-navy-deep">{box.label}</p>
-                    <p className="text-xs text-on-surface-variant">R{box.price}/mo</p>
+                    <p className="text-xs text-on-surface-variant">
+                      {box.litres ? `${box.litres} L · ` : ""}R{box.price}/mo
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -147,6 +173,11 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
               <span className="material-symbols-outlined text-accent-deep">chair</span>
               2. Add Loose Items
             </h4>
+            {prices.perM3 > 0 && (
+              <p className="text-sm text-on-surface-variant -mt-3 mb-5">
+                Priced by the space they take: R{prices.perM3} per m³ a month.
+              </p>
+            )}
             <div className="space-y-3">
               {selectedLoose.map((item) => (
                 <div
@@ -157,7 +188,12 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                     <span className="material-symbols-outlined text-navy-deep/60">{item.icon}</span>
                     <div className="min-w-0">
                       <p className="font-body-main text-navy-deep truncate">{item.name}</p>
-                      <p className="text-xs text-on-surface-variant">R{item.price}/mo each</p>
+                      <p className="text-xs text-on-surface-variant">
+                        {item.lengthCm
+                          ? `${sizeLabel(item.lengthCm, item.widthCm, item.heightCm)} · `
+                          : ""}
+                        R{item.price}/mo each
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -180,6 +216,51 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                 </div>
               ))}
 
+              {OWN &&
+                custom.map((c, i) => (
+                  <div
+                    key={`${c.label}-${i}`}
+                    className="flex justify-between items-center gap-3 p-4 bg-mist rounded-xl border border-navy-deep/5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="material-symbols-outlined text-navy-deep/60">straighten</span>
+                      <div className="min-w-0">
+                        <p className="font-body-main text-navy-deep truncate">{c.label}</p>
+                        <p className="text-xs text-on-surface-variant">
+                          {sizeLabel(c.lengthCm, c.widthCm, c.heightCm)} · R{customPrice(c)}/mo each
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => updateCustom(i, -1)}
+                        aria-label={c.quantity === 1 ? `Remove ${c.label}` : `Remove one ${c.label}`}
+                        className="w-10 h-10 rounded-full bg-surface-white flex items-center justify-center font-bold text-navy-deep hover:bg-navy-deep/10 transition-colors"
+                      >
+                        −
+                      </button>
+                      <span aria-live="polite" className="font-bold text-navy-deep w-5 text-center tabular-nums">{c.quantity}</span>
+                      <button
+                        onClick={() => updateCustom(i, 1)}
+                        aria-label={`Add one ${c.label}`}
+                        className="w-10 h-10 rounded-full bg-surface-white flex items-center justify-center font-bold text-navy-deep hover:bg-navy-deep/10 transition-colors"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+              {OWN && showOwnItem && (
+                <OwnItemForm
+                  perM3={prices.perM3}
+                  onAdd={(item) =>
+                    setCustom((prev) => (prev.length < MAX_CUSTOM ? [...prev, item] : prev))
+                  }
+                  onClose={() => setShowOwnItem(false)}
+                />
+              )}
+
               {showAddLoose ? (
                 <LooseItemPicker
                   looseItems={LOOSE_ITEMS}
@@ -194,6 +275,19 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                 >
                   <span className="material-symbols-outlined">add</span>
                   Add Loose Item
+                </button>
+              )}
+
+              {OWN && !showOwnItem && (
+                <button
+                  onClick={() => {
+                    setShowOwnItem(true);
+                    setShowAddLoose(false);
+                  }}
+                  className="w-full py-3 text-accent-deep font-body-strong text-sm flex items-center justify-center gap-2 hover:underline"
+                >
+                  <span className="material-symbols-outlined text-lg">straighten</span>
+                  Not on the list? Add your own item by size
                 </button>
               )}
             </div>
@@ -343,6 +437,15 @@ export default function FullCalculator({ prices }: { prices: Prices }) {
                   </span>
                 </div>
               ))}
+              {OWN &&
+                custom.map((c, i) => (
+                  <div key={`${c.label}-${i}`} className="flex justify-between text-on-navy-variant">
+                    <span>{c.quantity}× {c.label}</span>
+                    <span className="font-bold text-surface-white">
+                      R{(c.quantity * customPrice(c)).toLocaleString("en-ZA")}
+                    </span>
+                  </div>
+                ))}
               {monthlyTotal === 0 && (
                 <p className="text-on-navy-variant/60 text-sm italic">No items selected yet.</p>
               )}

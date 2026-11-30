@@ -14,8 +14,10 @@
  * (driver sign-off screen), and that is what the sign-off invoice bills
  * (src/billing.js). Prices never come from the request: boxes and listed
  * items take the price list's rate, and an item that is not on the list is
- * priced from the size the driver measures (`measuredItem`: Rand per m³ per
- * month, with a minimum).
+ * priced from its size (`measuredItem`: Rand per m³ per month, no minimum —
+ * src/volume.js). The client gives the size of their own items; at the
+ * door the driver can re-measure any loose item (`remeasure`), which
+ * reprices it by its real size.
  *
  * Like booking, this runs here because clients can't write jobs and drivers
  * can't create units or set rates (firestore.rules).
@@ -28,31 +30,17 @@ const { COL, NOTIFY } = require("./constants");
 const { freshUnitCodes } = require("./qr");
 const { catalogFrom, MAX_UNITS, MAX_PER_ITEM } = require("./booking");
 const { jobRef } = require("./references");
+const { measuredPrice, sizedRate, sizedLabel, sizedSides, sizedUnit,
+  baseLabel, MAX_SIDE_CM } = require("./volume");
 
 /** gRPC ALREADY_EXISTS — a QR code taken between check and write. */
 const ALREADY_EXISTS = 6;
-/** A measured item's sides, in centimetres. */
-const MIN_SIDE_CM = 1;
-const MAX_SIDE_CM = 500;
 const MAX_MEASURED = 20;
 /** Job statuses before the driver sets off. */
 const NOT_STARTED = new Set(["pendingConfirmation", "scheduled", "assigned"]);
 
 function bad(message) {
   return new HttpsError("invalid-argument", message);
-}
-
-/**
- * Monthly price of an item measuring [l] × [w] × [h] cm. Pure.
- * @param {{perM3Zar: number, minMonthlyZar: number}} measured
- * @return {{volumeM3: number, monthlyZar: number}} volume to 2 decimals
- *   (at least 0.01), price rounded up to the Rand.
- */
-function measuredPrice(l, w, h, measured) {
-  const volumeM3 = Math.max(0.01, Math.round(l * w * h / 10000) / 100);
-  const monthlyZar = Math.max(measured.minMonthlyZar || 0,
-      Math.ceil(volumeM3 * measured.perM3Zar - 1e-9));
-  return { volumeM3, monthlyZar };
 }
 
 /**
@@ -96,13 +84,15 @@ function amendRole(job, caller) {
 /**
  * Validates a change to [job]'s items and returns what to write. Pure.
  * @param {object} data { add?: {boxes?, loose?, measured?}, remove?: string[],
- *   resize?: [{unitId, priceKey}] }
+ *   resize?: [{unitId, priceKey}],
+ *   remeasure?: [{unitId, lengthCm, widthCm, heightCm}] (driver / admin) }
  * @param {object} catalog from catalogFrom()
  * @param {object} job
  * @param {Map<string, object>} units the job's unit docs, by id
  * @param {"client"|"driver"|"admin"} role
  * @return {{add: Array<object>, remove: string[],
- *   resize: Array<{unitId: string, fields: object}>}}
+ *   resize: Array<{unitId: string, fields: object}>,
+ *   remeasure: Array<{unitId: string, fields: object}>}}
  */
 function planAmendment(data, catalog, job, units, role) {
   const manifest = new Set(job.storageUnitIds || []);
@@ -144,36 +134,10 @@ function planAmendment(data, catalog, job, units, role) {
     throw bad(`Add up to ${MAX_MEASURED} measured items at a time.`);
   }
   if (measured.length > 0) {
-    if (role === "client") {
-      throw bad("Items that aren't on the list are measured by your " +
-        "driver at pickup.");
-    }
-    const rate = catalog.measuredItem || { active: false };
-    if (rate.active === false || !(rate.perM3Zar > 0)) {
-      throw bad("Items that aren't on the price list can't be added " +
-        "right now.");
-    }
+    const rate = sizedRate(catalog);
     for (const raw of measured) {
-      const label = String((raw && raw.label) || "").trim().slice(0, 60);
-      if (!label) throw bad("Say what the measured item is.");
-      const sides = ["lengthCm", "widthCm", "heightCm"].map((key) => {
-        const value = Number(raw[key]);
-        if (!Number.isInteger(value) || value < MIN_SIDE_CM ||
-            value > MAX_SIDE_CM) {
-          throw bad(`Measure "${label}" in whole centimetres, up to ` +
-            `${MAX_SIDE_CM} a side.`);
-        }
-        return value;
-      });
-      const price = measuredPrice(...sides, rate);
-      add.push({
-        priceKey: "measured",
-        monthlyRateZar: price.monthlyZar,
-        type: "open",
-        label: `${label} (${price.volumeM3.toFixed(2)} m³)`,
-        volumeM3: price.volumeM3,
-        dimensionsCm: { length: sides[0], width: sides[1], height: sides[2] },
-      });
+      const label = sizedLabel(raw);
+      add.push(sizedUnit(label, sizedSides(raw, label), rate));
     }
   }
 
@@ -221,7 +185,39 @@ function planAmendment(data, catalog, job, units, role) {
     } });
   }
 
-  if (add.length === 0 && remove.length === 0 && resize.length === 0) {
+  // ---- re-measure: a loose item's real size, measured at the door
+  const remeasure = [];
+  const sizes = Array.isArray(data.remeasure) ? data.remeasure : [];
+  if (sizes.length > 0 && role === "client") {
+    throw bad("Your driver checks sizes at pickup.");
+  }
+  if (sizes.length > MAX_MEASURED) {
+    throw bad(`Re-measure up to ${MAX_MEASURED} items at a time.`);
+  }
+  const rate = sizes.length ? sizedRate(catalog) : null;
+  for (const raw of sizes) {
+    const unitId = raw && raw.unitId;
+    const unit = units.get(unitId);
+    if (!manifest.has(unitId) || !unit || gone.has(unitId) ||
+        seen.has(unitId)) {
+      throw bad("One of those items isn't on this pickup.");
+    }
+    seen.add(unitId);
+    if (unit.status !== "pendingPickup" && unit.status !== "inTransit") {
+      throw new HttpsError("failed-precondition",
+          `${unit.label || "An item"} can't be changed any more.`);
+    }
+    if (unit.type === "closed" ||
+        catalog.boxes.some((b) => b.id === unit.priceKey)) {
+      throw bad("Boxes change size, not measurements — pick a box size.");
+    }
+    const name = baseLabel(unit);
+    remeasure.push({ unitId,
+      fields: sizedUnit(name, sizedSides(raw, name), rate) });
+  }
+
+  if (add.length === 0 && remove.length === 0 && resize.length === 0 &&
+      remeasure.length === 0) {
     throw bad("Nothing to change.");
   }
   const left = [...manifest].filter((id) => !gone.has(id) &&
@@ -234,7 +230,7 @@ function planAmendment(data, catalog, job, units, role) {
     throw bad(`That's more than ${MAX_UNITS} items on one pickup — ` +
       "contact us and we'll plan it with you.");
   }
-  return { add, remove, resize };
+  return { add, remove, resize, remeasure };
 }
 
 /**
@@ -244,7 +240,8 @@ function createAmend(db) {
   /**
    * data: { jobId, add?: { boxes?: {id: n}, loose?: {id: n},
    *   measured?: [{label, lengthCm, widthCm, heightCm}] },
-   *   remove?: [unitId], resize?: [{unitId, priceKey}] }
+   *   remove?: [unitId], resize?: [{unitId, priceKey}],
+   *   remeasure?: [{unitId, lengthCm, widthCm, heightCm}] }
    * → { jobId, unitCount, monthlyZar, addedUnitIds }
    */
   async function amendPickup(request) {
@@ -332,7 +329,7 @@ function createAmend(db) {
         txn.update(db.collection(COL.storageUnits).doc(id),
             { status: "cancelled", jobId: null, updatedAt: now });
       }
-      for (const change of plan.resize) {
+      for (const change of [...plan.resize, ...plan.remeasure]) {
         txn.update(db.collection(COL.storageUnits).doc(change.unitId),
             { ...change.fields, updatedAt: now });
       }
@@ -365,7 +362,8 @@ function createAmend(db) {
       // What the pickup comes to now.
       const removed = new Set([...plan.remove,
         ...(job.notCollectedUnitIds || [])]);
-      const resized = new Map(plan.resize.map((c) => [c.unitId, c.fields]));
+      const resized = new Map([...plan.resize, ...plan.remeasure]
+          .map((c) => [c.unitId, c.fields]));
       let monthlyZar = plan.add.reduce((sum, u) => sum + u.monthlyRateZar, 0);
       let unitCount = plan.add.length;
       for (const id of ids) {
@@ -387,6 +385,7 @@ function createAmend(db) {
           added: addedIds,
           removed: plan.remove,
           resized: plan.resize.map((c) => c.unitId),
+          remeasured: plan.remeasure.map((c) => c.unitId),
           unitCount,
           monthlyZar,
         },

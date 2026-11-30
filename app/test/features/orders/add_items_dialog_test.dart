@@ -23,12 +23,14 @@ class _FakeBooking implements BookingRepository {
     List<MeasuredItem> measured = const [],
     List<String> removeUnitIds = const [],
     Map<String, String> resize = const {},
+    Map<String, (int, int, int)> remeasure = const {},
   }) async {
     calls.add({
       'jobId': jobId,
       'boxes': Map.of(boxes),
       'loose': Map.of(loose),
       'measured': List.of(measured),
+      'remeasure': Map.of(remeasure),
     });
     return (unitCount: 3, monthlyZar: 900);
   }
@@ -68,10 +70,11 @@ void main() {
     return repo;
   }
 
-  testWidgets('the client adds boxes from the list, but cannot measure',
+  testWidgets('the client adds boxes from the list, or their own by size',
       (tester) async {
     final repo = await pump(tester, PickupEditor.client);
-    expect(find.text('Not on the list? Measure it'), findsNothing);
+    expect(find.text('Not on the list? Add it by size'), findsOneWidget);
+    expect(find.textContaining('Your driver checks the size'), findsOneWidget);
     expect(find.text('Nothing added yet.'), findsOneWidget);
 
     final box = PriceList.catalog.activeBoxes.first;
@@ -95,9 +98,9 @@ void main() {
 
     await tester.enterText(
         find.widgetWithText(TextField, 'What is it?'), 'Garden bench');
-    await tester.enterText(find.widgetWithText(TextField, 'Length cm'), '200');
-    await tester.enterText(find.widgetWithText(TextField, 'Width cm'), '80');
-    await tester.enterText(find.widgetWithText(TextField, 'Height cm'), '90');
+    await tester.enterText(find.widgetWithText(TextField, 'Length'), '200');
+    await tester.enterText(find.widgetWithText(TextField, 'Width'), '80');
+    await tester.enterText(find.widgetWithText(TextField, 'Height'), '90');
     await tester.pump();
     // 1.44 m³ at the default rate.
     final price = PriceList.catalog.measuredItem.monthlyFor(1.44);

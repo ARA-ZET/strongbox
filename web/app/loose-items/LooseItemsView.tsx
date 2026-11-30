@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Prices } from "@/lib/prices";
 import { quoteQuery } from "@/lib/quote";
+import { sizeLabel, volumeM3 } from "@/lib/volume";
 import Link from "next/link";
 import ClosingCta from "@/components/ClosingCta";
 import PhotoHero from "@/components/PhotoHero";
@@ -11,9 +12,14 @@ import PhotoHero from "@/components/PhotoHero";
 export default function LooseItemsView({
   looseItems: LOOSE_ITEMS,
   looseItemCategories: LOOSE_ITEM_CATEGORIES,
-}: Pick<Prices, "looseItems" | "looseItemCategories">) {
+  perM3,
+  ownItem,
+}: Pick<Prices, "looseItems" | "looseItemCategories" | "perM3" | "ownItem">) {
   const [activeCategory, setActiveCategory] = useState<string>("All");
-  const example = LOOSE_ITEMS.find((item) => item.id === "dining-table");
+  // The worked example is a real list entry, so its numbers always add up.
+  const example =
+    LOOSE_ITEMS.find((item) => item.id === "dining-table" && item.lengthCm) ??
+    LOOSE_ITEMS.find((item) => item.lengthCm);
 
   const filtered =
     activeCategory === "All"
@@ -63,6 +69,11 @@ export default function LooseItemsView({
                   </span>
                 </div>
                 <h3 className="font-body-strong text-navy-deep text-sm mb-1">{item.name}</h3>
+                {item.lengthCm > 0 && (
+                  <p className="text-on-surface-variant text-xs mb-1">
+                    {sizeLabel(item.lengthCm, item.widthCm, item.heightCm)}
+                  </p>
+                )}
                 <p className="text-accent-deep font-bold text-sm">R{item.price}/mo</p>
                 <Link
                   href={`/pricing${quoteQuery({ boxes: {}, loose: { [item.id]: 1 } })}#calculator`}
@@ -78,13 +89,15 @@ export default function LooseItemsView({
               <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center mb-3">
                 <span className="material-symbols-outlined text-accent-deep text-2xl">add</span>
               </div>
-              <h3 className="font-body-strong text-navy-deep text-sm mb-1">Custom Item</h3>
-              <p className="text-on-surface-variant text-xs mb-4">Specify dimensions</p>
+              <h3 className="font-body-strong text-navy-deep text-sm mb-1">Your own item</h3>
+              <p className="text-on-surface-variant text-xs mb-4">
+                Not on the list? Give its size{perM3 ? ` — R${perM3} per m³ a month` : ""}
+              </p>
               <Link
-                href="/contact"
+                href={ownItem ? "/pricing?own=1#calculator" : "/contact"}
                 className="w-full border border-accent-deep text-accent-deep py-2 rounded-lg font-body-strong text-sm hover:bg-accent hover:text-on-accent transition-colors"
               >
-                Ask Us
+                {ownItem ? "Add by size" : "Ask Us"}
               </Link>
             </div>
           </div>
@@ -100,13 +113,13 @@ export default function LooseItemsView({
                 How loose item pricing works
               </h2>
               <p className="text-on-surface-variant text-body-main mb-6">
-                We work out the cubic metres your item takes up in our facility and charge for that. No rounded-up guesses and no flat furniture fee.
+                We work out the cubic metres your item takes up in our facility and charge for that{perM3 ? `: R${perM3} per m³ a month` : ""}. No flat furniture fee and no minimum.
               </p>
               <div className="space-y-4">
                 {[
-                  { icon: "straighten", text: "We measure your item's dimensions (L × W × H)" },
-                  { icon: "calculate", text: "Calculate the exact m³ of space used in our facility" },
-                  { icon: "receipt", text: "Charge a flat per-m³ monthly rate — no surprises" },
+                  { icon: "straighten", text: "Common items have a standard size; for anything else, give us its length × width × height" },
+                  { icon: "calculate", text: "We work out the m³ of space it uses in our facility" },
+                  { icon: "receipt", text: "You pay that volume × one per-m³ monthly rate. Your driver checks the size at pickup" },
                 ].map(({ icon, text }) => (
                   <div key={text} className="flex items-start gap-3">
                     <span className="material-symbols-outlined text-accent-deep shrink-0">{icon}</span>
@@ -120,16 +133,24 @@ export default function LooseItemsView({
               <div className="space-y-4 text-sm">
                 <div className="flex justify-between py-3 border-b border-outline-variant">
                   <span className="text-on-surface-variant">Item</span>
-                  <span className="font-body-strong text-navy-deep">Dining Table</span>
+                  <span className="font-body-strong text-navy-deep">{example?.name ?? "Dining Table"}</span>
                 </div>
-                <div className="flex justify-between py-3 border-b border-outline-variant">
-                  <span className="text-on-surface-variant">Dimensions</span>
-                  <span className="font-body-strong text-navy-deep">160 × 90 × 75 cm</span>
-                </div>
-                <div className="flex justify-between py-3 border-b border-outline-variant">
-                  <span className="text-on-surface-variant">Volume</span>
-                  <span className="font-body-strong text-navy-deep">1.08 m³</span>
-                </div>
+                {example && (
+                  <>
+                    <div className="flex justify-between py-3 border-b border-outline-variant">
+                      <span className="text-on-surface-variant">Dimensions</span>
+                      <span className="font-body-strong text-navy-deep">
+                        {sizeLabel(example.lengthCm, example.widthCm, example.heightCm)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-3 border-b border-outline-variant">
+                      <span className="text-on-surface-variant">Volume × rate</span>
+                      <span className="font-body-strong text-navy-deep">
+                        {volumeM3(example.lengthCm, example.widthCm, example.heightCm).toFixed(2)} m³ × R{perM3}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between py-3 bg-accent/10 rounded-lg px-3">
                   <span className="font-body-strong text-navy-deep">Monthly cost</span>
                   <span className="font-bold text-accent-deep text-base">

@@ -9,7 +9,7 @@ import '../../../repositories/repository_providers.dart';
 part 'pickup_amend_providers.g.dart';
 
 /// Who is changing a pickup's items — it decides when they may, and whether
-/// they can add an item by its measured size.
+/// they can re-measure an item (driver and ops).
 enum PickupEditor { client, driver, admin }
 
 /// Whether [editor] may change [job]'s items now: the client until the
@@ -28,7 +28,8 @@ bool canAmendPickup(Job job, PickupEditor editor) {
   };
 }
 
-/// Adds, removes or re-sizes a pickup's items before the client signs.
+/// Adds, removes, re-sizes or re-measures a pickup's items before the
+/// client signs.
 @Riverpod(keepAlive: true)
 class PickupAmendments extends _$PickupAmendments {
   @override
@@ -60,4 +61,13 @@ class PickupAmendments extends _$PickupAmendments {
       _run(() => ref
           .read(bookingRepositoryProvider)
           .amendPickup(job.id, resize: {unitId: priceKey}));
+
+  /// The driver (or ops) measured [unitId] at the door: reprice it by size.
+  Future<AmendedPickup> remeasure(
+    Job job,
+    String unitId,
+    (int, int, int) sides,
+  ) =>
+      _run(() => ref.read(bookingRepositoryProvider).amendPickup(job.id,
+          remeasure: {unitId: sides}));
 }

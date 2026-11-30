@@ -16,7 +16,8 @@ typedef BookedPickup = ({
   int onceOffZar,
 });
 
-/// An item that is not on the price list, as measured at pickup.
+/// An item that is not on the price list, by the size given (the client's
+/// own item) or measured at pickup.
 typedef MeasuredItem = ({
   String label,
   int lengthCm,
@@ -45,9 +46,10 @@ typedef SupplyDropSlot = ({DateTime date, TimeWindow timeWindow});
 ///   door. Prices are set server-side.
 abstract class BookingRepository {
   /// Changes [jobId]'s items: [boxes] / [loose] are counts to add per
-  /// price-list id, [measured] items priced by size (driver or admin only),
-  /// [removeUnitIds] come off, and [resize] maps a unit id to its new
-  /// price-list id.
+  /// price-list id, [measured] items priced by size, [removeUnitIds] come
+  /// off, [resize] maps a unit id to its new price-list id, and [remeasure]
+  /// maps a unit id to the length, width and height (cm) the driver
+  /// measured (driver or admin only).
   Future<AmendedPickup> amendPickup(
     String jobId, {
     Map<String, int> boxes = const {},
@@ -55,6 +57,7 @@ abstract class BookingRepository {
     List<MeasuredItem> measured = const [],
     List<String> removeUnitIds = const [],
     Map<String, String> resize = const {},
+    Map<String, (int, int, int)> remeasure = const {},
   });
 
   Future<BookedPickup> bookPickup({
@@ -102,6 +105,17 @@ class FunctionsBookingRepository implements BookingRepository {
       final result = await functions.httpsCallable('bookPickup').call({
         'boxes': quote.boxes,
         'loose': quote.loose,
+        if (quote.custom.isNotEmpty)
+          'custom': [
+            for (final item in quote.custom)
+              {
+                'label': item.label,
+                'lengthCm': item.lengthCm,
+                'widthCm': item.widthCm,
+                'heightCm': item.heightCm,
+                'count': item.quantity,
+              },
+          ],
         'vehicle': vehicleId,
         'supplies': quote.supplies,
         'helperHours': quote.helperHours,
@@ -146,6 +160,7 @@ class FunctionsBookingRepository implements BookingRepository {
     List<MeasuredItem> measured = const [],
     List<String> removeUnitIds = const [],
     Map<String, String> resize = const {},
+    Map<String, (int, int, int)> remeasure = const {},
   }) async {
     const fallback = 'Could not update the pickup. Try again.';
     try {
@@ -169,6 +184,12 @@ class FunctionsBookingRepository implements BookingRepository {
           for (final entry in resize.entries)
             {'unitId': entry.key, 'priceKey': entry.value},
         ],
+        if (remeasure.isNotEmpty)
+          'remeasure': [
+            for (final MapEntry(key: unitId, value: (l, w, h))
+                in remeasure.entries)
+              {'unitId': unitId, 'lengthCm': l, 'widthCm': w, 'heightCm': h},
+          ],
       });
       final data = Map<String, dynamic>.from(result.data as Map);
       return (

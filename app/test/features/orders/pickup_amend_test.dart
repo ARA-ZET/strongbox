@@ -64,17 +64,19 @@ void main() {
   });
 
   group('an item priced by its measured size', () {
-    const rate = MeasuredItemPrice(perM3Zar: 200, minMonthlyZar: 75);
+    const rate = MeasuredItemPrice(perM3Zar: 200);
 
     // The same cases as functions/test/amend.test.js — the preview must
     // match what the amendPickup function charges.
-    test('volume × rate, rounded up, with a minimum', () {
+    test('volume × rate, rounded up, with no minimum', () {
       expect(MeasuredItemPrice.volumeM3(200, 80, 90), 1.44);
       expect(rate.monthlyFor(1.44), 288);
       expect(rate.monthlyFor(MeasuredItemPrice.volumeM3(150, 70, 70)), 148);
       expect(MeasuredItemPrice.volumeM3(30, 30, 30), 0.03);
-      expect(rate.monthlyFor(0.03), 75);
+      expect(rate.monthlyFor(0.03), 6);
       expect(MeasuredItemPrice.volumeM3(1, 1, 1), 0.01);
+      // Boxes by their exact litres: 45 L at R185/m³ = R8.33 → R9.
+      expect(const MeasuredItemPrice(perM3Zar: 185).boxMonthly(45), 9);
     });
 
     test('the default price list offers it', () {
@@ -85,7 +87,7 @@ void main() {
     test('round-trips with the price list document keys', () {
       final json = rate.toJson();
       expect(json['price'], 200);
-      expect(json['minMonthly'], 75);
+      expect(json.containsKey('minMonthly'), isFalse);
       expect(MeasuredItemPrice.fromJson(json), rate);
     });
   });

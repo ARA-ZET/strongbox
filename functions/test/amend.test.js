@@ -11,7 +11,7 @@ const catalog = {
   looseItems: [
     { id: "desk", name: "Desk", monthlyZar: 110, active: true },
   ],
-  measuredItem: { perM3Zar: 200, minMonthlyZar: 75, active: true },
+  measuredItem: { perM3Zar: 200, active: true },
 };
 const job = (fields) => ({ type: "pickup", status: "assigned",
   clientId: "client-1", driverId: "driver-1", tenantId: "t",
@@ -30,16 +30,16 @@ const atDoor = { status: "inProgress", arrivedAt: new Date() };
 const refuses = (fn, code, pattern = /./) => assert.throws(fn,
     (error) => error.code === code && pattern.test(error.message));
 
-test("a measured item is priced by its volume, with a minimum", () => {
-  const rate = { perM3Zar: 200, minMonthlyZar: 75 };
+test("a measured item is priced by its volume, with no minimum", () => {
+  const rate = { perM3Zar: 200 };
   // 200 × 80 × 90 cm = 1.44 m³ → R288.
   assert.deepEqual(measuredPrice(200, 80, 90, rate),
       { volumeM3: 1.44, monthlyZar: 288 });
   // Rounded up to the Rand.
   assert.equal(measuredPrice(150, 70, 70, rate).monthlyZar, 148); // 0.74 m³
-  // Small things pay the minimum.
+  // Small things pay only for their space.
   assert.deepEqual(measuredPrice(30, 30, 30, rate),
-      { volumeM3: 0.03, monthlyZar: 75 });
+      { volumeM3: 0.03, monthlyZar: 6 });
   assert.equal(measuredPrice(1, 1, 1, rate).volumeM3, 0.01);
 });
 
@@ -98,7 +98,7 @@ test("added boxes and items take the list price, never the request's", () => {
       job(), units(), "client"), "invalid-argument");
 });
 
-test("only the driver (or ops) adds an item by its measured size", () => {
+test("anyone who may change the pickup adds an item by its size", () => {
   const sofa = { label: " Garden bench ", lengthCm: 200, widthCm: 80,
     heightCm: 90 };
   const plan = planAmendment({ add: { measured: [sofa] } }, catalog,
@@ -108,8 +108,9 @@ test("only the driver (or ops) adds an item by its measured size", () => {
     label: "Garden bench (1.44 m³)", volumeM3: 1.44,
     dimensionsCm: { length: 200, width: 80, height: 90 },
   }]);
-  refuses(() => planAmendment({ add: { measured: [sofa] } }, catalog, job(),
-      units(), "client"), "invalid-argument", /measured by your driver/);
+  // The client gives the size of their own item before the driver comes.
+  assert.equal(planAmendment({ add: { measured: [sofa] } }, catalog, job(),
+      units(), "client").add[0].monthlyRateZar, 288);
   // Nonsense sizes, no name, or the rate switched off.
   for (const wrong of [{ ...sofa, lengthCm: 0 }, { ...sofa, widthCm: 501 },
     { ...sofa, heightCm: 12.5 }, { ...sofa, label: " " }]) {
@@ -119,6 +120,37 @@ test("only the driver (or ops) adds an item by its measured size", () => {
   refuses(() => planAmendment({ add: { measured: [sofa] } },
       { ...catalog, measuredItem: { perM3Zar: 200, active: false } },
       job(atDoor), units(), "driver"), "invalid-argument");
+});
+
+test("the driver re-measures a loose item at the door", () => {
+  const bed = { u1: { type: "open", priceKey: "queen-bed",
+    monthlyRateZar: 317, label: "Queen Bed" } };
+  const plan = planAmendment({ remeasure: [{ unitId: "u1", lengthCm: 200,
+    widthCm: 160, heightCm: 70 }] }, catalog, job(atDoor), units(bed),
+  "driver");
+  // 200 × 160 × 70 cm = 2.24 m³ → R448 at R200/m³.
+  assert.deepEqual(plan.remeasure, [{ unitId: "u1", fields: {
+    priceKey: "measured", monthlyRateZar: 448, type: "open",
+    label: "Queen Bed (2.24 m³)", volumeM3: 2.24,
+    dimensionsCm: { length: 200, width: 160, height: 70 } } }]);
+  // Measuring an own item again keeps its name, not the old volume.
+  const own = { u1: { type: "open", priceKey: "measured",
+    label: "Piano (1.17 m³)" } };
+  assert.equal(planAmendment({ remeasure: [{ unitId: "u1", lengthCm: 150,
+    widthCm: 60, heightCm: 140 }] }, catalog, job(atDoor), units(own),
+  "admin").remeasure[0].fields.label, "Piano (1.26 m³)");
+  // Only at the door (or by ops), only loose items, only sensible sizes.
+  const size = { unitId: "u1", lengthCm: 100, widthCm: 100, heightCm: 100 };
+  refuses(() => planAmendment({ remeasure: [size] }, catalog, job(),
+      units(bed), "client"), "invalid-argument", /driver checks/);
+  refuses(() => planAmendment({ remeasure: [size] }, catalog, job(atDoor),
+      units(), "driver"), "invalid-argument", /pick a box size/);
+  refuses(() => planAmendment({ remeasure: [{ ...size, heightCm: 0 }] },
+      catalog, job(atDoor), units(bed), "driver"), "invalid-argument");
+  refuses(() => planAmendment({ remeasure: [{ ...size, unitId: "other" }] },
+      catalog, job(atDoor), units(bed), "driver"), "invalid-argument");
+  refuses(() => planAmendment({ remove: ["u1"], remeasure: [size] },
+      catalog, job(atDoor), units(bed), "driver"), "invalid-argument");
 });
 
 test("items come off a pickup until they are signed for", () => {

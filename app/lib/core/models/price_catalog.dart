@@ -8,16 +8,25 @@ import '../utils/timestamp_converter.dart';
 part 'price_catalog.freezed.dart';
 part 'price_catalog.g.dart';
 
-/// A storage box size, charged per box per month.
+/// A storage box size, charged per box per month by its volume: [litres]
+/// / 1000 × [MeasuredItemPrice.perM3Zar] ([PriceCatalog.repriced]).
 ///
 /// JSON keys (`desc`, `price`) match packages/pricing/pricing.json and the
 /// Firestore `priceLists` document, which the website reads too.
 @freezed
 class BoxPrice with _$BoxPrice {
+  const BoxPrice._();
+
   const factory BoxPrice({
     required String id,
     required String label,
     @JsonKey(name: 'desc') @Default('') String description,
+
+    /// What the box holds. 0 on lists published before volume pricing.
+    @Default(0) int litres,
+
+    /// Worked out from [litres] whenever the list is saved, and stored so
+    /// the website and the functions read it as is.
     @JsonKey(name: 'price') required int monthlyZar,
 
     /// False once retired: hidden from the website and from new units, but
@@ -27,11 +36,16 @@ class BoxPrice with _$BoxPrice {
 
   factory BoxPrice.fromJson(Map<String, dynamic> json) =>
       _$BoxPriceFromJson(json);
+
+  bool get hasSize => litres > 0;
 }
 
-/// A loose (unboxed) item, charged per item per month.
+/// A loose (unboxed) item at a standard size, charged per item per month by
+/// its volume × [MeasuredItemPrice.perM3Zar] ([PriceCatalog.repriced]).
 @freezed
 class LooseItemPrice with _$LooseItemPrice {
+  const LooseItemPrice._();
+
   const factory LooseItemPrice({
     required String id,
     required String name,
@@ -40,12 +54,29 @@ class LooseItemPrice with _$LooseItemPrice {
     /// Material Symbols name used by the website — one of
     /// [PriceCatalog.itemIcons].
     @Default('inventory_2') String icon,
+
+    /// Standard size in cm. 0 on lists published before volume pricing.
+    @Default(0) int lengthCm,
+    @Default(0) int widthCm,
+    @Default(0) int heightCm,
+
+    /// Worked out from the size whenever the list is saved, and stored so
+    /// the website and the functions read it as is.
     @JsonKey(name: 'price') required int monthlyZar,
     @Default(true) bool active,
   }) = _LooseItemPrice;
 
   factory LooseItemPrice.fromJson(Map<String, dynamic> json) =>
       _$LooseItemPriceFromJson(json);
+
+  bool get hasSize => lengthCm > 0 && widthCm > 0 && heightCm > 0;
+
+  double get volumeM3 =>
+      MeasuredItemPrice.volumeM3(lengthCm, widthCm, heightCm);
+
+  /// "188 × 152 × 60 cm", or '' with no size.
+  String get sizeLabel =>
+      hasSize ? '$lengthCm × $widthCm × $heightCm cm' : '';
 }
 
 /// A pickup vehicle. [VehiclePrice.onceOffZar] is the price per trip admins
@@ -103,19 +134,20 @@ class PackingHelperPrice with _$PackingHelperPrice {
       _$PackingHelperPriceFromJson(json);
 }
 
-/// An item that is not on the list, charged per month by the volume the
-/// driver measures at pickup: [perM3Zar] × its cubic metres, and never less
-/// than [minMonthlyZar]. The `amendPickup` function does the pricing; this
-/// mirrors it for previews.
+/// The storage rate: Rand per cubic metre per month. Every box, listed item
+/// and the client's own items (by the size they give, checked by the
+/// driver at pickup) cost their volume × [perM3Zar], rounded up to the
+/// Rand, with no minimum. Mirrors functions/src/volume.js, which does the
+/// pricing for bookings; this is for previews. [active] says whether
+/// clients may add their own items.
 @freezed
 class MeasuredItemPrice with _$MeasuredItemPrice {
   const MeasuredItemPrice._();
 
   const factory MeasuredItemPrice({
-    @Default('Other item (by size)') String label,
+    @Default('Your own item (by size)') String label,
     @JsonKey(name: 'desc') @Default('') String description,
     @JsonKey(name: 'price') @Default(0) int perM3Zar,
-    @JsonKey(name: 'minMonthly') @Default(0) int minMonthlyZar,
     @Default(true) bool active,
   }) = _MeasuredItemPrice;
 
@@ -132,8 +164,17 @@ class MeasuredItemPrice with _$MeasuredItemPrice {
   /// Monthly price of an item of [volume] m³, rounded up to the Rand.
   int monthlyFor(double volume) {
     final byVolume = (volume * perM3Zar - 1e-9).ceil();
-    return byVolume < minMonthlyZar ? minMonthlyZar : byVolume;
+    return byVolume < 0 ? 0 : byVolume;
   }
+
+  /// Monthly price of an item measuring [lengthCm] × [widthCm] ×
+  /// [heightCm].
+  int monthlyForSize(int lengthCm, int widthCm, int heightCm) =>
+      monthlyFor(volumeM3(lengthCm, widthCm, heightCm));
+
+  /// Monthly price of a box holding [litres] (exact, not rounded to a
+  /// hundredth of a m³).
+  int boxMonthly(int litres) => monthlyFor(litres / 1000);
 }
 
 /// The live price list — `priceLists/{tenantId}`, edited by admins and read
@@ -203,6 +244,26 @@ class PriceCatalog with _$PriceCatalog {
 
   /// Whether an item that is not on the list can be added by its size.
   bool get offersMeasured => measuredItem.active && measuredItem.perM3Zar > 0;
+
+  /// Every sized box and loose item priced from [measuredItem]'s rate —
+  /// what an admin publishes. Entries with no size yet (lists published
+  /// before volume pricing) keep their price.
+  PriceCatalog repriced() {
+    final rate = measuredItem;
+    if (rate.perM3Zar <= 0) return this;
+    return copyWith(
+      boxes: [
+        for (final b in boxes)
+          b.hasSize ? b.copyWith(monthlyZar: rate.boxMonthly(b.litres)) : b,
+      ],
+      looseItems: [
+        for (final i in looseItems)
+          i.hasSize
+              ? i.copyWith(monthlyZar: rate.monthlyFor(i.volumeM3))
+              : i,
+      ],
+    );
+  }
 
   /// Whether a packing helper can be booked.
   bool get offersHelper => packingHelper.active && packingHelper.hourlyZar > 0;

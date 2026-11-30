@@ -6,9 +6,10 @@ part of 'pickup_amend_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$pickupAmendmentsHash() => r'2fb968db31885c3d6e7e17c3c68d7a251ce235c9';
+String _$pickupAmendmentsHash() => r'dfca241c948a2b551f24aac39d5f2a5303b005b9';
 
-/// Adds, removes or re-sizes a pickup's items before the client signs.
+/// Adds, removes, re-sizes or re-measures a pickup's items before the
+/// client signs.
 ///
 /// Copied from [PickupAmendments].
 @ProviderFor(PickupAmendments)

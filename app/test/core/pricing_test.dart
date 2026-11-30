@@ -22,14 +22,30 @@ void main() {
   const defaults = PriceList.catalog;
 
   test('generated price list matches pricing.json', () {
+    // pricing.json holds sizes; every price is its volume × the rate.
+    final rate = defaults.measuredItem;
     expect(
-      defaults.boxes.map((b) => (b.id, b.monthlyZar)),
-      list('boxes').map((b) => (b['id'], b['price'])),
+      defaults.boxes.map((b) => (b.id, b.litres, b.monthlyZar)),
+      list('boxes').map((b) => (
+        b['id'],
+        b['litres'],
+        rate.boxMonthly(b['litres'] as int),
+      )),
     );
     expect(
-      defaults.looseItems.map((i) => (i.id, i.monthlyZar)),
-      list('looseItems').map((i) => (i['id'], i['price'])),
+      defaults.looseItems.map(
+          (i) => (i.id, i.lengthCm, i.widthCm, i.heightCm, i.monthlyZar)),
+      list('looseItems').map((i) => (
+        i['id'],
+        i['lengthCm'],
+        i['widthCm'],
+        i['heightCm'],
+        rate.monthlyForSize(
+            i['lengthCm'] as int, i['widthCm'] as int, i['heightCm'] as int),
+      )),
     );
+    // What the price list holds is exactly what repricing gives.
+    expect(defaults.repriced(), defaults);
     expect(
       defaults.vehicles.map((v) => (v.id, v.onceOffZar)),
       list('vehicles').map((v) => (v['id'], v['price'])),
@@ -43,7 +59,50 @@ void main() {
     expect(defaults.packingHelper.minHours, helper['minHours']);
     final measured = json['measuredItem'] as Map<String, dynamic>;
     expect(defaults.measuredItem.perM3Zar, measured['price']);
-    expect(defaults.measuredItem.minMonthlyZar, measured['minMonthly']);
+    expect(measured.containsKey('minMonthly'), isFalse);
+  });
+
+  test('storage is priced by volume at R185 per m³, no minimum', () {
+    expect(defaults.measuredItem.perM3Zar, 185);
+    int price(String id) => defaults.monthlyFor(id)!;
+    expect(price('queen-bed'), 317); // 188 × 152 × 60 cm = 1.71 m³
+    expect(price('king-bed'), 382); // 2.06 m³
+    expect(price('single-bed'), 193); // 1.04 m³
+    expect(price('small'), 9); // 45 L
+    expect(price('xl'), 30); // 160 L
+    expect(price('mirror'), 15); // 0.08 m³ — no minimum
+
+    // A new rate reprices every sized box and item.
+    final dearer = defaults
+        .copyWith(measuredItem: defaults.measuredItem.copyWith(perM3Zar: 200))
+        .repriced();
+    expect(dearer.monthlyFor('queen-bed'), 342);
+    expect(dearer.monthlyFor('small'), 9);
+    // An entry with no size (a list published before volume pricing)
+    // keeps its price until it gets one.
+    final legacy = defaults.copyWith(looseItems: [
+      const LooseItemPrice(
+          id: 'piano', name: 'Piano', category: 'Other', monthlyZar: 400),
+    ]).repriced();
+    expect(legacy.monthlyFor('piano'), 400);
+  });
+
+  test('a list published before sizes gets the default sizes', () {
+    final legacy = defaults.copyWith(
+      boxes: [defaults.boxes.first.copyWith(litres: 0, monthlyZar: 195)],
+      looseItems: [
+        defaults.looseItem('queen-bed')!.copyWith(
+            lengthCm: 0, widthCm: 0, heightCm: 0, monthlyZar: 195),
+        const LooseItemPrice(
+            id: 'piano', name: 'Piano', category: 'Other', monthlyZar: 400),
+      ],
+    );
+    expect(hasUnsizedPrices(legacy), isTrue);
+    final sized = withDefaultSizes(legacy).repriced();
+    expect(sized.monthlyFor('small'), 9);
+    expect(sized.monthlyFor('queen-bed'), 317);
+    expect(sized.monthlyFor('piano'), 400); // no default size: unchanged
+    expect(hasUnsizedPrices(sized), isTrue);
   });
 
   test('pickup transport covers the collection and the return delivery', () {
@@ -111,14 +170,15 @@ void main() {
         unit(StorageStatus.inStorage, key: 'large'),
         unit(StorageStatus.inStorage),
       ], defaults);
-      expect(bill.monthlyZar, 395);
+      expect(bill.monthlyZar, defaults.monthlyFor('large'));
       expect(bill.unpricedUnits, 1);
     });
   });
 
   test('the Firestore document shape round-trips through the model', () {
     final json = defaults.toJson();
-    expect((json['boxes'] as List).first, containsPair('price', 195));
+    expect((json['boxes'] as List).first, containsPair('price', 9));
+    expect((json['boxes'] as List).first, containsPair('litres', 45));
     expect(PriceCatalog.fromJson(json), defaults);
   });
 

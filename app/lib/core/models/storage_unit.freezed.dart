@@ -49,6 +49,11 @@ mixin _$StorageUnit {
 
   /// Condition the driver recorded at collection.
   UnitCondition? get condition => throw _privateConstructorUsedError;
+
+  /// Size in cm (`length`, `width`, `height`) of an item priced by its
+  /// volume — the client's own items and anything measured at the door.
+  Map<String, int>? get dimensionsCm => throw _privateConstructorUsedError;
+  double? get volumeM3 => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get receivedAt => throw _privateConstructorUsedError;
   bool get isDeleted => throw _privateConstructorUsedError;
@@ -90,6 +95,8 @@ abstract class $StorageUnitCopyWith<$Res> {
       String? jobId,
       String? warehouseLocationId,
       UnitCondition? condition,
+      Map<String, int>? dimensionsCm,
+      double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
       bool isDeleted,
       @NullableTimestampConverter() DateTime? deletedAt,
@@ -128,6 +135,8 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
     Object? jobId = freezed,
     Object? warehouseLocationId = freezed,
     Object? condition = freezed,
+    Object? dimensionsCm = freezed,
+    Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
     Object? isDeleted = null,
     Object? deletedAt = freezed,
@@ -207,6 +216,14 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
           ? _value.condition
           : condition // ignore: cast_nullable_to_non_nullable
               as UnitCondition?,
+      dimensionsCm: freezed == dimensionsCm
+          ? _value.dimensionsCm
+          : dimensionsCm // ignore: cast_nullable_to_non_nullable
+              as Map<String, int>?,
+      volumeM3: freezed == volumeM3
+          ? _value.volumeM3
+          : volumeM3 // ignore: cast_nullable_to_non_nullable
+              as double?,
       receivedAt: freezed == receivedAt
           ? _value.receivedAt
           : receivedAt // ignore: cast_nullable_to_non_nullable
@@ -258,6 +275,8 @@ abstract class _$$StorageUnitImplCopyWith<$Res>
       String? jobId,
       String? warehouseLocationId,
       UnitCondition? condition,
+      Map<String, int>? dimensionsCm,
+      double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
       bool isDeleted,
       @NullableTimestampConverter() DateTime? deletedAt,
@@ -294,6 +313,8 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
     Object? jobId = freezed,
     Object? warehouseLocationId = freezed,
     Object? condition = freezed,
+    Object? dimensionsCm = freezed,
+    Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
     Object? isDeleted = null,
     Object? deletedAt = freezed,
@@ -373,6 +394,14 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
           ? _value.condition
           : condition // ignore: cast_nullable_to_non_nullable
               as UnitCondition?,
+      dimensionsCm: freezed == dimensionsCm
+          ? _value._dimensionsCm
+          : dimensionsCm // ignore: cast_nullable_to_non_nullable
+              as Map<String, int>?,
+      volumeM3: freezed == volumeM3
+          ? _value.volumeM3
+          : volumeM3 // ignore: cast_nullable_to_non_nullable
+              as double?,
       receivedAt: freezed == receivedAt
           ? _value.receivedAt
           : receivedAt // ignore: cast_nullable_to_non_nullable
@@ -419,13 +448,16 @@ class _$StorageUnitImpl implements _StorageUnit {
       this.jobId,
       this.warehouseLocationId,
       this.condition,
+      final Map<String, int>? dimensionsCm,
+      this.volumeM3,
       @NullableTimestampConverter() this.receivedAt,
       this.isDeleted = false,
       @NullableTimestampConverter() this.deletedAt,
       @NullableTimestampConverter() this.createdAt,
       @NullableTimestampConverter() this.updatedAt})
       : _photoIds = photoIds,
-        _tags = tags;
+        _tags = tags,
+        _dimensionsCm = dimensionsCm;
 
   factory _$StorageUnitImpl.fromJson(Map<String, dynamic> json) =>
       _$$StorageUnitImplFromJson(json);
@@ -496,6 +528,24 @@ class _$StorageUnitImpl implements _StorageUnit {
   /// Condition the driver recorded at collection.
   @override
   final UnitCondition? condition;
+
+  /// Size in cm (`length`, `width`, `height`) of an item priced by its
+  /// volume — the client's own items and anything measured at the door.
+  final Map<String, int>? _dimensionsCm;
+
+  /// Size in cm (`length`, `width`, `height`) of an item priced by its
+  /// volume — the client's own items and anything measured at the door.
+  @override
+  Map<String, int>? get dimensionsCm {
+    final value = _dimensionsCm;
+    if (value == null) return null;
+    if (_dimensionsCm is EqualUnmodifiableMapView) return _dimensionsCm;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
+
+  @override
+  final double? volumeM3;
   @override
   @NullableTimestampConverter()
   final DateTime? receivedAt;
@@ -514,7 +564,7 @@ class _$StorageUnitImpl implements _StorageUnit {
 
   @override
   String toString() {
-    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, receivedAt: $receivedAt, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, dimensionsCm: $dimensionsCm, volumeM3: $volumeM3, receivedAt: $receivedAt, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -550,6 +600,10 @@ class _$StorageUnitImpl implements _StorageUnit {
                 other.warehouseLocationId == warehouseLocationId) &&
             (identical(other.condition, condition) ||
                 other.condition == condition) &&
+            const DeepCollectionEquality()
+                .equals(other._dimensionsCm, _dimensionsCm) &&
+            (identical(other.volumeM3, volumeM3) ||
+                other.volumeM3 == volumeM3) &&
             (identical(other.receivedAt, receivedAt) ||
                 other.receivedAt == receivedAt) &&
             (identical(other.isDeleted, isDeleted) ||
@@ -584,6 +638,8 @@ class _$StorageUnitImpl implements _StorageUnit {
         jobId,
         warehouseLocationId,
         condition,
+        const DeepCollectionEquality().hash(_dimensionsCm),
+        volumeM3,
         receivedAt,
         isDeleted,
         deletedAt,
@@ -625,6 +681,8 @@ abstract class _StorageUnit implements StorageUnit {
           final String? jobId,
           final String? warehouseLocationId,
           final UnitCondition? condition,
+          final Map<String, int>? dimensionsCm,
+          final double? volumeM3,
           @NullableTimestampConverter() final DateTime? receivedAt,
           final bool isDeleted,
           @NullableTimestampConverter() final DateTime? deletedAt,
@@ -682,6 +740,13 @@ abstract class _StorageUnit implements StorageUnit {
 
   /// Condition the driver recorded at collection.
   UnitCondition? get condition;
+  @override
+
+  /// Size in cm (`length`, `width`, `height`) of an item priced by its
+  /// volume — the client's own items and anything measured at the door.
+  Map<String, int>? get dimensionsCm;
+  @override
+  double? get volumeM3;
   @override
   @NullableTimestampConverter()
   DateTime? get receivedAt;

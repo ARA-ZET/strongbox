@@ -32,7 +32,7 @@ const INCLUDED = [
 
 export default async function PricingPage() {
   const prices = await getPrices();
-  const { boxes, boxFrom, looseItemFrom, vehicles } = prices;
+  const { boxes, boxFrom, looseItemFrom, vehicles, perM3 } = prices;
   return (
     <>
       <JsonLd data={[breadcrumbJsonLd(TRAIL), serviceJsonLd(boxes)]} />
@@ -62,7 +62,9 @@ export default async function PricingPage() {
       <Section>
         <SectionHeading
           title="What it costs"
-          lead="Two kinds of charge: a monthly price for each thing we store, and transport per trip, for the collection and the return delivery."
+          lead={`Two kinds of charge: a monthly price for each thing we store${
+            perM3 ? `, worked out from its size at R${perM3} per m³` : ""
+          }, and transport per trip, for the collection and the return delivery.`}
         />
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <div data-reveal>
@@ -81,11 +83,15 @@ export default async function PricingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant border-y border-outline-variant">
-                {boxes.map(({ id, label, desc, price }) => (
+                {boxes.map(({ id, label, desc, litres, price }) => (
                   <tr key={id}>
                     <th scope="row" className="py-4 pr-4 font-normal">
                       <span className="block font-semibold text-navy-deep">{label}</span>
-                      <span className="block text-sm text-on-surface-variant">{desc}</span>
+                      <span className="block text-sm text-on-surface-variant">
+                        {[litres && !label.includes(`${litres}L`) ? `${litres} litres` : "", desc]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </th>
                     <td className="whitespace-nowrap py-4 text-right text-lg font-bold text-navy-deep">
                       R{price}
@@ -161,7 +167,8 @@ export default async function PricingPage() {
                 </h3>
                 <p className="mt-2 text-body-main text-on-surface-variant">
                   Bicycles, surfboards, golf bags and single pieces of furniture are priced
-                  individually, by the space each one takes up. From R{looseItemFrom} a month.
+                  individually, by the space each one takes up{perM3 ? `: R${perM3} per m³` : ""}.
+                  From R{looseItemFrom} a month. Not on the list? Add it by its size.
                 </p>
                 <Link
                   href="/loose-items"

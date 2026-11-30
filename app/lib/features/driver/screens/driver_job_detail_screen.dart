@@ -304,6 +304,9 @@ class _ManifestTile extends ConsumerWidget {
     // Until the client signs, an item can be re-sized or taken off again.
     final canEdit = canAmendPickup(job, PickupEditor.driver) && !gone;
     final listed = box.priceKey != null && box.priceKey != 'measured';
+    // Loose items (listed or the client's own) can be measured at the door.
+    final measurable = box.type == UnitType.open &&
+        ref.watch(priceCatalogProvider).offersMeasured;
     // Photos are taken where the client can see them: at collection
     // (condition baseline) and at handover.
     final canPhoto =
@@ -339,6 +342,7 @@ class _ManifestTile extends ConsumerWidget {
                     Text(
                       [
                         box.label.isEmpty ? 'Box' : box.label,
+                        if (box.sizeLabel.isNotEmpty) box.sizeLabel,
                         if (box.condition != null) box.condition!.label,
                         if (box.warehouseLocationId?.isNotEmpty == true)
                           'Bay ${box.warehouseLocationId}',
@@ -357,13 +361,20 @@ class _ManifestTile extends ConsumerWidget {
                   tooltip: 'Change this item',
                   icon: const Icon(Icons.more_vert,
                       color: AppColors.textSecondary),
-                  onSelected: (action) => action == 'size'
-                      ? changePickupItemSize(context, ref, job: job, unit: box)
-                      : removePickupItem(context, ref, job: job, unit: box),
+                  onSelected: (action) => switch (action) {
+                    'size' =>
+                      changePickupItemSize(context, ref, job: job, unit: box),
+                    'measure' =>
+                      remeasurePickupItem(context, ref, job: job, unit: box),
+                    _ => removePickupItem(context, ref, job: job, unit: box),
+                  },
                   itemBuilder: (_) => [
                     if (listed)
                       const PopupMenuItem(
                           value: 'size', child: Text('Change size…')),
+                    if (measurable)
+                      const PopupMenuItem(
+                          value: 'measure', child: Text('Re-measure…')),
                     // Unscanned items use "Not here" below.
                     if (job.scannedUnitIds.contains(box.id))
                       const PopupMenuItem(

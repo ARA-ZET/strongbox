@@ -50,6 +50,28 @@ class QuoteController extends _$QuoteController {
     bookAfterSignIn: state.bookAfterSignIn,
   ));
 
+  /// Adds the client's own item, or replaces the one at [index].
+  void setCustom(CustomItem item, {int? index}) => _set((
+    draft: state.draft.withCustom(item, index: index),
+    bookAfterSignIn: state.bookAfterSignIn,
+  ));
+
+  /// [count] of the own item at [index] (0 removes it).
+  void setCustomQuantity(int index, int count) {
+    if (index < 0 || index >= state.draft.custom.length) return;
+    _set((
+      draft: count <= 0
+          ? state.draft.withoutCustom(index)
+          : state.draft.withCustom(
+              state.draft.custom[index].copyWith(
+                quantity: count.clamp(1, QuoteDraft.maxPerItem),
+              ),
+              index: index,
+            ),
+      bookAfterSignIn: state.bookAfterSignIn,
+    ));
+  }
+
   void setSupply(String id, int count) => _set((
     draft: state.draft.withSupply(id, count),
     bookAfterSignIn: state.bookAfterSignIn,

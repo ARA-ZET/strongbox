@@ -214,13 +214,17 @@ Function (`functions/src/amend.js`), which sets every price itself.
 
 | Who | When | What |
 |---|---|---|
-| Client (their own app, order page) | Until the driver checks in as **arrived** | Add boxes / listed items, remove an item, change an item's size |
-| Driver (job screen) | At the door: **arrived**, not yet signed | All of the above, plus add an item that is **not on the list** by measuring it; take a scanned item off again; mark a booked item **Not here** |
+| Client (their own app, order page) | Until the driver checks in as **arrived** | Add boxes / listed items, add their own item **by size**, remove an item, change an item's size |
+| Driver (job screen) | At the door: **arrived**, not yet signed | All of the above, plus **re-measure** a loose item (its real size reprices it); take a scanned item off again; mark a booked item **Not here** |
 | Admin | Any time before the signature | Everything |
 
-- **Prices:** boxes and listed items take the current price-list rate. An unlisted item is priced
-  by volume — length × width × height in cm → m³ (2 decimals) × the per-m³ rate, rounded up, with a
-  minimum per item (`measuredItem` in the price list). Its label reads e.g. *Garden bench (1.44 m³)*.
+- **Prices:** everything is priced by volume. Boxes and listed items take the current price-list
+  rate (their standard size × the per-m³ rate). An unlisted item — the client's own, or one the
+  driver adds — is priced from its size: length × width × height in cm → m³ (2 decimals) × the
+  per-m³ rate (`measuredItem` in the price list), rounded up, no minimum. Its label reads e.g.
+  *Garden bench (1.44 m³)*, and the unit keeps `dimensionsCm` and `volumeM3`.
+- **Re-measured by the driver:** `amendPickup` `remeasure` sets the unit to `priceKey: measured`
+  with the measured size and its new rate; the client sees the new monthly price when they sign.
 - **Added by the client:** a normal booked unit (`pendingPickup`) with its own QR code to print.
   Admins get an alert, because the vehicle was chosen for the old list.
 - **Added by the driver:** counted as collected straight away (`inTransit`, in `scannedUnitIds`,

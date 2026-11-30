@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/job.dart';
 import '../../../core/models/price_catalog.dart';
+import '../../../core/models/quote.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -15,14 +15,15 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/dialog_actions.dart';
 import '../../../repositories/booking_repository.dart';
 import '../providers/pickup_amend_providers.dart';
+import 'sized_item_form.dart';
 
 String _message(Object error) => error is AppException
     ? error.message
     : 'Could not update the pickup. Try again.';
 
-/// Adds boxes and items to a pickup before the client signs for it. The
-/// driver (and ops) can also add something that is not on the list, priced
-/// by the size they measure. Returns true when items were added.
+/// Adds boxes and items to a pickup before the client signs for it, and
+/// anything not on the list by its size (the client gives it, the driver
+/// measures it). Returns true when items were added.
 class AddPickupItemsDialog extends ConsumerStatefulWidget {
   const AddPickupItemsDialog({
     super.key,
@@ -53,51 +54,21 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
   final _boxes = <String, int>{};
   final _loose = <String, int>{};
   final _measured = <MeasuredItem>[];
-  final _name = TextEditingController();
-  final _length = TextEditingController();
-  final _width = TextEditingController();
-  final _height = TextEditingController();
+  final _sized = SizedItemControllers();
   bool _saving = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _length, _width, _height]) {
-      c.dispose();
-    }
+    _sized.dispose();
     super.dispose();
   }
 
-  /// The item being typed in, once it has a name and three valid sides.
-  MeasuredItem? get _draft {
-    final sides = [
-      _length,
-      _width,
-      _height,
-    ].map((c) => int.tryParse(c.text.trim())).toList();
-    if (_name.text.trim().isEmpty ||
-        sides.any((s) => s == null || s < 1 || s > 500)) {
-      return null;
-    }
-    return (
-      label: _name.text.trim(),
-      lengthCm: sides[0]!,
-      widthCm: sides[1]!,
-      heightCm: sides[2]!,
-    );
-  }
-
-  int _priceOf(MeasuredItem item, MeasuredItemPrice rate) => rate.monthlyFor(
-    MeasuredItemPrice.volumeM3(item.lengthCm, item.widthCm, item.heightCm),
-  );
-
   void _addMeasured() {
-    final draft = _draft;
-    if (draft == null) return;
+    final entry = _sized.entry;
+    if (entry == null) return;
     setState(() {
-      _measured.add(draft);
-      for (final c in [_name, _length, _width, _height]) {
-        c.clear();
-      }
+      _measured.add(entry);
+      _sized.clear();
     });
   }
 
@@ -128,12 +99,14 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(priceCatalogProvider);
-    final canMeasure =
-        widget.editor != PickupEditor.client && catalog.offersMeasured;
     final rate = catalog.measuredItem;
 
     var count = _measured.length;
-    var monthly = _measured.fold<int>(0, (sum, m) => sum + _priceOf(m, rate));
+    var monthly = _measured.fold<int>(
+      0,
+      (sum, m) =>
+          sum + rate.monthlyForSize(m.lengthCm, m.widthCm, m.heightCm),
+    );
     for (final entry in _boxes.entries) {
       count += entry.value;
       monthly += entry.value * (catalog.box(entry.key)?.monthlyZar ?? 0);
@@ -142,7 +115,6 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
       count += entry.value;
       monthly += entry.value * (catalog.looseItem(entry.key)?.monthlyZar ?? 0);
     }
-    final draft = _draft;
 
     return AlertDialog(
       backgroundColor: AppColors.surface,
@@ -159,15 +131,7 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
           children: [
             Flexible(
               child: SingleChildScrollView(
-                child: _list(
-                  context,
-                  catalog,
-                  canMeasure,
-                  rate,
-                  draft,
-                  count,
-                  monthly,
-                ),
+                child: _list(context, catalog, rate, count, monthly),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -185,13 +149,12 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
   Widget _list(
     BuildContext context,
     PriceCatalog catalog,
-    bool canMeasure,
     MeasuredItemPrice rate,
-    MeasuredItem? draft,
     int count,
     int monthly,
   ) {
     final tt = Theme.of(context).textTheme;
+    final client = widget.editor == PickupEditor.client;
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xs),
       child: Text(text, style: tt.titleSmall),
@@ -201,7 +164,7 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.editor == PickupEditor.client
+          client
               ? 'Each item gets its own label to print. You confirm '
                     'the final list when you sign at pickup.'
               : 'Added items count as collected. The client agrees '
@@ -222,17 +185,20 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
         for (final item in catalog.activeLooseItems)
           _CounterRow(
             label: item.name,
-            price: formatZarMonthly(item.monthlyZar),
+            price: [
+              formatZarMonthly(item.monthlyZar),
+              if (item.hasSize) item.sizeLabel,
+            ].join(' · '),
             count: _loose[item.id] ?? 0,
             onChanged: (n) => setState(
               () => n == 0 ? _loose.remove(item.id) : _loose[item.id] = n,
             ),
           ),
-        if (canMeasure) ...[
-          heading('Not on the list? Measure it'),
+        if (catalog.offersMeasured) ...[
+          heading(client ? 'Not on the list? Add it by size' : 'Not on the list? Measure it'),
           Text(
-            '${formatZar(rate.perM3Zar)} per m³ a month, minimum '
-            '${formatZar(rate.minMonthlyZar)} an item.',
+            '${formatZar(rate.perM3Zar)} per m³ a month.'
+            '${client ? ' Your driver checks the size at pickup.' : ''}',
             style: tt.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -244,7 +210,7 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
               subtitle: Text(
                 '${item.lengthCm} × ${item.widthCm} × '
                 '${item.heightCm} cm · '
-                '${formatZarMonthly(_priceOf(item, rate))}',
+                '${formatZarMonthly(rate.monthlyForSize(item.lengthCm, item.widthCm, item.heightCm))}',
               ),
               trailing: IconButton(
                 tooltip: 'Remove',
@@ -252,60 +218,21 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
                 onPressed: () => setState(() => _measured.removeAt(i)),
               ),
             ),
-          TextField(
-            controller: _name,
-            maxLength: 60,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'What is it?',
-              hintText: 'e.g. Garden bench',
-              counterText: '',
+          SizedItemFields(
+            controllers: _sized,
+            rate: rate,
+            onChanged: () => setState(() {}),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _sized.entry == null ||
+                      _measured.length >= QuoteDraft.maxCustom
+                  ? null
+                  : _addMeasured,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add item'),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              for (final (label, controller) in [
-                ('Length cm', _length),
-                ('Width cm', _width),
-                ('Height cm', _height),
-              ]) ...[
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(3),
-                    ],
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(labelText: label),
-                  ),
-                ),
-                if (controller != _height) const SizedBox(width: AppSpacing.sm),
-              ],
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  draft == null
-                      ? 'Enter a name and three sides (1–500 cm).'
-                      : '${MeasuredItemPrice.volumeM3(draft.lengthCm, draft.widthCm, draft.heightCm).toStringAsFixed(2)} m³ · '
-                            '${formatZarMonthly(_priceOf(draft, rate))}',
-                  style: tt.bodySmall,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: draft == null || _measured.length >= 20
-                    ? null
-                    : _addMeasured,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add item'),
-              ),
-            ],
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -429,6 +356,110 @@ Future<bool> changePickupItemSize(
   } catch (error) {
     messenger.showSnackBar(SnackBar(content: Text(_message(error))));
     return false;
+  }
+}
+
+/// The driver (or ops) measures a loose item at the door; it is repriced by
+/// its real size. Returns true when it was changed.
+Future<bool> remeasurePickupItem(
+  BuildContext context,
+  WidgetRef ref, {
+  required Job job,
+  required StorageUnit unit,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final sides = await showDialog<(int, int, int)>(
+    context: context,
+    builder: (_) => _RemeasureDialog(unit: unit),
+  );
+  if (sides == null) return false;
+  try {
+    final result = await ref
+        .read(pickupAmendmentsProvider.notifier)
+        .remeasure(job, unit.id, sides);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Re-measured — pickup is now '
+          '${formatZarMonthly(result.monthlyZar)}',
+        ),
+      ),
+    );
+    return true;
+  } catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text(_message(error))));
+    return false;
+  }
+}
+
+class _RemeasureDialog extends ConsumerStatefulWidget {
+  const _RemeasureDialog({required this.unit});
+
+  final StorageUnit unit;
+
+  @override
+  ConsumerState<_RemeasureDialog> createState() => _RemeasureDialogState();
+}
+
+class _RemeasureDialogState extends ConsumerState<_RemeasureDialog> {
+  late final _sized = SizedItemControllers(
+    label: widget.unit.label,
+    sides: widget.unit.sides ?? _listedSides(),
+  );
+
+  /// A listed item starts from its standard size.
+  (int, int, int)? _listedSides() {
+    final item = ref.read(priceCatalogProvider).looseItem(widget.unit.priceKey);
+    if (item == null || !item.hasSize) return null;
+    return (item.lengthCm, item.widthCm, item.heightCm);
+  }
+
+  @override
+  void dispose() {
+    _sized.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rate = ref.watch(priceCatalogProvider).measuredItem;
+    final sides = _sized.sides;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      title: Text(
+        'Measure ${widget.unit.label.isEmpty ? 'this item' : widget.unit.label}',
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "It's charged by its real size from now on. The client sees "
+              'the new price when they sign.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedItemFields(
+              controllers: _sized,
+              rate: rate,
+              showName: false,
+              onChanged: () => setState(() {}),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DialogActions(
+              saveLabel: 'Save size',
+              onSave: sides == null
+                  ? null
+                  : () => Navigator.of(context).pop(sides),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

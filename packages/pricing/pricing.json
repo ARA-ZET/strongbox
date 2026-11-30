@@ -1,29 +1,29 @@
 {
-  "$comment": "Default StrongBox prices (ZAR) and the shape of the live price list. Admins edit prices in the app (Admin → Pricing), which writes Firestore priceLists/{tenantId}; the app and the website both read that document, and fall back to this file until an admin first saves. Editing here changes only the defaults: run `node packages/pricing/build.mjs` to regenerate web/lib/pricing.g.ts and app/lib/core/constants/price_list.g.dart. Box and loose-item prices are per unit per month; vehicle prices are a once-off pickup fee. An item that is not on the list is priced by its measured volume: measuredItem.price is Rand per cubic metre per month, with a minimum of minMonthly per item — the driver measures it at pickup. Supplies are a once-off charge each, and the packing helper is charged per hour (price, minimum minHours) — both are billed on the next invoice. No term or prepay discounts. An entry with \"active\": false is retired: hidden from the website and new units, but still names units already stored under it. itemIcons is the set of Material Symbols an admin may give a loose item — the website bundles only these glyphs.",
+  "$comment": "Default StrongBox price list and the shape of the live one. Admins edit it in the app (Admin → Pricing), which writes Firestore priceLists/{tenantId}; the app and the website both read that document, and fall back to these defaults until an admin first saves. Storage is priced by volume: measuredItem.price is Rand per cubic metre per month, and every box (litres) and loose item (lengthCm × widthCm × heightCm) is charged its volume × that rate, rounded up to the Rand — no minimum. This file holds sizes, not storage prices: `node packages/pricing/build.mjs` works out each price and writes web/lib/pricing.g.ts, app/lib/core/constants/price_list.g.dart and functions/src/default-rates.g.json (the Firestore document stores the worked-out `price` next to each size, so readers never redo the sum). Clients can also add their own items by name and size (measuredItem); the driver checks sizes at pickup. Vehicle prices are a once-off fee per trip. Supplies are a once-off charge each, and the packing helper is charged per hour (price, minimum minHours) — both are billed on the next invoice. No term or prepay discounts. An entry with \"active\": false is retired: hidden from the website and new units, but still names units already stored under it. itemIcons is the set of Material Symbols an admin may give a loose item — the website bundles only these glyphs.",
   "boxes": [
     {
       "id": "small",
       "label": "Small Box (45L)",
       "desc": "Documents, books, small tech",
-      "price": 195
+      "litres": 45
     },
     {
       "id": "medium",
       "label": "Medium Box (80L)",
       "desc": "Clothing, kitchenware",
-      "price": 295
+      "litres": 80
     },
     {
       "id": "large",
       "label": "Large Box (120L)",
       "desc": "Bulky bedding, winter gear",
-      "price": 395
+      "litres": 120
     },
     {
       "id": "xl",
       "label": "XL Heavy-Duty Box",
       "desc": "Heavy or oversized boxable items",
-      "price": 595
+      "litres": 160
     }
   ],
   "looseItemCategories": [
@@ -41,126 +41,189 @@
       "name": "Dining Table",
       "category": "Tables",
       "icon": "table_restaurant",
-      "price": 145
+      "lengthCm": 180,
+      "widthCm": 90,
+      "heightCm": 75
     },
     {
       "id": "coffee-table",
       "name": "Coffee Table",
       "category": "Tables",
       "icon": "table_bar",
-      "price": 85
+      "lengthCm": 120,
+      "widthCm": 60,
+      "heightCm": 45
     },
     {
       "id": "desk",
       "name": "Desk",
       "category": "Office",
       "icon": "desk",
-      "price": 110
+      "lengthCm": 140,
+      "widthCm": 70,
+      "heightCm": 75
     },
     {
       "id": "tv-stand",
       "name": "TV Stand",
       "category": "Tables",
       "icon": "tv",
-      "price": 95
+      "lengthCm": 150,
+      "widthCm": 40,
+      "heightCm": 50
     },
     {
       "id": "office-chair",
       "name": "Office Chair",
       "category": "Office",
       "icon": "chair",
-      "price": 85
+      "lengthCm": 65,
+      "widthCm": 65,
+      "heightCm": 110
     },
     {
       "id": "bookshelf",
       "name": "Bookshelf",
       "category": "Office",
       "icon": "shelves",
-      "price": 100
+      "lengthCm": 80,
+      "widthCm": 30,
+      "heightCm": 180
     },
     {
       "id": "single-bed",
       "name": "Single Bed",
       "category": "Beds",
       "icon": "single_bed",
-      "price": 120
+      "lengthCm": 188,
+      "widthCm": 92,
+      "heightCm": 60
+    },
+    {
+      "id": "three-quarter-bed",
+      "name": "Three-Quarter Bed",
+      "category": "Beds",
+      "icon": "bed",
+      "lengthCm": 188,
+      "widthCm": 107,
+      "heightCm": 60
     },
     {
       "id": "double-bed",
       "name": "Double Bed",
       "category": "Beds",
       "icon": "bed",
-      "price": 175
+      "lengthCm": 188,
+      "widthCm": 137,
+      "heightCm": 60
     },
     {
       "id": "queen-bed",
       "name": "Queen Bed",
       "category": "Beds",
       "icon": "king_bed",
-      "price": 195
+      "lengthCm": 188,
+      "widthCm": 152,
+      "heightCm": 60
+    },
+    {
+      "id": "king-bed",
+      "name": "King Bed",
+      "category": "Beds",
+      "icon": "king_bed",
+      "lengthCm": 188,
+      "widthCm": 183,
+      "heightCm": 60
     },
     {
       "id": "bicycle",
       "name": "Bicycle",
       "category": "Outdoor",
       "icon": "pedal_bike",
-      "price": 110
+      "lengthCm": 175,
+      "widthCm": 60,
+      "heightCm": 105
     },
     {
       "id": "surfboard",
       "name": "Surfboard",
       "category": "Outdoor",
       "icon": "surfing",
-      "price": 95
+      "lengthCm": 200,
+      "widthCm": 55,
+      "heightCm": 10
     },
     {
       "id": "fridge",
       "name": "Fridge",
       "category": "Appliances",
       "icon": "kitchen",
-      "price": 195
+      "lengthCm": 60,
+      "widthCm": 65,
+      "heightCm": 170
     },
     {
       "id": "washing-machine",
       "name": "Washing Machine",
       "category": "Appliances",
       "icon": "local_laundry_service",
-      "price": 175
+      "lengthCm": 60,
+      "widthCm": 60,
+      "heightCm": 85
     },
     {
       "id": "mirror",
       "name": "Mirror",
       "category": "Other",
       "icon": "wall_art",
-      "price": 75
+      "lengthCm": 100,
+      "widthCm": 80,
+      "heightCm": 10
     },
     {
       "id": "golf-bag",
       "name": "Golf Bag",
       "category": "Outdoor",
       "icon": "sports_golf",
-      "price": 85
+      "lengthCm": 125,
+      "widthCm": 35,
+      "heightCm": 35
     },
     {
       "id": "luggage",
       "name": "Large Suitcase",
       "category": "Other",
       "icon": "luggage",
-      "price": 75
+      "lengthCm": 75,
+      "widthCm": 50,
+      "heightCm": 30
     },
     {
       "id": "kayak",
       "name": "Kayak",
       "category": "Outdoor",
       "icon": "kayaking",
-      "price": 145
+      "lengthCm": 300,
+      "widthCm": 70,
+      "heightCm": 40
     },
     {
       "id": "sofa",
       "name": "2-Seater Sofa",
       "category": "Other",
       "icon": "weekend",
-      "price": 220
+      "lengthCm": 150,
+      "widthCm": 85,
+      "heightCm": 85
+    },
+    {
+      "id": "sofa-3-seater",
+      "name": "3-Seater Sofa",
+      "category": "Other",
+      "icon": "weekend",
+      "lengthCm": 200,
+      "widthCm": 90,
+      "heightCm": 85
     }
   ],
   "itemIcons": [
@@ -254,9 +317,8 @@
     "minHours": 2
   },
   "measuredItem": {
-    "label": "Other item (by size)",
-    "desc": "Anything not on the list — measured at pickup and charged by volume",
-    "price": 200,
-    "minMonthly": 75
+    "label": "Your own item (by size)",
+    "desc": "Anything not on the list — give its size and it's charged by volume. Your driver checks the size at pickup.",
+    "price": 185
   }
 }

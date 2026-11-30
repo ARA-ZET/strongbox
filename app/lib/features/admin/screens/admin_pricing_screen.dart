@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/pricing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/quote.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -14,10 +15,13 @@ import '../../../core/utils/currency.dart';
 import '../../../core/widgets/section_header.dart';
 import '../providers/pricing_providers.dart';
 
-/// Admin price list: box sizes, loose items and pickup vehicles. Saving an
-/// entry writes it straight to the shared price list — the app updates at
-/// once and the website within about five minutes. Units already in storage
-/// keep the rate they were registered at.
+/// Admin price list. Storage is priced by volume: one rate per cubic metre,
+/// and every box (by litres) and loose item (by its standard size) costs
+/// its volume × that rate — admins edit sizes, the prices follow. Vehicles,
+/// supplies and the packing helper keep fixed prices. Saving writes straight
+/// to the shared price list — the app updates at once and the website
+/// within about five minutes. Units already in storage keep the rate they
+/// were registered at.
 class AdminPricingScreen extends ConsumerWidget {
   const AdminPricingScreen({super.key});
 
@@ -55,16 +59,41 @@ class AdminPricingScreen extends ConsumerWidget {
                   message: _errorText(live.error!),
                   onRetry: () => ref.invalidate(livePriceCatalogProvider),
                 ),
+              if (!live.hasError && hasUnsizedPrices(catalog))
+                const _VolumePricingBanner(),
+              _Section(
+                title: 'Storage rate',
+                basis: 'Every box and loose item costs its volume × this '
+                    'rate a month, rounded up to the Rand. Change it and '
+                    'every price below follows.',
+                rows: [
+                  _PriceRow(
+                    icon: Icons.straighten,
+                    title: 'Per cubic metre',
+                    detail: catalog.measuredItem.active
+                        ? 'Clients can also add their own items by size.'
+                        : "Clients can't add their own items right now.",
+                    zar: catalog.measuredItem.perM3Zar,
+                    per: _Per.cubicMetreMonth,
+                    active: true,
+                    onTap: () => _RateDialog.show(
+                        context, ref, catalog.measuredItem),
+                  ),
+                ],
+              ),
               _Section(
                 title: 'Storage boxes',
-                basis: 'Per box, per month',
+                basis: 'Per box, per month: its litres × the storage rate',
                 onAdd: () => _BoxDialog.show(context, ref, null),
                 rows: [
                   for (final box in catalog.boxes)
                     _PriceRow(
                       icon: Icons.inventory_2_outlined,
                       title: box.label,
-                      detail: box.description,
+                      detail: [
+                        box.hasSize ? '${box.litres} L' : _needsSize,
+                        if (box.description.isNotEmpty) box.description,
+                      ].join(' · '),
                       zar: box.monthlyZar,
                       per: _Per.month,
                       active: box.active,
@@ -74,14 +103,22 @@ class AdminPricingScreen extends ConsumerWidget {
               ),
               _Section(
                 title: 'Loose items',
-                basis: 'Per item, per month',
+                basis: 'Per item, per month: its standard size × the '
+                    'storage rate. Clients add anything else by size.',
                 onAdd: () => _LooseItemDialog.show(context, ref, null),
                 rows: [
                   for (final item in catalog.looseItems)
                     _PriceRow(
                       icon: iconForSymbol(item.icon),
                       title: item.name,
-                      detail: item.category,
+                      detail: [
+                        item.category,
+                        if (item.hasSize)
+                          '${item.sizeLabel} '
+                              '(${item.volumeM3.toStringAsFixed(2)} m³)'
+                        else
+                          _needsSize,
+                      ].join(' · '),
                       zar: item.monthlyZar,
                       per: _Per.month,
                       active: item.active,
@@ -110,24 +147,6 @@ class AdminPricingScreen extends ConsumerWidget {
                       active: vehicle.active,
                       onTap: () => _VehicleDialog.show(context, ref, vehicle),
                     ),
-                ],
-              ),
-              _Section(
-                title: 'Items not on the list',
-                basis: 'By size, per month',
-                rows: [
-                  _PriceRow(
-                    icon: Icons.straighten,
-                    title: catalog.measuredItem.label,
-                    detail: 'Measured by the driver at pickup · minimum '
-                        '${formatZar(catalog.measuredItem.minMonthlyZar)} '
-                        'an item',
-                    zar: catalog.measuredItem.perM3Zar,
-                    per: _Per.cubicMetreMonth,
-                    active: catalog.measuredItem.active,
-                    onTap: () => _MeasuredDialog.show(
-                        context, ref, catalog.measuredItem),
-                  ),
                 ],
               ),
               _Section(
@@ -175,6 +194,71 @@ String _errorText(Object error) => switch (error) {
 };
 
 // ------------------------------------------------------------------ layout
+
+const _needsSize = 'Needs a size (fixed price for now)';
+
+/// Shown while some box or item has no size — a list published before
+/// volume pricing. One tap gives them their default sizes and reprices.
+class _VolumePricingBanner extends ConsumerStatefulWidget {
+  const _VolumePricingBanner();
+
+  @override
+  ConsumerState<_VolumePricingBanner> createState() =>
+      _VolumePricingBannerState();
+}
+
+class _VolumePricingBannerState extends ConsumerState<_VolumePricingBanner> {
+  bool _saving = false;
+
+  Future<void> _apply() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      await ref.read(pricingEditorProvider.notifier).applyVolumePricing();
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Prices now follow the storage rate. The website '
+            'updates within about 5 minutes.'),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_errorText(e))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: const BoxDecoration(
+        color: AppColors.skyTint,
+        borderRadius: AppRadius.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Some prices are still fixed', style: textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Give each box and item its standard size and it is priced by '
+            'volume from the storage rate. Items we have no standard size '
+            "for keep their price until you add one. Units already stored "
+            'keep their rate.',
+            style: textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            onPressed: _saving ? null : _apply,
+            icon: const Icon(Icons.straighten, size: 18),
+            label: Text(_saving ? 'Saving…' : 'Use standard sizes'),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Shown when the live list can't be read: the rows below are the packaged
 /// defaults, so saving now would overwrite what is stored.
@@ -397,6 +481,9 @@ Future<void> _showEditor(
   required bool active,
   required ValueChanged<bool> onActive,
   required Future<void> Function() onSave,
+  String activeTitle = 'On sale',
+  String activeSubtitle = 'Off retires it: hidden on the website and for '
+      'new units. Units already stored keep it.',
 }) {
   final formKey = GlobalKey<FormState>();
   final messenger = ScaffoldMessenger.of(context);
@@ -450,11 +537,8 @@ Future<void> _showEditor(
                     if (!isNew)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('On sale'),
-                        subtitle: const Text(
-                          'Off retires it: hidden on the website and for '
-                          'new units. Units already stored keep it.',
-                        ),
+                        title: Text(activeTitle),
+                        subtitle: Text(activeSubtitle),
                         value: isActive,
                         onChanged: (value) {
                           setState(() => isActive = value);
@@ -543,6 +627,42 @@ Widget _priceField(
   ),
 );
 
+/// A whole-number field: litres, or a side in cm. [max] bounds it.
+Widget _intField(
+  TextEditingController controller,
+  String label, {
+  required String suffix,
+  required int max,
+  VoidCallback? onChanged,
+}) => TextFormField(
+  controller: controller,
+  decoration: InputDecoration(labelText: label, suffixText: suffix),
+  keyboardType: TextInputType.number,
+  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+  onChanged: (_) => onChanged?.call(),
+  validator: (v) {
+    final n = int.tryParse(v ?? '');
+    return n == null || n < 1 || n > max ? '1 – $max' : null;
+  },
+);
+
+/// "1.71 m³ → R317 a month at R185/m³", under the size fields.
+Widget _volumePrice(BuildContext context, double? m3, MeasuredItemPrice rate) =>
+    Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.md),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          m3 == null
+              ? 'Priced by volume at ${formatZar(rate.perM3Zar)} per m³.'
+              : '${m3 < 0.1 ? m3.toStringAsFixed(3) : m3.toStringAsFixed(2)} '
+                    'm³ → ${formatZar(rate.monthlyFor(m3))} a month at '
+                    '${formatZar(rate.perM3Zar)}/m³',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+    );
+
 /// Every id in the live list, so a new entry's id stays unique across lists.
 Set<String> _takenIds(WidgetRef ref) => ref.read(savedPriceIdsProvider);
 
@@ -550,7 +670,10 @@ class _BoxDialog {
   static Future<void> show(BuildContext context, WidgetRef ref, BoxPrice? box) {
     final label = TextEditingController(text: box?.label);
     final desc = TextEditingController(text: box?.description);
-    final price = TextEditingController(text: box?.monthlyZar.toString());
+    final litres = TextEditingController(
+      text: (box?.hasSize ?? false) ? '${box!.litres}' : '',
+    );
+    final rate = ref.read(priceCatalogProvider).measuredItem;
     var active = box?.active ?? true;
     final edits = ref.read(pricingEditorProvider.notifier);
     return _showEditor(
@@ -559,20 +682,31 @@ class _BoxDialog {
       isNew: box == null,
       active: active,
       onActive: (v) => active = v,
-      fields: (_) => [
-        _textField(label, 'Name, e.g. Medium Box (80L)', validator: _required),
-        _textField(desc, 'What fits, e.g. Clothing, kitchenware'),
-        _priceField(price, 'Price per month'),
-      ],
-      onSave: () => edits.upsertBox(
-        BoxPrice(
-          id: box?.id ?? priceIdFor(label.text, _takenIds(ref)),
-          label: label.text.trim(),
-          description: desc.text.trim(),
-          monthlyZar: int.parse(price.text),
-          active: active,
-        ),
-      ),
+      fields: (setState) {
+        final l = int.tryParse(litres.text);
+        return [
+          _textField(label, 'Name, e.g. Medium Box (80L)',
+              validator: _required),
+          _textField(desc, 'What fits, e.g. Clothing, kitchenware'),
+          _intField(litres, 'Size', suffix: 'litres', max: maxBoxLitres,
+              onChanged: () => setState(() {})),
+          _volumePrice(context, l == null || l < 1 ? null : l / 1000, rate),
+        ];
+      },
+      onSave: () {
+        final l = int.parse(litres.text);
+        return edits.upsertBox(
+          BoxPrice(
+            id: box?.id ?? priceIdFor(label.text, _takenIds(ref)),
+            label: label.text.trim(),
+            description: desc.text.trim(),
+            litres: l,
+            // Worked out again from the rate when it is saved.
+            monthlyZar: rate.boxMonthly(l),
+            active: active,
+          ),
+        );
+      },
     );
   }
 }
@@ -588,7 +722,11 @@ class _LooseItemDialog {
         .where((c) => c != 'All')
         .toList();
     final name = TextEditingController(text: item?.name);
-    final price = TextEditingController(text: item?.monthlyZar.toString());
+    String side(int cm) => (item?.hasSize ?? false) ? '$cm' : '';
+    final length = TextEditingController(text: side(item?.lengthCm ?? 0));
+    final width = TextEditingController(text: side(item?.widthCm ?? 0));
+    final height = TextEditingController(text: side(item?.heightCm ?? 0));
+    final rate = catalog.measuredItem;
     var category =
         item?.category ??
         (categories.contains('Other') ? 'Other' : categories.first);
@@ -615,7 +753,30 @@ class _LooseItemDialog {
             onChanged: (v) => category = v ?? category,
           ),
         ),
-        _priceField(price, 'Price per month'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Standard size (as stored)',
+              style: Theme.of(context).textTheme.labelMedium),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (label, controller) in [
+              ('Length', length),
+              ('Width', width),
+              ('Height', height),
+            ]) ...[
+              Expanded(
+                child: _intField(controller, label, suffix: 'cm',
+                    max: CustomItem.maxSideCm,
+                    onChanged: () => setState(() {})),
+              ),
+              if (controller != height) const SizedBox(width: AppSpacing.sm),
+            ],
+          ],
+        ),
+        _volumePrice(context, _volumeOf(length, width, height), rate),
         Align(
           alignment: Alignment.centerLeft,
           child: Text('Icon', style: Theme.of(context).textTheme.labelMedium),
@@ -637,17 +798,39 @@ class _LooseItemDialog {
         ),
         const SizedBox(height: AppSpacing.md),
       ],
-      onSave: () => edits.upsertLooseItem(
-        LooseItemPrice(
-          id: item?.id ?? priceIdFor(name.text, _takenIds(ref)),
-          name: name.text.trim(),
-          category: category,
-          icon: icon,
-          monthlyZar: int.parse(price.text),
-          active: active,
-        ),
-      ),
+      onSave: () {
+        final (l, w, h) = (
+          int.parse(length.text),
+          int.parse(width.text),
+          int.parse(height.text),
+        );
+        return edits.upsertLooseItem(
+          LooseItemPrice(
+            id: item?.id ?? priceIdFor(name.text, _takenIds(ref)),
+            name: name.text.trim(),
+            category: category,
+            icon: icon,
+            lengthCm: l,
+            widthCm: w,
+            heightCm: h,
+            // Worked out again from the rate when it is saved.
+            monthlyZar: rate.monthlyForSize(l, w, h),
+            active: active,
+          ),
+        );
+      },
     );
+  }
+
+  /// m³ of the three sides typed in, or null until all are valid.
+  static double? _volumeOf(
+    TextEditingController l,
+    TextEditingController w,
+    TextEditingController h,
+  ) {
+    final sides = [l, w, h].map((c) => int.tryParse(c.text)).toList();
+    if (sides.any((s) => s == null || !CustomItem.validSide(s))) return null;
+    return MeasuredItemPrice.volumeM3(sides[0]!, sides[1]!, sides[2]!);
   }
 }
 
@@ -801,7 +984,7 @@ class _HelperDialog {
   }
 }
 
-class _MeasuredDialog {
+class _RateDialog {
   static Future<void> show(
     BuildContext context,
     WidgetRef ref,
@@ -810,37 +993,33 @@ class _MeasuredDialog {
     final label = TextEditingController(text: measured.label);
     final desc = TextEditingController(text: measured.description);
     final price = TextEditingController(text: measured.perM3Zar.toString());
-    final minimum =
-        TextEditingController(text: measured.minMonthlyZar.toString());
     var active = measured.active;
     final edits = ref.read(pricingEditorProvider.notifier);
     return _showEditor(
       context,
-      title: 'Items priced by size',
+      title: 'Storage rate',
       isNew: false,
       active: active,
       onActive: (v) => active = v,
+      activeTitle: 'Clients can add their own items',
+      activeSubtitle: 'Anything not on the list, by name and size. Off: '
+          'only listed boxes and items (drivers can still measure).',
       fields: (setState) => [
-        _textField(label, 'Name', validator: _required),
-        _textField(desc, 'Short description'),
-        _priceField(price, 'Per cubic metre, per month'),
-        _textField(
-          minimum,
-          'Minimum per item, per month (R)',
-          validator: (v) {
-            final n = int.tryParse(v ?? '');
-            return n == null || n < 0 || n > maxPriceZar
-                ? 'R0 to R$maxPriceZar'
-                : null;
-          },
+        _priceField(
+          price,
+          'Per cubic metre, per month',
+          helperText: 'Every box and loose item is repriced from this when '
+              'you save. Units already stored keep their rate.',
         ),
+        _textField(label, 'Name for own items, e.g. Your own item',
+            validator: _required),
+        _textField(desc, 'Short description'),
       ],
       onSave: () => edits.setMeasuredItem(
         measured.copyWith(
           label: label.text.trim(),
           description: desc.text.trim(),
           perM3Zar: int.parse(price.text),
-          minMonthlyZar: int.parse(minimum.text),
           active: active,
         ),
       ),

@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/constants/pricing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/quote.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/providers/tenant_provider.dart';
 import '../../../repositories/repository_providers.dart';
@@ -16,8 +17,9 @@ const maxPriceZar = 100000;
 /// Edits to the shared price list. Each call saves straight to Firestore —
 /// there is no draft to lose — so the app updates at once and the website
 /// within about five minutes. The change is applied to the latest stored
-/// list inside a transaction, then validated; a problem throws
-/// [StateError] with the reason and nothing is written.
+/// list inside a transaction, every sized box and item is repriced from the
+/// per-m³ rate ([PriceCatalog.repriced]), then it is validated; a problem
+/// throws [StateError] with the reason and nothing is written.
 @Riverpod(keepAlive: true)
 class PricingEditor extends _$PricingEditor {
   @override
@@ -71,8 +73,14 @@ class PricingEditor extends _$PricingEditor {
   Future<void> setPackingHelper(PackingHelperPrice helper) =>
       _save((c) => c.copyWith(packingHelper: helper));
 
+  /// The per-m³ rate (and whether clients may add their own items):
+  /// changing it reprices every sized box and item.
   Future<void> setMeasuredItem(MeasuredItemPrice measured) =>
       _save((c) => c.copyWith(measuredItem: measured));
+
+  /// Gives every box and item without a size its default size (matched by
+  /// id), so the whole list is priced by volume.
+  Future<void> applyVolumePricing() => _save(withDefaultSizes);
 
   Future<void> _save(PriceCatalog Function(PriceCatalog) change) async {
     try {
@@ -81,7 +89,7 @@ class PricingEditor extends _$PricingEditor {
           .update(
             ref.read(currentTenantIdProvider),
             (current) {
-              final next = change(current);
+              final next = change(current).repriced();
               final problems = validatePriceCatalog(next);
               if (problems.isNotEmpty) throw StateError(problems.first);
               return next;
@@ -169,16 +177,56 @@ List<String> validatePriceCatalog(PriceCatalog catalog) {
       problems.add('Packing help needs a minimum of 1–12 hours.');
     }
   }
-  final measured = catalog.measuredItem;
-  if (measured.active) {
-    checkPrice('Items priced by size (per m³)', measured.perM3Zar);
-    if (measured.minMonthlyZar < 0 || measured.minMonthlyZar > maxPriceZar) {
-      problems.add('The minimum for an item priced by size must be between '
-          'R0 and R$maxPriceZar.');
+  // Every box and item price comes from it, on sale or not.
+  checkPrice('The storage rate (per m³)', catalog.measuredItem.perM3Zar);
+  for (final b in catalog.boxes) {
+    if (b.litres < 0 || b.litres > maxBoxLitres) {
+      problems.add('${b.label} needs a size of 1–$maxBoxLitres litres.');
+    }
+  }
+  for (final i in catalog.looseItems) {
+    if (i.hasSize &&
+        ![i.lengthCm, i.widthCm, i.heightCm].every(CustomItem.validSide)) {
+      problems.add('${i.name} needs sides of 1–${CustomItem.maxSideCm} cm.');
     }
   }
   return problems;
 }
+
+/// Biggest box the editor accepts, in litres — a typo guard.
+const maxBoxLitres = 2000;
+
+/// [catalog] with each box and item that has no size given its default
+/// size from packages/pricing (matched by id). Entries the defaults don't
+/// know keep their fixed price until an admin gives them a size.
+PriceCatalog withDefaultSizes(PriceCatalog catalog) {
+  const defaults = PriceList.catalog;
+  return catalog.copyWith(
+    boxes: [
+      for (final b in catalog.boxes)
+        if (!b.hasSize && (defaults.box(b.id)?.hasSize ?? false))
+          b.copyWith(litres: defaults.box(b.id)!.litres)
+        else
+          b,
+    ],
+    looseItems: [
+      for (final i in catalog.looseItems)
+        if (!i.hasSize && (defaults.looseItem(i.id)?.hasSize ?? false))
+          i.copyWith(
+            lengthCm: defaults.looseItem(i.id)!.lengthCm,
+            widthCm: defaults.looseItem(i.id)!.widthCm,
+            heightCm: defaults.looseItem(i.id)!.heightCm,
+          )
+        else
+          i,
+    ],
+  );
+}
+
+/// Whether some box or item is still on a fixed price (no size yet).
+bool hasUnsizedPrices(PriceCatalog catalog) =>
+    catalog.boxes.any((b) => !b.hasSize) ||
+    catalog.looseItems.any((i) => !i.hasSize);
 
 /// A stable id for a new entry, from its name — `Bunk Bed` → `bunk-bed`,
 /// suffixed when [taken] already has it. Never changes once saved.
