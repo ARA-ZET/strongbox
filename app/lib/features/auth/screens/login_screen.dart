@@ -389,7 +389,7 @@ class _ContactLine extends ConsumerWidget {
       children: [
         if (showLead)
           Text(
-            'Need help? Talk to a real person.',
+            'Need help? Contact us.',
             style: textTheme.bodyMedium?.copyWith(color: muted),
           ),
         action(Icons.call, contact.contactPhone, contact.phoneUri),

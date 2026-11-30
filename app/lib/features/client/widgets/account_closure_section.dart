@@ -8,12 +8,14 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/models/client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/account_closure.dart';
 import '../../../core/widgets/closure_checklist.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/destructive_button.dart';
+import '../../../core/widgets/grouped_list.dart';
 import '../../../core/widgets/secondary_button.dart';
 import '../providers/client_providers.dart';
 
@@ -32,6 +34,9 @@ class AccountClosureSection extends ConsumerStatefulWidget {
 
 class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
   bool _busy = false;
+
+  /// Whether the "Close my account" details are showing.
+  bool _expanded = false;
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
@@ -161,8 +166,11 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
     );
   }
 
+  /// Not closing: one row that opens to show what closing means and the
+  /// button, so the details don't take over the Account page.
   Widget _ask() {
     final tt = Theme.of(context).textTheme;
+    final open = _expanded || _busy;
     Widget point(String title, String body) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Text.rich(
@@ -180,44 +188,76 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(context.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.statusErrorBg,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
         borderRadius: AppRadius.md,
-        border: Border.all(color: AppColors.statusError),
+        boxShadow: AppShadow.card,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                color: AppColors.statusError,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              expanded: open,
+              child: GroupedTile(
+                icon: Icons.warning_amber_rounded,
+                title: 'Close my account',
+                subtitle: open ? null : 'Tap to see what happens',
+                destructive: true,
+                onTap: _busy
+                    ? null
+                    : () => setState(() => _expanded = !_expanded),
+                trailing: AnimatedRotation(
+                  turns: open ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(
+                    Icons.expand_more,
+                    color: AppColors.textHint,
+                  ),
+                ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Close your account',
-                style: tt.titleMedium?.copyWith(color: AppColors.statusError),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your account closes $closureGraceDays days after you ask. '
-            'That leaves time to get your items back and settle any '
-            'invoices, and you can change your mind until then.',
-            style: tt.bodyMedium,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          point('Deleted when it closes:', closureClearedSummary),
-          point('Kept:', closureKeptSummary),
-          const SizedBox(height: AppSpacing.sm),
-          DestructiveButton(
-            label: _busy ? 'Working…' : 'Close my account',
-            onPressed: _busy ? null : _close,
-          ),
-        ],
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: !open
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Your account closes $closureGraceDays days '
+                            'after you ask. That leaves time to get your '
+                            'items back and settle any invoices, and you '
+                            'can change your mind until then.',
+                            style: tt.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          point('Deleted when it closes:', closureClearedSummary),
+                          point('Kept:', closureKeptSummary),
+                          const SizedBox(height: AppSpacing.sm),
+                          DestructiveButton(
+                            label: _busy ? 'Working…' : 'Close my account',
+                            onPressed: _busy ? null : _close,
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
