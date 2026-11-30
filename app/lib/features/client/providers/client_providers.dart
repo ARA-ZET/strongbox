@@ -159,7 +159,7 @@ Stream<List<Item>> clientUnitItems(Ref ref, String unitId) {
 Stream<List<AuditEvent>> clientUnitAudit(Ref ref, String unitId) =>
     ref.watch(auditRepositoryProvider).watchForEntity(unitId, limit: 10);
 
-/// The client's monthly invoices (issued by the monthlyInvoices function).
+/// The client's invoices (issued by the invoicing functions).
 @riverpod
 Stream<List<Invoice>> myInvoices(Ref ref) {
   final client = ref.watch(currentClientProvider).valueOrNull;

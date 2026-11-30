@@ -3,14 +3,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/enums/app_enums.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/camera_capture.dart';
 import '../providers/driver_jobs_providers.dart';
 
-/// Cargo-verification capture flow. Uses the platform camera via
-/// image_picker (native camera UI on mobile, file picker on web), collects
+/// Cargo-verification capture flow. Uses the in-app camera
+/// ([CameraCapture], camera only — no picking existing photos), collects
 /// up to four photos and the box's condition (Good / Damaged — the
 /// baseline for any later claim), then uploads them to the job and the box.
 /// Design: driver_photo_capture/screen.png.
@@ -32,7 +32,6 @@ class DriverPhotoCaptureScreen extends ConsumerStatefulWidget {
 class _DriverPhotoCaptureScreenState
     extends ConsumerState<DriverPhotoCaptureScreen> {
   static const _maxPhotos = 4;
-  final _picker = ImagePicker();
   final List<Uint8List> _photos = [];
   UnitCondition _condition = UnitCondition.good;
   bool _uploading = false;
@@ -46,82 +45,17 @@ class _DriverPhotoCaptureScreenState
 
   Future<void> _capture() async {
     if (_photos.length >= _maxPhotos) return;
-    final file = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
+    // Our own camera screen — live preview, then Retake / Use photo. Never
+    // the gallery: evidence photos must be taken now, at the door.
+    final bytes = await CameraCapture.open(
+      context,
+      title: _condition == UnitCondition.damaged
+          ? 'Photograph the damage'
+          : 'Photograph the box and its label',
+      allowFiles: false,
     );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
+    if (bytes == null || !mounted) return;
     setState(() => _photos.add(bytes));
-    await _confirmSheet(bytes);
-  }
-
-  Future<void> _confirmSheet(Uint8List bytes) async {
-    final keep = await showModalBottomSheet<bool>(
-      context: context,
-      isDismissible: false,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final tt = Theme.of(sheetContext).textTheme;
-        return Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Confirm Capture', style: tt.headlineSmall),
-              const SizedBox(height: 4),
-              Text(
-                'Ensure the label and cargo condition are clearly visible '
-                'before proceeding.',
-                style:
-                    tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(bytes,
-                    height: 200, width: double.infinity, fit: BoxFit.cover),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48)),
-                      onPressed: () =>
-                          Navigator.of(sheetContext).pop(false),
-                      child: const Text('Retake'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 48)),
-                      onPressed: () => Navigator.of(sheetContext).pop(true),
-                      icon: const Icon(Icons.check, size: 18),
-                      label: const Text('Use Photo'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (keep == false && mounted) {
-      // Drop the just-taken shot and offer the camera again.
-      setState(() => _photos.removeLast());
-      await _capture();
-    }
   }
 
   Future<void> _finish() async {

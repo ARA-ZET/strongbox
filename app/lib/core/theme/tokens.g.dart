@@ -58,4 +58,12 @@ class DesignTokens {
   static const double fontLabel = 14.0;
   static const double fontBody = 14.0;
   static const double fontCaption = 12.0;
+
+  // Phone widths (< 600px).
+  static const double fontDisplayCompact = 24.0;
+  static const double fontHeadlineCompact = 18.0;
+  static const double fontTitleCompact = 16.0;
+  static const double fontLabelCompact = 14.0;
+  static const double fontBodyCompact = 14.0;
+  static const double fontCaptionCompact = 12.0;
 }

@@ -92,8 +92,8 @@ export default async function RegionPage({ params }: Params) {
                 <dd className="font-bold text-navy-deep">From R{boxFrom}<span className="text-sm font-normal text-on-surface-variant"> /box/mo</span></dd>
               </div>
               <div>
-                <dt className="text-xs text-on-surface-variant uppercase tracking-wider mb-1">Collection</dt>
-                <dd className="font-bold text-navy-deep">From R{pickupFrom}<span className="text-sm font-normal text-on-surface-variant"> once-off</span></dd>
+                <dt className="text-xs text-on-surface-variant uppercase tracking-wider mb-1">Transport</dt>
+                <dd className="font-bold text-navy-deep">From R{pickupFrom}<span className="text-sm font-normal text-on-surface-variant"> /trip</span></dd>
               </div>
             </dl>
           </aside>

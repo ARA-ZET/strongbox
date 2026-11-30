@@ -27,12 +27,12 @@ const INCLUDED = [
   { title: "Climate-managed storage", body: "Temperature and humidity kept in a range that suits furniture, fabric, paper and electronics." },
   { title: "A photo record of every box", body: "Taken at collection and kept in your account for as long as we hold the box." },
   { title: "A monitored facility", body: "CCTV and access control on every door into the storage floor." },
-  { title: "Next-business-day returns", body: "Ask before 12:00 and it is back with you the next business day." },
+  { title: "Next-business-day returns", body: "Ask before 12:00 and it is back with you the next business day. The delivery is covered by the transport you paid at collection." },
 ];
 
 export default async function PricingPage() {
   const prices = await getPrices();
-  const { boxes, boxFrom, looseItemFrom, vehicles } = prices;
+  const { boxes, boxFrom, looseItemFrom, vehicles, perM3 } = prices;
   return (
     <>
       <JsonLd data={[breadcrumbJsonLd(TRAIL), serviceJsonLd(boxes)]} />
@@ -62,7 +62,9 @@ export default async function PricingPage() {
       <Section>
         <SectionHeading
           title="What it costs"
-          lead="Two kinds of charge: a monthly price for each thing we store, and a once-off fee each time a vehicle comes to you."
+          lead={`Two kinds of charge: a monthly price for each thing we store${
+            perM3 ? `, worked out from its size at R${perM3} per m³` : ""
+          }, and transport per trip, for the collection and the return delivery.`}
         />
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <div data-reveal>
@@ -81,11 +83,15 @@ export default async function PricingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant border-y border-outline-variant">
-                {boxes.map(({ id, label, desc, price }) => (
+                {boxes.map(({ id, label, desc, litres, price }) => (
                   <tr key={id}>
                     <th scope="row" className="py-4 pr-4 font-normal">
                       <span className="block font-semibold text-navy-deep">{label}</span>
-                      <span className="block text-sm text-on-surface-variant">{desc}</span>
+                      <span className="block text-sm text-on-surface-variant">
+                        {[litres && !label.includes(`${litres}L`) ? `${litres} litres` : "", desc]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </th>
                     <td className="whitespace-nowrap py-4 text-right text-lg font-bold text-navy-deep">
                       R{price}
@@ -100,12 +106,12 @@ export default async function PricingPage() {
           <div data-reveal style={{ ["--i" as string]: 1 }}>
             <table className="w-full text-left">
               <caption className="mb-4 text-left text-headline-h3 font-semibold text-navy-deep">
-                Collection, once-off
+                Transport, per trip
               </caption>
               <thead className="sr-only">
                 <tr>
                   <th scope="col">Vehicle</th>
-                  <th scope="col">Fee per collection</th>
+                  <th scope="col">Price per trip</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant border-y border-outline-variant">
@@ -117,16 +123,20 @@ export default async function PricingPage() {
                     </th>
                     <td className="whitespace-nowrap py-4 text-right text-lg font-bold text-navy-deep">
                       R{price}
+                      <span className="text-sm font-normal text-on-surface-variant"> /trip</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="mt-3 text-sm text-on-surface-variant">
-              The fee depends on the vehicle your load needs, not on your suburb.
+              Storing with us takes two trips: one to collect your things and
+              one to bring them back. Both are paid at collection, so asking for
+              your things back costs nothing extra. The price depends on the
+              vehicle your load needs, not on your suburb.
             </p>
             {/*
-              A collection fee is the closest thing on this page to a moving
+              A transport fee is the closest thing on this page to a moving
               price, so this is where someone after a move is most likely to
               be reading. Moves are quoted per job and have no rate card.
             */}
@@ -157,7 +167,8 @@ export default async function PricingPage() {
                 </h3>
                 <p className="mt-2 text-body-main text-on-surface-variant">
                   Bicycles, surfboards, golf bags and single pieces of furniture are priced
-                  individually, by the space each one takes up. From R{looseItemFrom} a month.
+                  individually, by the space each one takes up{perM3 ? `: R${perM3} per m³` : ""}.
+                  From R{looseItemFrom} a month. Not on the list? Add it by its size.
                 </p>
                 <Link
                   href="/loose-items"

@@ -32,8 +32,14 @@ strongbox/
   `package_2` + bold "StrongBox". In Flutter use `BrandLogo` / `BrandMark`
   (`lib/core/widgets/brand_logo.dart`) — never another icon. App launcher icons are rasterised from
   the site favicon (`web/app/icon.svg`) by `node packages/brand/build.mjs`. See `packages/brand/README.md`.
-- **Never hardcode a price.** Admins set prices (boxes, loose items, pickup vehicles, packing supplies, packing helper) in the app at
-  `/admin/pricing`, which writes Firestore `priceLists/{tenantId}`. The app reads it via
+- **Never hardcode a price.** Admins set prices in the app at `/admin/pricing`, which writes
+  Firestore `priceLists/{tenantId}`. **Storage is priced by volume:** one rate, Rand per m³ per
+  month (`measuredItem.price`, default R185, no minimum); every box (`litres`) and loose item
+  (standard `lengthCm/widthCm/heightCm`) costs its volume × that rate, rounded up to the Rand
+  (`PriceCatalog.repriced()`, worked out on every admin save and stored as each entry's `price`).
+  Clients add anything else by name and size (`CustomItem`). Vehicles, packing supplies and the
+  packing helper keep fixed prices. One formula in four places — `MeasuredItemPrice` (app),
+  `functions/src/volume.js`, `web/lib/volume.ts`, `packages/pricing/build.mjs` — keep them in step. The app reads it via
   `priceCatalogProvider` (live); the site via `getPrices()` in `web/lib/prices.ts` (≤5 min cache).
   `packages/pricing/pricing.json` holds only the defaults used before the first publish —
   run `node packages/pricing/build.mjs` after editing it. `app/test/core/pricing_test.dart` guards drift.
@@ -55,15 +61,26 @@ strongbox/
 **StrongBox Logistics** is a Flutter web app (responsive: desktop + mobile) for a storage-and-transport business. Clients hand over belongings in boxes. Staff pick them up, store them at a secure facility, and deliver them back on demand — without the client leaving home.
 
 **Billing model (matches the website):** storage is charged per unit per month — each
-`StorageUnit` has a `priceKey` (box size or loose item) and a `monthlyRateZar` recorded when it is
-registered. Units in `inTransit` / `inStorage` / `pendingDelivery` are billable. Billing is monthly
-with no contract, no minimum term and **no term/prepay discounts**. Pickup is a once-off fee by
-vehicle. There are no subscription plans. `StorageBill` does the arithmetic.
+`StorageUnit` has a `priceKey` (box size, loose item, or `measured` for an item priced by its own
+size — `dimensionsCm`, `volumeM3`) and a `monthlyRateZar` recorded when it is registered. Units in `inTransit` / `inStorage` / `pendingDelivery` are billable. Billing is monthly
+with no contract, no minimum term and **no term/prepay discounts**. Transport is priced **per trip**
+by vehicle: admins enter the per-trip price and the site and app show it as such ("R650/trip",
+`VehiclePrice.tripZar`) — never the doubled total. A pickup pays for **both trips** at sign-off
+(`PriceList.pickupTransportTrips` = 2 — collection + return delivery; `VehiclePrice.transportZar` is
+that total), listed as separate lines on the quote, the booking, the order page and the invoice
+(`Job.onceOffLines`, written by `bookPickup`). Deliveries carry no fee. There are no subscription
+plans. `StorageBill` does the arithmetic.
 
-**Payments (v1): invoices + EFT, no card provider.** The `monthlyInvoices` Cloud Function issues
-one `invoices/{clientId}_{YYYY-MM}` doc per client on the 1st (same maths as `StorageBill`).
-Clients pay by EFT quoting the invoice reference; an admin marks it paid or voids it on the client
-page (`SubscriptionRepository.markPaid` / `voidInvoice`). `Client.subscriptionStatus`
+**Payments: invoices, paid online (Paystack) or by EFT.** Billing starts when the client signs
+for a pickup: `onJobUpdated` invoices the units the driver scanned for their first month, plus the
+job's once-off charges. Each unit then renews monthly on the day it was collected (`dailyInvoices`,
+unit fields `billingStart` / `billedThrough`) — not on the 1st, no pro-rating; the cycle is an open
+decision, see the TODO in `functions/src/billing.js`. Past-due accounts can't place new orders.
+Clients tap **Pay now** (`SubscriptionRepository.startPayment` → `createInvoicePayment` → Paystack
+checkout); `paystackWebhook` marks the invoice paid once Paystack confirms the charge
+(`functions/src/payments.js`). The app never marks its own invoice paid. Or they pay by EFT quoting
+the invoice reference and an admin marks it paid or voids it on the client page
+(`SubscriptionRepository.markPaid` / `voidInvoice`). `Client.subscriptionStatus`
 (`active` / `pastDue`) is written only by the functions. See `functions/README.md`.
 
 **Driver invites:** Fleet → Invite Driver calls the `inviteDriver` function, which creates the
@@ -93,8 +110,18 @@ driver starts, checks in "on my way" / "arrived", scans units (pickup: `pendingP
 inTransit`), client signs (pickup job → `collected`) → driver scans units **in at the facility**
 (`inStorage` + bay; last one → `completed`). Deliveries: scan out → on my way → arrived →
 handover scan → sign → `delivered`. Path A bookings add a linked `supplyDrop` job that brings
-empty boxes + packing supplies first. Once-off charges (vehicle + supplies + packing helper,
-`Job.onceOffZar`) go on the next invoice after collection. Clients can cancel their own pickup or
+empty boxes + packing supplies first. **A booking is an estimate; what the client signs for is what is stored and billed.** Until the
+signature a pickup's items can be added, removed or re-sized through the `amendPickup` callable
+(`functions/src/amend.js`; app: `PickupAmendments`, `AddPickupItemsDialog` in
+`lib/features/orders/`) — the client until the driver arrives, the driver at the door, an admin any
+time. Boxes and listed items take the list price; anything else is priced by its size (volume × the
+per-m³ rate) — the client gives it when booking (`bookPickup` `custom`) or amending, and the driver
+can re-measure any loose item at the door (`amendPickup` `remeasure`, "Re-measure…"). Items a driver adds
+at the door count as collected and get their label printed at the facility (`labelPending`). The
+sign-off screen shows the final list and monthly price. A booked item that isn't there is marked
+**not collected** by the driver (`JobRepository.markNotCollected`, `Job.notCollectedUnitIds`) —
+cancelled, never billed. Once-off charges (vehicle + supplies + packing helper,
+`Job.onceOffZar`) go on the invoice raised at sign-off. Clients can cancel their own pickup or
 delivery until the driver starts it (`cancelOrder`, `functions/src/orders.js`; a Path A pickup takes
 its drop-off with it, and can't be cancelled once the supplies are out). Client job writes only go
 through these callables; all other job/unit status changes go through `JobRepository`.
@@ -134,7 +161,7 @@ All 25 specification documents live at `docs/` in this project folder.
 | `20_PICKUPS.md` | Pickup job lifecycle end-to-end |
 | `21_DELIVERIES.md` | Delivery job lifecycle end-to-end |
 | `22_NOTIFICATIONS.md` | FCM push, email, in-app bell |
-| `23_BILLING.md` | Monthly invoices, EFT, mark paid / void |
+| `23_BILLING.md` | Monthly invoices, online payment (Paystack), EFT, mark paid / void |
 | `24_ANALYTICS.md` | Reports, charts, KPI cards |
 | `25_AI_DEVELOPMENT_RULES.md` | **READ THIS FIRST** — 37 mandatory rules |
 | `26_MINI_MOVES.md` | Mini moves: website (live, enquiry-led), open decisions, phased app plan |
@@ -152,7 +179,7 @@ All 25 specification documents live at `docs/` in this project folder.
 | Firebase Auth | Authentication (email + Google SSO) |
 | Cloud Firestore | All app data (real-time) |
 | Firebase Storage | Photos (units, items, driver captures, signatures) |
-| Cloud Functions (Node.js, `functions/`) | Monthly invoices, job/billing notifications, push + email fan-out |
+| Cloud Functions (Node.js, `functions/`) | Monthly invoices, Paystack payments, job/billing notifications, push + email fan-out |
 | firebase_messaging | FCM push (web needs `--dart-define=FCM_VAPID_KEY`) |
 | qr_flutter | QR code rendering |
 | mobile_scanner | Camera-based QR scanning |
@@ -302,13 +329,18 @@ pastDue / unpaid                            → bg #FFF0D4  text #835500
 
 ### Typography — Inter via google_fonts
 ```
-Display   28px Bold     ← page headlines
-Headline  22px Bold     ← card titles
-Title     16px SemiBold ← section headers
-Label     14px Medium   ← table headers, chips
-Body      14px Regular  ← table rows, body text
-Caption   12px Regular  ← timestamps, hints
+                desktop   phone (<600px)
+Display         28 Bold   24 Bold      ← page headlines        (displaySmall)
+Headline        22 Bold   18 Bold      ← section / card titles (headlineSmall)
+Title           16 Semi   16 Semi      ← card / list titles    (titleMedium)
+Label           14 Med    14 Med       ← table headers, chips  (labelLarge)
+Body            14 Reg    14 Reg       ← body text             (bodyMedium)
+Caption         12 Reg    12 Reg       ← timestamps, hints     (bodySmall)
 ```
+Sizes live in `packages/tokens/tokens.json` (`font.size` / `font.sizeCompact`).
+`ResponsiveTheme` (in `MaterialApp.builder`) swaps `AppTheme.light` for `AppTheme.compact`
+on phones, so screens just use `textTheme.*` — don't `copyWith(fontSize:)` to shrink for mobile.
+All 15 text styles are defined with Inter tracking; never rely on Material's defaults.
 
 ### Spacing & Shape (AppSpacing / AppRadius constants)
 - Card border radius: **12px** (`AppRadius.md`)
@@ -335,8 +367,8 @@ Always use these — do not rebuild them inline. See `docs/11_COMPONENT_LIBRARY.
 | `StorageUnitCard` | `unit: StorageUnit, onTap` | Inventory grid card with photo |
 | `QRDisplayCard` | `qrData, label` | QR image + print/copy actions |
 | `PhotoGallery` | `photoUrls, onAddPhoto?` | Scrollable gallery + lightbox |
-| `PhotoUploadZone` | `onPhotosSelected, existingPhotos` | Dashed upload zone |
-| `CameraCapture` | `CameraCapture.open(context, title:)` → `Uint8List?` | In-app camera (live preview, shutter, switch, retake). Use for "Take photo" — `ImagePicker(source: camera)` is only a file input on desktop browsers |
+| `PhotoUploadZone` | `onPhotosSelected, existingPhotos, cameraOnly?` | Dashed upload zone. `cameraOnly: true` = camera, never the gallery (driver screens) |
+| `CameraCapture` | `CameraCapture.open(context, title:, allowFiles?)` → `Uint8List?` | In-app camera (live preview, shutter, switch, retake). Use for "Take photo" — `ImagePicker(source: camera)` is only a file input on desktop browsers. Drivers pass `allowFiles: false`: their photos are taken on the spot, never picked |
 | `StorageImage` | `url, fit?, width?, height?, error?` | Every Storage photo — on web it falls back to an `<img>` element (no bucket CORS needed). Never use `CachedNetworkImage` / `Image.network` directly for Storage URLs |
 | `StepIndicator` | `steps, currentStep` | Multi-step form stepper |
 | `SectionHeader` | `title, action?` | Section heading row |
@@ -351,6 +383,12 @@ Always use these — do not rebuild them inline. See `docs/11_COMPONENT_LIBRARY.
 | `printInventory()` | `units, client, business, prices` | `lib/core/utils/inventory_pdf.dart` — client's inventory report PDF |
 | `ConnectivityBanner` | — | Offline warning auto-shown |
 | `ClosureChecklist` | `blockers, forClient` | What's left before an account can close (from `closureBlockers()`) |
+| `StatGrid` | `children, columns, spacing` | Stat / KPI cards in rows sized to their content — never `GridView.count(childAspectRatio:)` for cards (clips on phones) |
+| `MobilePage` | `title, child, largeTitle?, leading?, actions?, bottomBar?, fallbackRoute?` | Every client/driver page on phones (<900px): a large title that tucks into the bar on scroll (tab roots), or a slim bar with back / close (`PageLeading`). Turns white with a hairline once content scrolls under it. Back = `pop`, else `go(fallbackRoute)` |
+| `PageBottomBar` / `PageBackButton` | `child` / `onPressed, close?` | Pinned call-to-action bar above the home indicator / the back or ✕ button for screens with their own `AppBar` |
+| `SegmentedTabs<T>` | `segments: [(value, label)], selected, onChanged` | iOS-style segmented control (Today / Upcoming, Active / Past) — not `SegmentedButton` |
+| `AppNavigationBar` | `destinations: [AppNavDestination], selectedIndex, onSelected` | Phone bottom tabs: hairline top, filled selected icon, selection haptic |
+| `GroupedSection` / `GroupedTile` | `title?, footer?, children` / `title, icon?, subtitle?, trailing?, onTap?, destructive?` | Settings-style grouped rows (Account screens). Chevron when it opens something; destructive rows red, no chevron |
 
 ---
 
@@ -389,9 +427,9 @@ id, tenantId, type: JobType (pickup|delivery|supplyDrop)
 clientId, driverId?, driverName?, fleetVehicleId?
 status: JobStatus (pendingConfirmation|scheduled|assigned|inProgress|collected|completed|cancelled)
 scheduledDate, timeWindow: TimeWindow, address, accessNotes?, notes?
-storageUnitIds, scannedUnitIds, receivedUnitIds, handedOverUnitIds
+storageUnitIds, scannedUnitIds, notCollectedUnitIds, receivedUnitIds, handedOverUnitIds
 supplies: List<SupplyLine>, emptyBoxes, helperHours, suppliesFirst, linkedJobId?
-onceOffZar, invoicedIn?
+onceOffZar, onceOffLines (invoice lines: each trip, supply, helper), invoicedIn?
 confirmedAt?, departedAt?, arrivedAt?, collectedAt?, completedAt?
 photoIds, clientSignatureUrl?, recipientName?, source? (quote|request)
 createdAt, updatedAt, isDeleted
@@ -419,7 +457,8 @@ auditEvents/{eventId}      ← append-only
 vehicles/{vehicleId}       ← fleet cars/bakkies/vans/trucks/trailers (admin write, driver read)
 notifications/{notifId}
 issueReports/{reportId}
-invoices/{clientId}_{YYYY-MM} ← issued by monthlyInvoices; admins mark paid / void
+invoices/{clientId}_{YYYY-MM-DD}[_{jobId}] ← issued at pickup sign-off + dailyInvoices; paid by paystackWebhook, or admins mark paid / void
+payments/{reference}       ← charges confirmed by Paystack (admin read, functions write)
 mail/{id}                  ← outbound email queue; onMailCreated sends + records `delivery` (admin read)
 ```
 
@@ -444,7 +483,7 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 /admin/reports
 /admin/notifications
 /admin/issues            ← driver issue reports: open → in review → resolved
-/admin/pricing
+/admin/pricing           ← the per-m³ storage rate, boxes (litres), loose items (L×W×H), vehicles, supplies, helper
 /admin/settings
 
 /driver/jobs             ← redirect here if role == driver
@@ -463,7 +502,7 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 /client/orders            ← pickups, deliveries, supply drop-offs; ?view=past (old /client/deliveries redirects)
 /client/orders/:jobId     ← one order: timeline, items (→ unit), packing progress, driver E-ID, charges
 /client/requests/new      ← "Get items back" (request a delivery)
-/client/order             ← build a quote (boxes, loose items, pickup vehicle) — "New order"
+/client/order             ← build a quote (boxes, loose items, own items by size, pickup vehicle) — "New order"
 /client/order/book        ← book the pickup for that quote
 /client/subscription      ← billing: invoices + how to pay
 /client/account
@@ -471,6 +510,16 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 ```
 
 Root `/` redirects based on role. Unauthenticated → `/login`. `/quote` (legacy website link) → `/register`.
+
+**Tabs keep their place.** The client and driver portals are `StatefulShellRoute.indexedStack`s: each
+bottom tab is a branch with its own stack (`/client/storage/:unitId` and `/client/orders/:jobId` are
+children of their tab, so back returns to the list). Re-tapping the current tab returns to its root.
+Pages that cover the tabs (client: notifications, `/client/order`, `/client/order/book`,
+`/client/requests/new`; driver: job detail, scan, capture, sign-off, report issue, notifications) are
+top-level routes opened with **`context.push`**, and close with `context.canPop() ? pop() : go(fallback)`
+so a page opened from a link still has a way out. `GoRouter.optionURLReflectsImperativeAPIs = true`
+gives pushed pages a URL and a browser-history entry. In tests read the top page with
+`router.state.uri.path` — a push doesn't change `routerDelegate.currentConfiguration`.
 
 ---
 
@@ -484,12 +533,17 @@ Root `/` redirects based on role. Unauthenticated → `/login`. `/quote` (legacy
 
 ### Driver Shell
 - **Mobile-first** (all driver screens are mobile-sized)
-- Bottom NavigationBar: Jobs, Scan, Shift, Account
+- Bottom `AppNavigationBar`: Jobs, Scan (pushes `/driver/scan`, not a tab), Shift (only while a shift is open), Account
+- No shell app bar: each tab draws its own `MobilePage` header (bell = `DriverNotificationBell`)
 
 ### Client Shell
 - **Desktop:** Top nav bar — Logo + Home, My Storage, Orders, Billing + "New order" menu (Store more
   items / Get items back) + notification bell + avatar
-- **Mobile:** Bottom NavigationBar: Home, My Storage, Orders, Billing, Account; "New order" menu in the app bar
+- **Mobile:** Bottom `AppNavigationBar`: Home, My Storage, Orders, Billing, Account. No shell app bar or
+  logo: each page draws its own `MobilePage` header with `ClientHeaderActions.all` ("New order" bottom
+  sheet + `NotificationBell`). Pages over the tabs (`ClientShell(child:)`) are full-screen
+- "Store more items" / "Get items back" always go through `openStoreMore` / `openGetItemsBack`
+  (`new_order_button.dart`) so they push and close back to where the client was
 - Order wording, timeline steps and dashboard to-dos are pure functions in
   `lib/features/client/utils/client_orders.dart` (tested) — reuse them, don't re-word statuses in widgets
 
@@ -545,6 +599,10 @@ LayoutBuilder(builder: (context, constraints) {
   return MobileLayout();
 })
 ```
+For phone-only tweaks (not layout switches) use `lib/core/theme/responsive.dart`:
+`context.isCompact` (< 600px) and `context.cardPadding` (16 on phones, 24 otherwise) —
+use it for card/panel padding instead of a fixed `AppSpacing.lg`. Bottom-nav labels must fit
+one line at ~78px (5 tabs on a phone): give long ones a short mobile label.
 
 ### Firestore Writes — always server timestamps
 ```dart
@@ -602,6 +660,11 @@ See `strongbox_claude_code_prompts.md` for the full prompt for each stage. **All
 - Do not use `setState` for anything that spans multiple screens
 - Do not skip reading the screen PNG before implementing a screen
 - Do not query Firestore without filtering `tenantId` and `isDeleted == false`
+- Do not loosen `firestore.rules` / `storage.rules` to make a write pass: drivers may only move
+  units on their own job, in order (`driverStep`); clients read only their own photos; audit events
+  carry the writer's own uid. Add a rules test in `functions/test-emulator/backend.test.js` instead.
+- Do not act on a job from the copy on screen — re-read its status inside the transaction
+  (`_freshStatus` in `job_repository.dart`)
 - Do not show Firebase ids (uids, client / job / unit / invoice ids) on screen, in labels or
   documents — use `clientRef` / `jobRef` / `staffRef` (`lib/core/utils/public_ref.dart`,
   mirrored in `functions/src/references.js`). Ids in route URLs are fine.

@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/currency.dart';
 import '../widgets/quote_widgets.dart';
+import '../../../core/models/price_catalog.dart';
 
 /// Every price — boxes, loose items, pickup vehicles — from the live price
 /// list, each addable to the quote (route `/prices`, open to everyone).
@@ -29,7 +30,8 @@ class PricesScreen extends ConsumerWidget {
       );
       final vehicles = QuoteSection(
         title: 'Pickup',
-        subtitle: 'Once-off per collection, by vehicle size.',
+        subtitle: 'Per trip, by vehicle size. A pickup is two trips — the '
+            'collection and your return delivery — both paid at collection.',
         child: Column(children: [
           for (final vehicle in catalog.activeVehicles)
             Padding(
@@ -51,7 +53,8 @@ class PricesScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Text(formatZar(vehicle.onceOffZar), style: tt.titleSmall),
+                  Text('${formatZar(vehicle.tripZar)}/trip',
+                      style: tt.titleSmall),
                 ],
               ),
             ),

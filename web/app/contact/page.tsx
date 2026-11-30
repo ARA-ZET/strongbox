@@ -300,7 +300,7 @@ export default function ContactPage() {
               <p className="text-on-surface-variant text-body-main max-w-2xl">
                 One facility, in {HQ_SUBURB}, and a fleet that covers the whole of
                 Cape Town. You never travel to us. We come to your door, and the
-                collection fee depends on the vehicle, not your suburb. If yours is not
+                transport fee depends on the vehicle, not your suburb. If yours is not
                 listed, ask us. The answer is usually still yes.
               </p>
             </div>

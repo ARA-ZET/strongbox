@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/enums/app_enums.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/price_catalog.dart';
 import '../../../core/models/value_objects.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../client/providers/client_providers.dart';
 import '../providers/quote_providers.dart';
 import '../widgets/quote_widgets.dart';
@@ -189,6 +191,16 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
     }
   }
 
+  /// Back to the quote: pop when it's underneath (it opened this page),
+  /// otherwise open it.
+  void _editQuote() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/client/order');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final totals = ref.watch(quoteTotalsProvider);
@@ -199,7 +211,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
     final tt = Theme.of(context).textTheme;
 
     if (totals.isEmpty && !_saving) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: Icons.inventory_2_outlined,
         title: 'Your quote is empty',
         subtitle:
@@ -209,6 +221,13 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
           onPressed: () => context.go('/client/order'),
           child: const Text('Build a quote'),
         ),
+      );
+      if (MediaQuery.sizeOf(context).width > 900) return empty;
+      return MobilePage(
+        title: 'Book your pickup',
+        leading: PageLeading.back,
+        onLeading: _editQuote,
+        child: empty,
       );
     }
 
@@ -226,7 +245,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
               QuoteSection(
                 title: 'What we\'re collecting',
                 trailing: TextButton(
-                  onPressed: () => context.go('/client/order'),
+                  onPressed: _editQuote,
                   child: const Text('Edit quote'),
                 ),
                 child: Column(
@@ -286,24 +305,33 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                           '${totals.helperMinHours} hours.',
                           style: tt.bodySmall
                               ?.copyWith(color: AppColors.statusError)),
+                    // Transport: one line per trip, as on the invoice.
                     if (totals.vehicle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.sm),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Pickup — ${totals.vehicle!.label}',
+                      for (final (i, (trip, zar)) in [
+                        ('Collection', totals.vehicle!.tripZar),
+                        (
+                          'Return delivery',
+                          totals.pickupZar - totals.vehicle!.tripZar,
+                        ),
+                      ].indexed)
+                        Padding(
+                          padding: EdgeInsets.only(
+                              top: i == 0 ? AppSpacing.sm : 4, bottom: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '$trip — ${totals.vehicle!.label}',
+                                  style: tt.bodyMedium,
+                                ),
+                              ),
+                              Text(
+                                '${formatZar(zar)} once-off',
                                 style: tt.bodyMedium,
                               ),
-                            ),
-                            Text(
-                              '${formatZar(totals.pickupZar)} once-off',
-                              style: tt.bodyMedium,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
                   ],
                 ),
               ),
@@ -521,8 +549,24 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
           ],
         );
 
+        if (!desktop) {
+          return MobilePage(
+            title: 'Book your pickup',
+            leading: PageLeading.back,
+            onLeading: _editQuote,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                form,
+                const SizedBox(height: AppSpacing.md),
+                confirm,
+              ],
+            ),
+          );
+        }
+
         return SingleChildScrollView(
-          padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),

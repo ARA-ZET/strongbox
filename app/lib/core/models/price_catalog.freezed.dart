@@ -24,6 +24,12 @@ mixin _$BoxPrice {
   String get label => throw _privateConstructorUsedError;
   @JsonKey(name: 'desc')
   String get description => throw _privateConstructorUsedError;
+
+  /// What the box holds. 0 on lists published before volume pricing.
+  int get litres => throw _privateConstructorUsedError;
+
+  /// Worked out from [litres] whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @JsonKey(name: 'price')
   int get monthlyZar => throw _privateConstructorUsedError;
 
@@ -46,6 +52,7 @@ abstract class $BoxPriceCopyWith<$Res> {
       {String id,
       String label,
       @JsonKey(name: 'desc') String description,
+      int litres,
       @JsonKey(name: 'price') int monthlyZar,
       bool active});
 }
@@ -66,6 +73,7 @@ class _$BoxPriceCopyWithImpl<$Res, $Val extends BoxPrice>
     Object? id = null,
     Object? label = null,
     Object? description = null,
+    Object? litres = null,
     Object? monthlyZar = null,
     Object? active = null,
   }) {
@@ -82,6 +90,10 @@ class _$BoxPriceCopyWithImpl<$Res, $Val extends BoxPrice>
           ? _value.description
           : description // ignore: cast_nullable_to_non_nullable
               as String,
+      litres: null == litres
+          ? _value.litres
+          : litres // ignore: cast_nullable_to_non_nullable
+              as int,
       monthlyZar: null == monthlyZar
           ? _value.monthlyZar
           : monthlyZar // ignore: cast_nullable_to_non_nullable
@@ -106,6 +118,7 @@ abstract class _$$BoxPriceImplCopyWith<$Res>
       {String id,
       String label,
       @JsonKey(name: 'desc') String description,
+      int litres,
       @JsonKey(name: 'price') int monthlyZar,
       bool active});
 }
@@ -124,6 +137,7 @@ class __$$BoxPriceImplCopyWithImpl<$Res>
     Object? id = null,
     Object? label = null,
     Object? description = null,
+    Object? litres = null,
     Object? monthlyZar = null,
     Object? active = null,
   }) {
@@ -140,6 +154,10 @@ class __$$BoxPriceImplCopyWithImpl<$Res>
           ? _value.description
           : description // ignore: cast_nullable_to_non_nullable
               as String,
+      litres: null == litres
+          ? _value.litres
+          : litres // ignore: cast_nullable_to_non_nullable
+              as int,
       monthlyZar: null == monthlyZar
           ? _value.monthlyZar
           : monthlyZar // ignore: cast_nullable_to_non_nullable
@@ -154,13 +172,15 @@ class __$$BoxPriceImplCopyWithImpl<$Res>
 
 /// @nodoc
 @JsonSerializable()
-class _$BoxPriceImpl implements _BoxPrice {
+class _$BoxPriceImpl extends _BoxPrice {
   const _$BoxPriceImpl(
       {required this.id,
       required this.label,
       @JsonKey(name: 'desc') this.description = '',
+      this.litres = 0,
       @JsonKey(name: 'price') required this.monthlyZar,
-      this.active = true});
+      this.active = true})
+      : super._();
 
   factory _$BoxPriceImpl.fromJson(Map<String, dynamic> json) =>
       _$$BoxPriceImplFromJson(json);
@@ -172,6 +192,14 @@ class _$BoxPriceImpl implements _BoxPrice {
   @override
   @JsonKey(name: 'desc')
   final String description;
+
+  /// What the box holds. 0 on lists published before volume pricing.
+  @override
+  @JsonKey()
+  final int litres;
+
+  /// Worked out from [litres] whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @override
   @JsonKey(name: 'price')
   final int monthlyZar;
@@ -184,7 +212,7 @@ class _$BoxPriceImpl implements _BoxPrice {
 
   @override
   String toString() {
-    return 'BoxPrice(id: $id, label: $label, description: $description, monthlyZar: $monthlyZar, active: $active)';
+    return 'BoxPrice(id: $id, label: $label, description: $description, litres: $litres, monthlyZar: $monthlyZar, active: $active)';
   }
 
   @override
@@ -196,6 +224,7 @@ class _$BoxPriceImpl implements _BoxPrice {
             (identical(other.label, label) || other.label == label) &&
             (identical(other.description, description) ||
                 other.description == description) &&
+            (identical(other.litres, litres) || other.litres == litres) &&
             (identical(other.monthlyZar, monthlyZar) ||
                 other.monthlyZar == monthlyZar) &&
             (identical(other.active, active) || other.active == active));
@@ -203,8 +232,8 @@ class _$BoxPriceImpl implements _BoxPrice {
 
   @JsonKey(ignore: true)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, label, description, monthlyZar, active);
+  int get hashCode => Object.hash(
+      runtimeType, id, label, description, litres, monthlyZar, active);
 
   @JsonKey(ignore: true)
   @override
@@ -220,13 +249,15 @@ class _$BoxPriceImpl implements _BoxPrice {
   }
 }
 
-abstract class _BoxPrice implements BoxPrice {
+abstract class _BoxPrice extends BoxPrice {
   const factory _BoxPrice(
       {required final String id,
       required final String label,
       @JsonKey(name: 'desc') final String description,
+      final int litres,
       @JsonKey(name: 'price') required final int monthlyZar,
       final bool active}) = _$BoxPriceImpl;
+  const _BoxPrice._() : super._();
 
   factory _BoxPrice.fromJson(Map<String, dynamic> json) =
       _$BoxPriceImpl.fromJson;
@@ -239,6 +270,13 @@ abstract class _BoxPrice implements BoxPrice {
   @JsonKey(name: 'desc')
   String get description;
   @override
+
+  /// What the box holds. 0 on lists published before volume pricing.
+  int get litres;
+  @override
+
+  /// Worked out from [litres] whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @JsonKey(name: 'price')
   int get monthlyZar;
   @override
@@ -265,6 +303,14 @@ mixin _$LooseItemPrice {
   /// Material Symbols name used by the website — one of
   /// [PriceCatalog.itemIcons].
   String get icon => throw _privateConstructorUsedError;
+
+  /// Standard size in cm. 0 on lists published before volume pricing.
+  int get lengthCm => throw _privateConstructorUsedError;
+  int get widthCm => throw _privateConstructorUsedError;
+  int get heightCm => throw _privateConstructorUsedError;
+
+  /// Worked out from the size whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @JsonKey(name: 'price')
   int get monthlyZar => throw _privateConstructorUsedError;
   bool get active => throw _privateConstructorUsedError;
@@ -286,6 +332,9 @@ abstract class $LooseItemPriceCopyWith<$Res> {
       String name,
       String category,
       String icon,
+      int lengthCm,
+      int widthCm,
+      int heightCm,
       @JsonKey(name: 'price') int monthlyZar,
       bool active});
 }
@@ -307,6 +356,9 @@ class _$LooseItemPriceCopyWithImpl<$Res, $Val extends LooseItemPrice>
     Object? name = null,
     Object? category = null,
     Object? icon = null,
+    Object? lengthCm = null,
+    Object? widthCm = null,
+    Object? heightCm = null,
     Object? monthlyZar = null,
     Object? active = null,
   }) {
@@ -327,6 +379,18 @@ class _$LooseItemPriceCopyWithImpl<$Res, $Val extends LooseItemPrice>
           ? _value.icon
           : icon // ignore: cast_nullable_to_non_nullable
               as String,
+      lengthCm: null == lengthCm
+          ? _value.lengthCm
+          : lengthCm // ignore: cast_nullable_to_non_nullable
+              as int,
+      widthCm: null == widthCm
+          ? _value.widthCm
+          : widthCm // ignore: cast_nullable_to_non_nullable
+              as int,
+      heightCm: null == heightCm
+          ? _value.heightCm
+          : heightCm // ignore: cast_nullable_to_non_nullable
+              as int,
       monthlyZar: null == monthlyZar
           ? _value.monthlyZar
           : monthlyZar // ignore: cast_nullable_to_non_nullable
@@ -352,6 +416,9 @@ abstract class _$$LooseItemPriceImplCopyWith<$Res>
       String name,
       String category,
       String icon,
+      int lengthCm,
+      int widthCm,
+      int heightCm,
       @JsonKey(name: 'price') int monthlyZar,
       bool active});
 }
@@ -371,6 +438,9 @@ class __$$LooseItemPriceImplCopyWithImpl<$Res>
     Object? name = null,
     Object? category = null,
     Object? icon = null,
+    Object? lengthCm = null,
+    Object? widthCm = null,
+    Object? heightCm = null,
     Object? monthlyZar = null,
     Object? active = null,
   }) {
@@ -391,6 +461,18 @@ class __$$LooseItemPriceImplCopyWithImpl<$Res>
           ? _value.icon
           : icon // ignore: cast_nullable_to_non_nullable
               as String,
+      lengthCm: null == lengthCm
+          ? _value.lengthCm
+          : lengthCm // ignore: cast_nullable_to_non_nullable
+              as int,
+      widthCm: null == widthCm
+          ? _value.widthCm
+          : widthCm // ignore: cast_nullable_to_non_nullable
+              as int,
+      heightCm: null == heightCm
+          ? _value.heightCm
+          : heightCm // ignore: cast_nullable_to_non_nullable
+              as int,
       monthlyZar: null == monthlyZar
           ? _value.monthlyZar
           : monthlyZar // ignore: cast_nullable_to_non_nullable
@@ -405,14 +487,18 @@ class __$$LooseItemPriceImplCopyWithImpl<$Res>
 
 /// @nodoc
 @JsonSerializable()
-class _$LooseItemPriceImpl implements _LooseItemPrice {
+class _$LooseItemPriceImpl extends _LooseItemPrice {
   const _$LooseItemPriceImpl(
       {required this.id,
       required this.name,
       required this.category,
       this.icon = 'inventory_2',
+      this.lengthCm = 0,
+      this.widthCm = 0,
+      this.heightCm = 0,
       @JsonKey(name: 'price') required this.monthlyZar,
-      this.active = true});
+      this.active = true})
+      : super._();
 
   factory _$LooseItemPriceImpl.fromJson(Map<String, dynamic> json) =>
       _$$LooseItemPriceImplFromJson(json);
@@ -429,6 +515,20 @@ class _$LooseItemPriceImpl implements _LooseItemPrice {
   @override
   @JsonKey()
   final String icon;
+
+  /// Standard size in cm. 0 on lists published before volume pricing.
+  @override
+  @JsonKey()
+  final int lengthCm;
+  @override
+  @JsonKey()
+  final int widthCm;
+  @override
+  @JsonKey()
+  final int heightCm;
+
+  /// Worked out from the size whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @override
   @JsonKey(name: 'price')
   final int monthlyZar;
@@ -438,7 +538,7 @@ class _$LooseItemPriceImpl implements _LooseItemPrice {
 
   @override
   String toString() {
-    return 'LooseItemPrice(id: $id, name: $name, category: $category, icon: $icon, monthlyZar: $monthlyZar, active: $active)';
+    return 'LooseItemPrice(id: $id, name: $name, category: $category, icon: $icon, lengthCm: $lengthCm, widthCm: $widthCm, heightCm: $heightCm, monthlyZar: $monthlyZar, active: $active)';
   }
 
   @override
@@ -451,6 +551,11 @@ class _$LooseItemPriceImpl implements _LooseItemPrice {
             (identical(other.category, category) ||
                 other.category == category) &&
             (identical(other.icon, icon) || other.icon == icon) &&
+            (identical(other.lengthCm, lengthCm) ||
+                other.lengthCm == lengthCm) &&
+            (identical(other.widthCm, widthCm) || other.widthCm == widthCm) &&
+            (identical(other.heightCm, heightCm) ||
+                other.heightCm == heightCm) &&
             (identical(other.monthlyZar, monthlyZar) ||
                 other.monthlyZar == monthlyZar) &&
             (identical(other.active, active) || other.active == active));
@@ -458,8 +563,8 @@ class _$LooseItemPriceImpl implements _LooseItemPrice {
 
   @JsonKey(ignore: true)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, name, category, icon, monthlyZar, active);
+  int get hashCode => Object.hash(runtimeType, id, name, category, icon,
+      lengthCm, widthCm, heightCm, monthlyZar, active);
 
   @JsonKey(ignore: true)
   @override
@@ -476,14 +581,18 @@ class _$LooseItemPriceImpl implements _LooseItemPrice {
   }
 }
 
-abstract class _LooseItemPrice implements LooseItemPrice {
+abstract class _LooseItemPrice extends LooseItemPrice {
   const factory _LooseItemPrice(
       {required final String id,
       required final String name,
       required final String category,
       final String icon,
+      final int lengthCm,
+      final int widthCm,
+      final int heightCm,
       @JsonKey(name: 'price') required final int monthlyZar,
       final bool active}) = _$LooseItemPriceImpl;
+  const _LooseItemPrice._() : super._();
 
   factory _LooseItemPrice.fromJson(Map<String, dynamic> json) =
       _$LooseItemPriceImpl.fromJson;
@@ -500,6 +609,17 @@ abstract class _LooseItemPrice implements LooseItemPrice {
   /// [PriceCatalog.itemIcons].
   String get icon;
   @override
+
+  /// Standard size in cm. 0 on lists published before volume pricing.
+  int get lengthCm;
+  @override
+  int get widthCm;
+  @override
+  int get heightCm;
+  @override
+
+  /// Worked out from the size whenever the list is saved, and stored so
+  /// the website and the functions read it as is.
   @JsonKey(name: 'price')
   int get monthlyZar;
   @override
@@ -1275,6 +1395,220 @@ abstract class _PackingHelperPrice implements PackingHelperPrice {
       throw _privateConstructorUsedError;
 }
 
+MeasuredItemPrice _$MeasuredItemPriceFromJson(Map<String, dynamic> json) {
+  return _MeasuredItemPrice.fromJson(json);
+}
+
+/// @nodoc
+mixin _$MeasuredItemPrice {
+  String get label => throw _privateConstructorUsedError;
+  @JsonKey(name: 'desc')
+  String get description => throw _privateConstructorUsedError;
+  @JsonKey(name: 'price')
+  int get perM3Zar => throw _privateConstructorUsedError;
+  bool get active => throw _privateConstructorUsedError;
+
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+  @JsonKey(ignore: true)
+  $MeasuredItemPriceCopyWith<MeasuredItemPrice> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $MeasuredItemPriceCopyWith<$Res> {
+  factory $MeasuredItemPriceCopyWith(
+          MeasuredItemPrice value, $Res Function(MeasuredItemPrice) then) =
+      _$MeasuredItemPriceCopyWithImpl<$Res, MeasuredItemPrice>;
+  @useResult
+  $Res call(
+      {String label,
+      @JsonKey(name: 'desc') String description,
+      @JsonKey(name: 'price') int perM3Zar,
+      bool active});
+}
+
+/// @nodoc
+class _$MeasuredItemPriceCopyWithImpl<$Res, $Val extends MeasuredItemPrice>
+    implements $MeasuredItemPriceCopyWith<$Res> {
+  _$MeasuredItemPriceCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? description = null,
+    Object? perM3Zar = null,
+    Object? active = null,
+  }) {
+    return _then(_value.copyWith(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      perM3Zar: null == perM3Zar
+          ? _value.perM3Zar
+          : perM3Zar // ignore: cast_nullable_to_non_nullable
+              as int,
+      active: null == active
+          ? _value.active
+          : active // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$MeasuredItemPriceImplCopyWith<$Res>
+    implements $MeasuredItemPriceCopyWith<$Res> {
+  factory _$$MeasuredItemPriceImplCopyWith(_$MeasuredItemPriceImpl value,
+          $Res Function(_$MeasuredItemPriceImpl) then) =
+      __$$MeasuredItemPriceImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {String label,
+      @JsonKey(name: 'desc') String description,
+      @JsonKey(name: 'price') int perM3Zar,
+      bool active});
+}
+
+/// @nodoc
+class __$$MeasuredItemPriceImplCopyWithImpl<$Res>
+    extends _$MeasuredItemPriceCopyWithImpl<$Res, _$MeasuredItemPriceImpl>
+    implements _$$MeasuredItemPriceImplCopyWith<$Res> {
+  __$$MeasuredItemPriceImplCopyWithImpl(_$MeasuredItemPriceImpl _value,
+      $Res Function(_$MeasuredItemPriceImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? description = null,
+    Object? perM3Zar = null,
+    Object? active = null,
+  }) {
+    return _then(_$MeasuredItemPriceImpl(
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: null == description
+          ? _value.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String,
+      perM3Zar: null == perM3Zar
+          ? _value.perM3Zar
+          : perM3Zar // ignore: cast_nullable_to_non_nullable
+              as int,
+      active: null == active
+          ? _value.active
+          : active // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$MeasuredItemPriceImpl extends _MeasuredItemPrice {
+  const _$MeasuredItemPriceImpl(
+      {this.label = 'Your own item (by size)',
+      @JsonKey(name: 'desc') this.description = '',
+      @JsonKey(name: 'price') this.perM3Zar = 0,
+      this.active = true})
+      : super._();
+
+  factory _$MeasuredItemPriceImpl.fromJson(Map<String, dynamic> json) =>
+      _$$MeasuredItemPriceImplFromJson(json);
+
+  @override
+  @JsonKey()
+  final String label;
+  @override
+  @JsonKey(name: 'desc')
+  final String description;
+  @override
+  @JsonKey(name: 'price')
+  final int perM3Zar;
+  @override
+  @JsonKey()
+  final bool active;
+
+  @override
+  String toString() {
+    return 'MeasuredItemPrice(label: $label, description: $description, perM3Zar: $perM3Zar, active: $active)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$MeasuredItemPriceImpl &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.description, description) ||
+                other.description == description) &&
+            (identical(other.perM3Zar, perM3Zar) ||
+                other.perM3Zar == perM3Zar) &&
+            (identical(other.active, active) || other.active == active));
+  }
+
+  @JsonKey(ignore: true)
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, label, description, perM3Zar, active);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$MeasuredItemPriceImplCopyWith<_$MeasuredItemPriceImpl> get copyWith =>
+      __$$MeasuredItemPriceImplCopyWithImpl<_$MeasuredItemPriceImpl>(
+          this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$MeasuredItemPriceImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _MeasuredItemPrice extends MeasuredItemPrice {
+  const factory _MeasuredItemPrice(
+      {final String label,
+      @JsonKey(name: 'desc') final String description,
+      @JsonKey(name: 'price') final int perM3Zar,
+      final bool active}) = _$MeasuredItemPriceImpl;
+  const _MeasuredItemPrice._() : super._();
+
+  factory _MeasuredItemPrice.fromJson(Map<String, dynamic> json) =
+      _$MeasuredItemPriceImpl.fromJson;
+
+  @override
+  String get label;
+  @override
+  @JsonKey(name: 'desc')
+  String get description;
+  @override
+  @JsonKey(name: 'price')
+  int get perM3Zar;
+  @override
+  bool get active;
+  @override
+  @JsonKey(ignore: true)
+  _$$MeasuredItemPriceImplCopyWith<_$MeasuredItemPriceImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 PriceCatalog _$PriceCatalogFromJson(Map<String, dynamic> json) {
   return _PriceCatalog.fromJson(json);
 }
@@ -1288,6 +1622,7 @@ mixin _$PriceCatalog {
   List<VehiclePrice> get vehicles => throw _privateConstructorUsedError;
   List<SupplyPrice> get supplies => throw _privateConstructorUsedError;
   PackingHelperPrice get packingHelper => throw _privateConstructorUsedError;
+  MeasuredItemPrice get measuredItem => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get updatedAt => throw _privateConstructorUsedError;
   String? get updatedBy => throw _privateConstructorUsedError;
@@ -1312,10 +1647,12 @@ abstract class $PriceCatalogCopyWith<$Res> {
       List<VehiclePrice> vehicles,
       List<SupplyPrice> supplies,
       PackingHelperPrice packingHelper,
+      MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() DateTime? updatedAt,
       String? updatedBy});
 
   $PackingHelperPriceCopyWith<$Res> get packingHelper;
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem;
 }
 
 /// @nodoc
@@ -1338,6 +1675,7 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
     Object? vehicles = null,
     Object? supplies = null,
     Object? packingHelper = null,
+    Object? measuredItem = null,
     Object? updatedAt = freezed,
     Object? updatedBy = freezed,
   }) {
@@ -1370,6 +1708,10 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
           ? _value.packingHelper
           : packingHelper // ignore: cast_nullable_to_non_nullable
               as PackingHelperPrice,
+      measuredItem: null == measuredItem
+          ? _value.measuredItem
+          : measuredItem // ignore: cast_nullable_to_non_nullable
+              as MeasuredItemPrice,
       updatedAt: freezed == updatedAt
           ? _value.updatedAt
           : updatedAt // ignore: cast_nullable_to_non_nullable
@@ -1386,6 +1728,14 @@ class _$PriceCatalogCopyWithImpl<$Res, $Val extends PriceCatalog>
   $PackingHelperPriceCopyWith<$Res> get packingHelper {
     return $PackingHelperPriceCopyWith<$Res>(_value.packingHelper, (value) {
       return _then(_value.copyWith(packingHelper: value) as $Val);
+    });
+  }
+
+  @override
+  @pragma('vm:prefer-inline')
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem {
+    return $MeasuredItemPriceCopyWith<$Res>(_value.measuredItem, (value) {
+      return _then(_value.copyWith(measuredItem: value) as $Val);
     });
   }
 }
@@ -1406,11 +1756,14 @@ abstract class _$$PriceCatalogImplCopyWith<$Res>
       List<VehiclePrice> vehicles,
       List<SupplyPrice> supplies,
       PackingHelperPrice packingHelper,
+      MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() DateTime? updatedAt,
       String? updatedBy});
 
   @override
   $PackingHelperPriceCopyWith<$Res> get packingHelper;
+  @override
+  $MeasuredItemPriceCopyWith<$Res> get measuredItem;
 }
 
 /// @nodoc
@@ -1431,6 +1784,7 @@ class __$$PriceCatalogImplCopyWithImpl<$Res>
     Object? vehicles = null,
     Object? supplies = null,
     Object? packingHelper = null,
+    Object? measuredItem = null,
     Object? updatedAt = freezed,
     Object? updatedBy = freezed,
   }) {
@@ -1463,6 +1817,10 @@ class __$$PriceCatalogImplCopyWithImpl<$Res>
           ? _value.packingHelper
           : packingHelper // ignore: cast_nullable_to_non_nullable
               as PackingHelperPrice,
+      measuredItem: null == measuredItem
+          ? _value.measuredItem
+          : measuredItem // ignore: cast_nullable_to_non_nullable
+              as MeasuredItemPrice,
       updatedAt: freezed == updatedAt
           ? _value.updatedAt
           : updatedAt // ignore: cast_nullable_to_non_nullable
@@ -1486,6 +1844,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
       final List<VehiclePrice> vehicles = const [],
       final List<SupplyPrice> supplies = const [],
       this.packingHelper = const PackingHelperPrice(),
+      this.measuredItem = const MeasuredItemPrice(),
       @NullableTimestampConverter() this.updatedAt,
       this.updatedBy})
       : _boxes = boxes,
@@ -1558,6 +1917,9 @@ class _$PriceCatalogImpl extends _PriceCatalog {
   @JsonKey()
   final PackingHelperPrice packingHelper;
   @override
+  @JsonKey()
+  final MeasuredItemPrice measuredItem;
+  @override
   @NullableTimestampConverter()
   final DateTime? updatedAt;
   @override
@@ -1565,7 +1927,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
 
   @override
   String toString() {
-    return 'PriceCatalog(boxes: $boxes, looseItemCategories: $looseItemCategories, looseItems: $looseItems, itemIcons: $itemIcons, vehicles: $vehicles, supplies: $supplies, packingHelper: $packingHelper, updatedAt: $updatedAt, updatedBy: $updatedBy)';
+    return 'PriceCatalog(boxes: $boxes, looseItemCategories: $looseItemCategories, looseItems: $looseItems, itemIcons: $itemIcons, vehicles: $vehicles, supplies: $supplies, packingHelper: $packingHelper, measuredItem: $measuredItem, updatedAt: $updatedAt, updatedBy: $updatedBy)';
   }
 
   @override
@@ -1584,6 +1946,8 @@ class _$PriceCatalogImpl extends _PriceCatalog {
             const DeepCollectionEquality().equals(other._supplies, _supplies) &&
             (identical(other.packingHelper, packingHelper) ||
                 other.packingHelper == packingHelper) &&
+            (identical(other.measuredItem, measuredItem) ||
+                other.measuredItem == measuredItem) &&
             (identical(other.updatedAt, updatedAt) ||
                 other.updatedAt == updatedAt) &&
             (identical(other.updatedBy, updatedBy) ||
@@ -1601,6 +1965,7 @@ class _$PriceCatalogImpl extends _PriceCatalog {
       const DeepCollectionEquality().hash(_vehicles),
       const DeepCollectionEquality().hash(_supplies),
       packingHelper,
+      measuredItem,
       updatedAt,
       updatedBy);
 
@@ -1627,6 +1992,7 @@ abstract class _PriceCatalog extends PriceCatalog {
       final List<VehiclePrice> vehicles,
       final List<SupplyPrice> supplies,
       final PackingHelperPrice packingHelper,
+      final MeasuredItemPrice measuredItem,
       @NullableTimestampConverter() final DateTime? updatedAt,
       final String? updatedBy}) = _$PriceCatalogImpl;
   const _PriceCatalog._() : super._();
@@ -1648,6 +2014,8 @@ abstract class _PriceCatalog extends PriceCatalog {
   List<SupplyPrice> get supplies;
   @override
   PackingHelperPrice get packingHelper;
+  @override
+  MeasuredItemPrice get measuredItem;
   @override
   @NullableTimestampConverter()
   DateTime? get updatedAt;

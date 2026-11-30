@@ -36,6 +36,11 @@ mixin _$Job {
   Address get address => throw _privateConstructorUsedError;
   List<String> get storageUnitIds => throw _privateConstructorUsedError;
   List<String> get scannedUnitIds => throw _privateConstructorUsedError;
+
+  /// Pickup units the driver found weren't there to collect (the client
+  /// packed fewer than they booked). They are cancelled, never billed,
+  /// and no longer hold up the sign-off.
+  List<String> get notCollectedUnitIds => throw _privateConstructorUsedError;
   List<String> get itemIds => throw _privateConstructorUsedError;
   String? get notes => throw _privateConstructorUsedError;
   String? get driverNotes => throw _privateConstructorUsedError;
@@ -79,6 +84,11 @@ mixin _$Job {
   /// Once-off charges for the job (vehicle + supplies + helper), billed
   /// on the client's next monthly invoice.
   int get onceOffZar => throw _privateConstructorUsedError;
+
+  /// [onceOffZar] line by line — each transport trip at the per-trip
+  /// price, each supply, the helper — as the invoice shows it. Empty on
+  /// jobs booked before it existed; see [itemisedCharges].
+  List<ChargeLine> get onceOffLines => throw _privateConstructorUsedError;
 
   /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
   String? get invoicedIn => throw _privateConstructorUsedError;
@@ -142,6 +152,7 @@ abstract class $JobCopyWith<$Res> {
       Address address,
       List<String> storageUnitIds,
       List<String> scannedUnitIds,
+      List<String> notCollectedUnitIds,
       List<String> itemIds,
       String? notes,
       String? driverNotes,
@@ -159,6 +170,7 @@ abstract class $JobCopyWith<$Res> {
       bool suppliesFirst,
       String? linkedJobId,
       int onceOffZar,
+      List<ChargeLine> onceOffLines,
       String? invoicedIn,
       @NullableTimestampConverter() DateTime? confirmedAt,
       String? confirmedBy,
@@ -204,6 +216,7 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
     Object? address = null,
     Object? storageUnitIds = null,
     Object? scannedUnitIds = null,
+    Object? notCollectedUnitIds = null,
     Object? itemIds = null,
     Object? notes = freezed,
     Object? driverNotes = freezed,
@@ -221,6 +234,7 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
     Object? suppliesFirst = null,
     Object? linkedJobId = freezed,
     Object? onceOffZar = null,
+    Object? onceOffLines = null,
     Object? invoicedIn = freezed,
     Object? confirmedAt = freezed,
     Object? confirmedBy = freezed,
@@ -287,6 +301,10 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
       scannedUnitIds: null == scannedUnitIds
           ? _value.scannedUnitIds
           : scannedUnitIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      notCollectedUnitIds: null == notCollectedUnitIds
+          ? _value.notCollectedUnitIds
+          : notCollectedUnitIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
       itemIds: null == itemIds
           ? _value.itemIds
@@ -356,6 +374,10 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
           ? _value.onceOffZar
           : onceOffZar // ignore: cast_nullable_to_non_nullable
               as int,
+      onceOffLines: null == onceOffLines
+          ? _value.onceOffLines
+          : onceOffLines // ignore: cast_nullable_to_non_nullable
+              as List<ChargeLine>,
       invoicedIn: freezed == invoicedIn
           ? _value.invoicedIn
           : invoicedIn // ignore: cast_nullable_to_non_nullable
@@ -455,6 +477,7 @@ abstract class _$$JobImplCopyWith<$Res> implements $JobCopyWith<$Res> {
       Address address,
       List<String> storageUnitIds,
       List<String> scannedUnitIds,
+      List<String> notCollectedUnitIds,
       List<String> itemIds,
       String? notes,
       String? driverNotes,
@@ -472,6 +495,7 @@ abstract class _$$JobImplCopyWith<$Res> implements $JobCopyWith<$Res> {
       bool suppliesFirst,
       String? linkedJobId,
       int onceOffZar,
+      List<ChargeLine> onceOffLines,
       String? invoicedIn,
       @NullableTimestampConverter() DateTime? confirmedAt,
       String? confirmedBy,
@@ -515,6 +539,7 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
     Object? address = null,
     Object? storageUnitIds = null,
     Object? scannedUnitIds = null,
+    Object? notCollectedUnitIds = null,
     Object? itemIds = null,
     Object? notes = freezed,
     Object? driverNotes = freezed,
@@ -532,6 +557,7 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
     Object? suppliesFirst = null,
     Object? linkedJobId = freezed,
     Object? onceOffZar = null,
+    Object? onceOffLines = null,
     Object? invoicedIn = freezed,
     Object? confirmedAt = freezed,
     Object? confirmedBy = freezed,
@@ -598,6 +624,10 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
       scannedUnitIds: null == scannedUnitIds
           ? _value._scannedUnitIds
           : scannedUnitIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      notCollectedUnitIds: null == notCollectedUnitIds
+          ? _value._notCollectedUnitIds
+          : notCollectedUnitIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
       itemIds: null == itemIds
           ? _value._itemIds
@@ -667,6 +697,10 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
           ? _value.onceOffZar
           : onceOffZar // ignore: cast_nullable_to_non_nullable
               as int,
+      onceOffLines: null == onceOffLines
+          ? _value._onceOffLines
+          : onceOffLines // ignore: cast_nullable_to_non_nullable
+              as List<ChargeLine>,
       invoicedIn: freezed == invoicedIn
           ? _value.invoicedIn
           : invoicedIn // ignore: cast_nullable_to_non_nullable
@@ -755,6 +789,7 @@ class _$JobImpl extends _Job {
       this.address = const Address(),
       final List<String> storageUnitIds = const [],
       final List<String> scannedUnitIds = const [],
+      final List<String> notCollectedUnitIds = const [],
       final List<String> itemIds = const [],
       this.notes,
       this.driverNotes,
@@ -772,6 +807,7 @@ class _$JobImpl extends _Job {
       this.suppliesFirst = false,
       this.linkedJobId,
       this.onceOffZar = 0,
+      final List<ChargeLine> onceOffLines = const [],
       this.invoicedIn,
       @NullableTimestampConverter() this.confirmedAt,
       this.confirmedBy,
@@ -791,10 +827,12 @@ class _$JobImpl extends _Job {
       @NullableTimestampConverter() this.updatedAt})
       : _storageUnitIds = storageUnitIds,
         _scannedUnitIds = scannedUnitIds,
+        _notCollectedUnitIds = notCollectedUnitIds,
         _itemIds = itemIds,
         _photoIds = photoIds,
         _supplies = supplies,
         _emptyBoxes = emptyBoxes,
+        _onceOffLines = onceOffLines,
         _receivedUnitIds = receivedUnitIds,
         _handedOverUnitIds = handedOverUnitIds,
         super._();
@@ -846,6 +884,23 @@ class _$JobImpl extends _Job {
     if (_scannedUnitIds is EqualUnmodifiableListView) return _scannedUnitIds;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_scannedUnitIds);
+  }
+
+  /// Pickup units the driver found weren't there to collect (the client
+  /// packed fewer than they booked). They are cancelled, never billed,
+  /// and no longer hold up the sign-off.
+  final List<String> _notCollectedUnitIds;
+
+  /// Pickup units the driver found weren't there to collect (the client
+  /// packed fewer than they booked). They are cancelled, never billed,
+  /// and no longer hold up the sign-off.
+  @override
+  @JsonKey()
+  List<String> get notCollectedUnitIds {
+    if (_notCollectedUnitIds is EqualUnmodifiableListView)
+      return _notCollectedUnitIds;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_notCollectedUnitIds);
   }
 
   final List<String> _itemIds;
@@ -944,6 +999,22 @@ class _$JobImpl extends _Job {
   @JsonKey()
   final int onceOffZar;
 
+  /// [onceOffZar] line by line — each transport trip at the per-trip
+  /// price, each supply, the helper — as the invoice shows it. Empty on
+  /// jobs booked before it existed; see [itemisedCharges].
+  final List<ChargeLine> _onceOffLines;
+
+  /// [onceOffZar] line by line — each transport trip at the per-trip
+  /// price, each supply, the helper — as the invoice shows it. Empty on
+  /// jobs booked before it existed; see [itemisedCharges].
+  @override
+  @JsonKey()
+  List<ChargeLine> get onceOffLines {
+    if (_onceOffLines is EqualUnmodifiableListView) return _onceOffLines;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_onceOffLines);
+  }
+
   /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
   @override
   final String? invoicedIn;
@@ -1021,7 +1092,7 @@ class _$JobImpl extends _Job {
 
   @override
   String toString() {
-    return 'Job(id: $id, tenantId: $tenantId, type: $type, clientId: $clientId, driverId: $driverId, driverName: $driverName, status: $status, scheduledDate: $scheduledDate, timeWindow: $timeWindow, address: $address, storageUnitIds: $storageUnitIds, scannedUnitIds: $scannedUnitIds, itemIds: $itemIds, notes: $notes, driverNotes: $driverNotes, photoIds: $photoIds, clientSignatureUrl: $clientSignatureUrl, clientConfirmMethod: $clientConfirmMethod, estimatedFee: $estimatedFee, pickupVehicleId: $pickupVehicleId, source: $source, fleetVehicleId: $fleetVehicleId, helperHours: $helperHours, accessNotes: $accessNotes, supplies: $supplies, emptyBoxes: $emptyBoxes, suppliesFirst: $suppliesFirst, linkedJobId: $linkedJobId, onceOffZar: $onceOffZar, invoicedIn: $invoicedIn, confirmedAt: $confirmedAt, confirmedBy: $confirmedBy, departedAt: $departedAt, arrivedAt: $arrivedAt, collectedAt: $collectedAt, receivedUnitIds: $receivedUnitIds, handedOverUnitIds: $handedOverUnitIds, recipientName: $recipientName, isRushJob: $isRushJob, completedAt: $completedAt, cancelledAt: $cancelledAt, cancelReason: $cancelReason, cancelledBy: $cancelledBy, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'Job(id: $id, tenantId: $tenantId, type: $type, clientId: $clientId, driverId: $driverId, driverName: $driverName, status: $status, scheduledDate: $scheduledDate, timeWindow: $timeWindow, address: $address, storageUnitIds: $storageUnitIds, scannedUnitIds: $scannedUnitIds, notCollectedUnitIds: $notCollectedUnitIds, itemIds: $itemIds, notes: $notes, driverNotes: $driverNotes, photoIds: $photoIds, clientSignatureUrl: $clientSignatureUrl, clientConfirmMethod: $clientConfirmMethod, estimatedFee: $estimatedFee, pickupVehicleId: $pickupVehicleId, source: $source, fleetVehicleId: $fleetVehicleId, helperHours: $helperHours, accessNotes: $accessNotes, supplies: $supplies, emptyBoxes: $emptyBoxes, suppliesFirst: $suppliesFirst, linkedJobId: $linkedJobId, onceOffZar: $onceOffZar, onceOffLines: $onceOffLines, invoicedIn: $invoicedIn, confirmedAt: $confirmedAt, confirmedBy: $confirmedBy, departedAt: $departedAt, arrivedAt: $arrivedAt, collectedAt: $collectedAt, receivedUnitIds: $receivedUnitIds, handedOverUnitIds: $handedOverUnitIds, recipientName: $recipientName, isRushJob: $isRushJob, completedAt: $completedAt, cancelledAt: $cancelledAt, cancelReason: $cancelReason, cancelledBy: $cancelledBy, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -1049,6 +1120,8 @@ class _$JobImpl extends _Job {
                 .equals(other._storageUnitIds, _storageUnitIds) &&
             const DeepCollectionEquality()
                 .equals(other._scannedUnitIds, _scannedUnitIds) &&
+            const DeepCollectionEquality()
+                .equals(other._notCollectedUnitIds, _notCollectedUnitIds) &&
             const DeepCollectionEquality().equals(other._itemIds, _itemIds) &&
             (identical(other.notes, notes) || other.notes == notes) &&
             (identical(other.driverNotes, driverNotes) ||
@@ -1078,6 +1151,8 @@ class _$JobImpl extends _Job {
                 other.linkedJobId == linkedJobId) &&
             (identical(other.onceOffZar, onceOffZar) ||
                 other.onceOffZar == onceOffZar) &&
+            const DeepCollectionEquality()
+                .equals(other._onceOffLines, _onceOffLines) &&
             (identical(other.invoicedIn, invoicedIn) ||
                 other.invoicedIn == invoicedIn) &&
             (identical(other.confirmedAt, confirmedAt) ||
@@ -1130,6 +1205,7 @@ class _$JobImpl extends _Job {
         address,
         const DeepCollectionEquality().hash(_storageUnitIds),
         const DeepCollectionEquality().hash(_scannedUnitIds),
+        const DeepCollectionEquality().hash(_notCollectedUnitIds),
         const DeepCollectionEquality().hash(_itemIds),
         notes,
         driverNotes,
@@ -1147,6 +1223,7 @@ class _$JobImpl extends _Job {
         suppliesFirst,
         linkedJobId,
         onceOffZar,
+        const DeepCollectionEquality().hash(_onceOffLines),
         invoicedIn,
         confirmedAt,
         confirmedBy,
@@ -1194,6 +1271,7 @@ abstract class _Job extends Job {
       final Address address,
       final List<String> storageUnitIds,
       final List<String> scannedUnitIds,
+      final List<String> notCollectedUnitIds,
       final List<String> itemIds,
       final String? notes,
       final String? driverNotes,
@@ -1211,6 +1289,7 @@ abstract class _Job extends Job {
       final bool suppliesFirst,
       final String? linkedJobId,
       final int onceOffZar,
+      final List<ChargeLine> onceOffLines,
       final String? invoicedIn,
       @NullableTimestampConverter() final DateTime? confirmedAt,
       final String? confirmedBy,
@@ -1260,6 +1339,12 @@ abstract class _Job extends Job {
   List<String> get storageUnitIds;
   @override
   List<String> get scannedUnitIds;
+  @override
+
+  /// Pickup units the driver found weren't there to collect (the client
+  /// packed fewer than they booked). They are cancelled, never billed,
+  /// and no longer hold up the sign-off.
+  List<String> get notCollectedUnitIds;
   @override
   List<String> get itemIds;
   @override
@@ -1320,6 +1405,12 @@ abstract class _Job extends Job {
   /// Once-off charges for the job (vehicle + supplies + helper), billed
   /// on the client's next monthly invoice.
   int get onceOffZar;
+  @override
+
+  /// [onceOffZar] line by line — each transport trip at the per-trip
+  /// price, each supply, the helper — as the invoice shows it. Empty on
+  /// jobs booked before it existed; see [itemisedCharges].
+  List<ChargeLine> get onceOffLines;
   @override
 
   /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].

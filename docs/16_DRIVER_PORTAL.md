@@ -107,6 +107,12 @@ Give drivers a mobile-first interface to manage their shift, view and execute da
 - `photoCaptureNotifier(jobId)` → `AsyncNotifier<PhotoCaptureState>`
 - Upload: `photoRepository.uploadPhoto(...)` → writes to Storage + Firestore
 
+### Camera only — never the gallery
+Driver photos are evidence (the box's condition at the door), so they must be
+taken on the spot. Photo Capture opens `CameraCapture.open(context, allowFiles: false)`
+and the issue report uses `PhotoUploadZone(cameraOnly: true)`. Neither offers
+"Choose a photo instead"; if the camera is blocked, the driver is told to allow it.
+
 ### UI
 - Large camera preview at top (60% screen height)
 - "Take Photo" amber FAB (camera shutter icon)
@@ -203,7 +209,7 @@ Firestore.runTransaction((tx) {
 ### UI
 - Issue type picker: Damaged item / Vehicle problem / Client not available / Wrong unit / Other
 - Description text area (required)
-- Photo attachment (optional, uses `PhotoUploadZone`)
+- Photo attachment (optional, uses `PhotoUploadZone(cameraOnly: true)` — taken with the camera, not picked)
 - Job selector (pre-filled if navigated from job detail)
 - "Submit Report" amber button
 - On submit → write `IssueReport` to Firestore, write AuditEvent, show success

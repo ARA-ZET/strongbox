@@ -8,15 +8,19 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../quote/providers/quote_providers.dart';
 import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
+import '../widgets/client_shell.dart';
 import '../widgets/new_order_button.dart';
 import '../widgets/order_tile.dart';
 import 'client_storage_screen.dart';
+import '../../../core/widgets/stat_grid.dart';
 
 /// Client home: what needs doing, the numbers that matter, orders in
 /// progress and what's where — each a way into the screen behind it.
@@ -37,57 +41,80 @@ class ClientDashboardScreen extends ConsumerWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth > 900;
       final padding = EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md);
+      final name = _firstName(user?.name);
 
-      if (firstOrder) {
+      // Phone: the greeting is the page's large title (it tucks into the
+      // bar as "Home"); desktop keeps it in the page with a subtitle.
+      Widget page(String greeting, String subtitle, List<Widget> body,
+          {Widget? trailing}) {
+        if (!desktop) {
+          return MobilePage(
+            title: greeting,
+            collapsedTitle: 'Home',
+            largeTitle: true,
+            actions: ClientHeaderActions.all,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: body,
+            ),
+          );
+        }
         return SingleChildScrollView(
           padding: padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Welcome, ${_firstName(user?.name)} 👋',
-                  style: tt.displaySmall),
-              const SizedBox(height: AppSpacing.xs),
-              Text('Let\'s get your first pickup booked.',
-                  style: tt.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary)),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(greeting, style: tt.displaySmall),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(subtitle,
+                          style: tt.bodyMedium
+                              ?.copyWith(color: AppColors.textSecondary)),
+                    ],
+                  ),
+                  // ignore: use_null_aware_elements — build_runner can't parse `?x` yet.
+                  if (trailing != null) trailing,
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
-              _StartOrderCard(desktop: desktop),
-              const SizedBox(height: AppSpacing.lg),
-              const ContactUsCard(dense: true),
+              ...body,
             ],
           ),
+        );
+      }
+
+      if (firstOrder) {
+        return page(
+          'Welcome, $name 👋',
+          'Let\'s get your first pickup booked.',
+          [
+            _StartOrderCard(desktop: desktop),
+            const SizedBox(height: AppSpacing.lg),
+            const ContactUsCard(dense: true),
+          ],
         );
       }
 
       final inStorage = (units ?? const [])
           .any((unit) => unit.status == StorageStatus.inStorage);
 
-      return SingleChildScrollView(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.md,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Hello, ${_firstName(user?.name)} 👋',
-                        style: tt.displaySmall),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text('Here\'s what\'s happening with your storage.',
-                        style: tt.bodyMedium
-                            ?.copyWith(color: AppColors.textSecondary)),
-                  ],
-                ),
-                OrderActions(canReturn: inStorage),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
+      return page(
+        'Hello, $name 👋',
+        'Here\'s what\'s happening with your storage.',
+        trailing: OrderActions(canReturn: inStorage),
+        [
+            if (!desktop) ...[
+              OrderActions(canReturn: inStorage, expand: true),
+              const SizedBox(height: AppSpacing.md),
+            ],
             const _TodoCard(),
             _StatCards(desktop: desktop),
             const SizedBox(height: AppSpacing.lg),
@@ -107,8 +134,7 @@ class ClientDashboardScreen extends ConsumerWidget {
             ],
             const SizedBox(height: AppSpacing.lg),
             const ContactUsCard(dense: true),
-          ],
-        ),
+        ],
       );
     });
   }
@@ -189,7 +215,7 @@ class _StartOrderCard extends ConsumerWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,
@@ -223,7 +249,7 @@ class _StartOrderCard extends ConsumerWidget {
           if (totals.isEmpty)
             ElevatedButton.icon(
               style: buttonStyle,
-              onPressed: () => context.go('/client/order'),
+              onPressed: () => openStoreMore(context),
               icon: const Icon(Icons.add),
               label: const Text('Build your quote'),
             )
@@ -239,7 +265,7 @@ class _StartOrderCard extends ConsumerWidget {
                 'Your quote: ${totals.itemCount} '
                 '${totals.itemCount == 1 ? 'item' : 'items'} · '
                 '${formatZar(totals.monthlyZar)}/month'
-                '${totals.vehicle == null ? '' : ' + ${formatZar(totals.pickupZar)} pickup'}',
+                '${totals.vehicle == null ? '' : ' + ${formatZar(totals.pickupZar)} transport'}',
                 style: tt.titleMedium?.copyWith(color: AppColors.accentDeep),
               ),
             ),
@@ -250,7 +276,7 @@ class _StartOrderCard extends ConsumerWidget {
               children: [
                 ElevatedButton.icon(
                   style: buttonStyle,
-                  onPressed: () => context.go('/client/order/book'),
+                  onPressed: () => context.push('/client/order/book'),
                   icon: const Icon(Icons.local_shipping_outlined),
                   label: const Text('Book pickup'),
                 ),
@@ -260,7 +286,7 @@ class _StartOrderCard extends ConsumerWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                   ),
-                  onPressed: () => context.go('/client/order'),
+                  onPressed: () => openStoreMore(context),
                   child: const Text('Edit quote'),
                 ),
               ],
@@ -421,15 +447,17 @@ class _StatCards extends ConsumerWidget {
       required String route,
       bool alert = false,
     }) {
+      // The fill lives on the Ink with the shadow: a shadow drawn over a
+      // fill-less Ink shows through the card and greys it out.
       return Material(
-        color: AppColors.surface,
-        borderRadius: AppRadius.md,
+        type: MaterialType.transparency,
         child: InkWell(
           borderRadius: AppRadius.md,
           onTap: () => context.go(route),
           child: Ink(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: const BoxDecoration(
+              color: AppColors.surface,
               borderRadius: AppRadius.md,
               boxShadow: AppShadow.card,
             ),
@@ -457,7 +485,7 @@ class _StatCards extends ConsumerWidget {
                 Text(caption,
                     style: tt.bodySmall?.copyWith(
                         color: alert ? AppColors.statusError : null),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis),
               ],
             ),
@@ -477,7 +505,7 @@ class _StatCards extends ConsumerWidget {
       card(
         label: 'Monthly storage',
         value: formatZar(bill.monthlyZar),
-        caption: 'Billed on the 1st',
+        caption: 'Billed monthly from pickup',
         icon: Icons.calendar_month_outlined,
         route: '/client/subscription',
       ),
@@ -502,23 +530,9 @@ class _StatCards extends ConsumerWidget {
       ),
     ];
 
-    if (desktop) {
-      return Row(
-        children: [
-          for (final (index, card) in cards.indexed) ...[
-            if (index > 0) const SizedBox(width: AppSpacing.md),
-            Expanded(child: card),
-          ],
-        ],
-      );
-    }
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpacing.sm + 4,
-      crossAxisSpacing: AppSpacing.sm + 4,
-      childAspectRatio: 1.45,
+    return StatGrid(
+      columns: desktop ? cards.length : 2,
+      spacing: desktop ? AppSpacing.md : AppSpacing.sm + 4,
       children: cards,
     );
   }
@@ -550,7 +564,7 @@ class _ActiveOrders extends ConsumerWidget {
         if (active.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.all(context.cardPadding),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               borderRadius: AppRadius.md,

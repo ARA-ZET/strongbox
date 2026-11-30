@@ -383,7 +383,7 @@ export default async function HomePage() {
           <div>
             <SectionHeading
               title="Wherever you live in Cape Town, we come to you"
-              lead="One facility and one fleet, covering the whole metro. Storage costs the same in every suburb, and the collection fee depends on the vehicle you need, not on how far you are from us."
+              lead="One facility and one fleet, covering the whole metro. Storage costs the same in every suburb, and the transport fee depends on the vehicle you need, not on how far you are from us."
               className="!mb-8"
             />
             <div data-reveal className="rounded-2xl border border-outline-variant bg-mist p-5 sm:p-6">

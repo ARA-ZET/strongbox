@@ -16,8 +16,8 @@ const {
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
 const {
-  doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection,
-  serverTimestamp,
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection,
+  query, where, serverTimestamp, writeBatch,
 } = require("firebase/firestore");
 
 const PROJECT = process.env.GCLOUD_PROJECT || "demo-strongbox";
@@ -248,6 +248,237 @@ test("rules: clients add and remove packing photos only while packing",
       photo("pack-1", { type: "signature" })));
 });
 
+test("rules: a client sees only their own photos", async () => {
+  const photo = (entityId, uploadedBy) => ({ tenantId: TENANT,
+    storageUrl: "https://x", storagePath: "p", type: "exterior",
+    entityType: "storageUnit", entityId, jobId: null, uploadedBy,
+    isDeleted: false });
+  await seed(async (db) => {
+    await setDoc(doc(db, "clients", "client-2"), { tenantId: TENANT,
+      primaryUserId: "other", displayName: "Oz", isDeleted: false });
+    await setDoc(doc(db, "storageUnits", "mine-1"), { tenantId: TENANT,
+      clientId: "client-1", status: "inStorage", isDeleted: false });
+    await setDoc(doc(db, "storageUnits", "theirs-1"), { tenantId: TENANT,
+      clientId: "client-2", status: "inStorage", isDeleted: false });
+    await setDoc(doc(db, "jobs", "job-mine"), { tenantId: TENANT,
+      type: "pickup", clientId: "client-1", driverId: "driver",
+      status: "completed", storageUnitIds: ["mine-1"], isDeleted: false });
+    await setDoc(doc(db, "photos", "p-mine"), photo("mine-1", "driver"));
+    await setDoc(doc(db, "photos", "p-job"), photo("job-mine", "driver"));
+    await setDoc(doc(db, "photos", "p-theirs"), photo("theirs-1", "driver"));
+  });
+  const client = env.authenticatedContext("client").firestore();
+  const of = (db, entityId) => getDocs(query(collection(db, "photos"),
+      where("entityId", "==", entityId), where("isDeleted", "==", false)));
+
+  // The queries the app runs: a unit's photos, an order's photos.
+  assert.equal((await assertSucceeds(of(client, "mine-1"))).size, 1);
+  assert.equal((await assertSucceeds(of(client, "job-mine"))).size, 1);
+  await assertSucceeds(getDoc(doc(client, "photos", "p-mine")));
+  // Someone else's — by id, by unit, or by listing everything.
+  await assertFails(getDoc(doc(client, "photos", "p-theirs")));
+  await assertFails(of(client, "theirs-1"));
+  await assertFails(getDocs(collection(client, "photos")));
+  // Staff see them all.
+  const driver = env.authenticatedContext("driver").firestore();
+  assert.equal((await assertSucceeds(of(driver, "theirs-1"))).size, 1);
+  const admin = env.authenticatedContext("admin").firestore();
+  assert.equal(
+      (await assertSucceeds(getDocs(collection(admin, "photos")))).size, 3);
+});
+
+test("rules: a driver only moves the units on their own job", async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, "users", "driver-2"), { tenantId: TENANT,
+      role: "driver", name: "Dan", isDeleted: false });
+    await setDoc(doc(db, "jobs", "job-a"), { tenantId: TENANT,
+      type: "pickup", clientId: "client-1", driverId: "driver",
+      status: "inProgress", storageUnitIds: ["unit-a"], isDeleted: false });
+    await setDoc(doc(db, "storageUnits", "unit-a"), { tenantId: TENANT,
+      clientId: "client-1", status: "pendingPickup", jobId: "job-a",
+      monthlyRateZar: 295, priceKey: "medium", photoIds: [],
+      isDeleted: false });
+    await setDoc(doc(db, "storageUnits", "unit-free"), { tenantId: TENANT,
+      clientId: "client-1", status: "inStorage", jobId: null,
+      monthlyRateZar: 295, isDeleted: false });
+    await setDoc(doc(db, "items", "item-1"), { tenantId: TENANT,
+      clientId: "client-1", boxId: "unit-a", isDeleted: false });
+    await setDoc(doc(db, "qrCodes", "SBX-0001-A1"), { tenantId: TENANT,
+      isLinked: false });
+  });
+  const driver = env.authenticatedContext("driver").firestore();
+  const stamp = { updatedAt: serverTimestamp() };
+
+  // The scan, a photo, a condition note.
+  await assertSucceeds(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { status: "inTransit", condition: "good", ...stamp }));
+  await assertSucceeds(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { photoIds: ["ph-1"], ...stamp }));
+  // Never the owner, the size or the rate; never a made-up status.
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { clientId: "client-2", ...stamp }));
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { monthlyRateZar: 1, ...stamp }));
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { priceKey: "small", ...stamp }));
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { status: "archived", ...stamp }));
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-a"),
+      { isDeleted: true, ...stamp }));
+  // Nothing is created or hard-deleted from a driver login.
+  await assertFails(deleteDoc(doc(driver, "storageUnits", "unit-a")));
+  await assertFails(setDoc(doc(driver, "storageUnits", "new-1"), {
+    tenantId: TENANT, clientId: "client-1", status: "inStorage" }));
+  // Units not on one of their jobs are out of reach.
+  await assertFails(updateDoc(doc(driver, "storageUnits", "unit-free"),
+      { status: "delivered", ...stamp }));
+  const other = env.authenticatedContext("driver-2").firestore();
+  await assertFails(updateDoc(doc(other, "storageUnits", "unit-a"),
+      { status: "inStorage", ...stamp }));
+  // Items and QR codes are read-only to drivers.
+  await assertFails(updateDoc(doc(driver, "items", "item-1"),
+      { description: "x" }));
+  await assertFails(deleteDoc(doc(driver, "items", "item-1")));
+  await assertFails(updateDoc(doc(driver, "qrCodes", "SBX-0001-A1"),
+      { isLinked: true, storageUnitId: "unit-a", linkedBy: "driver" }));
+  await assertSucceeds(getDoc(doc(driver, "qrCodes", "SBX-0001-A1")));
+  // Admins don't hard-delete either.
+  const admin = env.authenticatedContext("admin").firestore();
+  await assertFails(deleteDoc(doc(admin, "storageUnits", "unit-a")));
+  await assertSucceeds(updateDoc(doc(admin, "storageUnits", "unit-a"),
+      { monthlyRateZar: 300, ...stamp }));
+});
+
+test("rules: a driver works a job in order and never skips the signature",
+    async () => {
+      const job = (status, fields) => ({ tenantId: TENANT, type: "pickup",
+        clientId: "client-1", driverId: "driver", status,
+        storageUnitIds: ["a", "b"], scannedUnitIds: [], receivedUnitIds: [],
+        handedOverUnitIds: [], isDeleted: false, ...fields });
+      await seed(async (db) => {
+        await setDoc(doc(db, "jobs", "fresh"), job("assigned"));
+        await setDoc(doc(db, "jobs", "pickup"), job("inProgress"));
+        await setDoc(doc(db, "jobs", "delivery"),
+            job("inProgress", { type: "delivery" }));
+        await setDoc(doc(db, "jobs", "done"), job("completed",
+            { scannedUnitIds: ["a", "b"], receivedUnitIds: ["a", "b"] }));
+        await setDoc(doc(db, "jobs", "gone"), job("cancelled"));
+      });
+      const driver = env.authenticatedContext("driver").firestore();
+      const stamp = { updatedAt: serverTimestamp() };
+      const sign = { clientSignatureUrl: "https://sig",
+        clientConfirmMethod: "signature" };
+
+      // No jumping to the end, no reopening, no touching a cancelled job.
+      await assertFails(updateDoc(doc(driver, "jobs", "fresh"),
+          { status: "completed", ...sign, ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "fresh"),
+          { status: "collected", ...sign, ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "done"),
+          { status: "inProgress", ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "gone"),
+          { status: "inProgress", ...stamp }));
+      // The manifest is not theirs to change.
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { storageUnitIds: ["a"], ...stamp }));
+
+      // Pickup: not collected until every unit is scanned or written off,
+      // and the client has signed.
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { scannedUnitIds: ["a"], ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "collected", ...sign, ...stamp }));
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { notCollectedUnitIds: ["b"], ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "collected", ...stamp })); // no signature
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "completed", ...sign, ...stamp })); // not received
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "collected", collectedAt: serverTimestamp(), ...sign,
+            ...stamp }));
+      // Completed once what was collected is received at the facility.
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "completed", ...stamp }));
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "completed", receivedUnitIds: ["a"],
+            completedAt: serverTimestamp(), ...stamp }));
+
+      // Delivery: completed only once every unit is handed over and signed.
+      await assertFails(updateDoc(doc(driver, "jobs", "delivery"),
+          { status: "completed", handedOverUnitIds: ["a"], ...sign,
+            ...stamp }));
+      await assertFails(updateDoc(doc(driver, "jobs", "delivery"),
+          { status: "collected", handedOverUnitIds: ["a", "b"], ...sign,
+            ...stamp }));
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "delivery"),
+          { status: "completed", handedOverUnitIds: ["a", "b"], ...sign,
+            completedAt: serverTimestamp(), ...stamp }));
+    });
+
+test("rules: audit events are written only in the writer's own name",
+    async () => {
+      const event = (actorId, extra = {}) => ({ tenantId: TENANT, actorId,
+        actorRole: "client", action: "unitUpdated", entityType: "storageUnit",
+        entityId: "u1", metadata: {}, timestamp: serverTimestamp(),
+        ...extra });
+      const client = env.authenticatedContext("client").firestore();
+      await assertSucceeds(addDoc(collection(client, "auditEvents"),
+          event("client")));
+      await assertFails(addDoc(collection(client, "auditEvents"),
+          event("admin")));
+      await assertFails(addDoc(collection(client, "auditEvents"),
+          event("system")));
+      await assertFails(addDoc(collection(client, "auditEvents"),
+          event("client", { tenantId: "another-tenant" })));
+      await assertFails(getDocs(collection(client, "auditEvents")));
+    });
+
+test("rules: sign-up makes one fresh client record, and only that",
+    async () => {
+      const profile = { tenantId: TENANT, role: "client", name: "Nia",
+        email: "nia@x.co", clientId: null, isDeleted: false, fcmTokens: [] };
+      const record = (fields) => ({ tenantId: TENANT, primaryUserId: "new",
+        displayName: "Nia", email: "nia@x.co", subscriptionStatus: "incomplete",
+        subscriptionId: null, stripeCustomerId: null, closure: null,
+        isActive: true, isDeleted: false, ...fields });
+      const fresh = env.authenticatedContext("new").firestore();
+
+      // Nobody signs up as staff, or into another tenant.
+      await assertFails(setDoc(doc(fresh, "users", "new"),
+          { ...profile, role: "admin" }));
+      await assertFails(setDoc(doc(fresh, "users", "new"),
+          { ...profile, tenantId: "another-tenant" }));
+      await assertSucceeds(setDoc(doc(fresh, "users", "new"), profile));
+
+      // The record must be theirs and carry no billing state.
+      await assertFails(setDoc(doc(fresh, "clients", "c-new"),
+          record({ subscriptionStatus: "active" })));
+      await assertFails(setDoc(doc(fresh, "clients", "c-new"),
+          record({ primaryUserId: "client" })));
+      await assertFails(setDoc(doc(fresh, "clients", "c-new"),
+          record({ closure: { status: "closed" } })));
+      await assertSucceeds(setDoc(doc(fresh, "clients", "c-new"), record()));
+      await assertSucceeds(updateDoc(doc(fresh, "users", "new"),
+          { clientId: "c-new" }));
+      await assertSucceeds(getDoc(doc(fresh, "clients", "c-new")));
+
+      // One record per login; and it can't be handed over or re-statused.
+      await assertFails(setDoc(doc(fresh, "clients", "c-second"), record()));
+      await assertFails(updateDoc(doc(fresh, "clients", "c-new"),
+          { primaryUserId: "client" }));
+      await assertFails(updateDoc(doc(fresh, "clients", "c-new"),
+          { subscriptionStatus: "active" }));
+      await assertSucceeds(updateDoc(doc(fresh, "clients", "c-new"),
+          { phone: "0820000000" }));
+      // Another client's record stays closed to them.
+      await assertFails(getDoc(doc(fresh, "clients", "client-1")));
+      // A driver can't create client records at all.
+      const driver = env.authenticatedContext("driver").firestore();
+      await assertFails(setDoc(doc(driver, "clients", "c-drv"),
+          record({ primaryUserId: "driver" })));
+    });
+
 test("rules: only admins address notifications to people", async () => {
   const client = env.authenticatedContext("client").firestore();
   await assertFails(addDoc(collection(client, "notifications"), {
@@ -258,9 +489,15 @@ test("rules: only admins address notifications to people", async () => {
     tenantId: TENANT, type: "jobAssigned", title: "x", body: "y",
     userId: null, isRead: false,
   }));
-  await assertSucceeds(addDoc(collection(client, "notifications"), {
+  // Not even a plain alert to the admins — it would be pushed to them all.
+  await assertFails(addDoc(collection(client, "notifications"), {
     tenantId: TENANT, type: "systemAlert", title: "Account deletion",
     body: "requested", userId: null, isRead: false,
+  }));
+  const driver = env.authenticatedContext("driver").firestore();
+  await assertFails(addDoc(collection(driver, "notifications"), {
+    tenantId: TENANT, type: "systemAlert", title: "x", body: "y",
+    userId: null, isRead: false,
   }));
   const admin = env.authenticatedContext("admin").firestore();
   await assertSucceeds(addDoc(collection(admin, "notifications"), {
@@ -305,6 +542,21 @@ test("rules: admins settle open invoices, nobody edits amounts", async () => {
   // Settled is final.
   await assertFails(updateDoc(doc(admin, "invoices", "i1"),
       { status: "voided" }));
+});
+
+test("rules: only admins read payments, and nobody writes them", async () => {
+  const payment = { tenantId: TENANT, clientId: "client-1", amount: 490,
+    outcome: "applied" };
+  await seed((db) => setDoc(doc(db, "payments", "INV-1-abc"), payment));
+  const admin = env.authenticatedContext("admin").firestore();
+  const client = env.authenticatedContext("client").firestore();
+
+  await assertSucceeds(getDoc(doc(admin, "payments", "INV-1-abc")));
+  await assertFails(getDoc(doc(client, "payments", "INV-1-abc")));
+  await assertFails(setDoc(doc(admin, "payments", "INV-2-abc"), payment));
+  await assertFails(setDoc(doc(client, "payments", "INV-2-abc"), payment));
+  await assertFails(updateDoc(doc(admin, "payments", "INV-1-abc"),
+      { outcome: "alreadySettled" }));
 });
 
 test("rules: payment instructions are part of the public tenant doc",

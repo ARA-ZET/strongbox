@@ -203,3 +203,44 @@ assignableDriversProvider(date)     → FutureProvider<List<AppUser>>
 - [ ] Sign-off transaction atomically completes job and sets all units to `inStorage`
 - [ ] Cancelled pickup job reverts all unit statuses to `pendingPickup`
 - [ ] Full audit trail for every status change from creation to completion
+
+---
+
+## Changing a pickup before the client signs (as built)
+
+What a client books is an estimate. What is stored — and billed — is what the client signs for at
+the door. Until that signature the items on a pickup can change, through the `amendPickup` Cloud
+Function (`functions/src/amend.js`), which sets every price itself.
+
+| Who | When | What |
+|---|---|---|
+| Client (their own app, order page) | Until the driver checks in as **arrived** | Add boxes / listed items, add their own item **by size**, remove an item, change an item's size |
+| Driver (job screen) | At the door: **arrived**, not yet signed | All of the above, plus **re-measure** a loose item (its real size reprices it); take a scanned item off again; mark a booked item **Not here** |
+| Admin | Any time before the signature | Everything |
+
+- **Prices:** everything is priced by volume. Boxes and listed items take the current price-list
+  rate (their standard size × the per-m³ rate). An unlisted item — the client's own, or one the
+  driver adds — is priced from its size: length × width × height in cm → m³ (2 decimals) × the
+  per-m³ rate (`measuredItem` in the price list), rounded up, no minimum. Its label reads e.g.
+  *Garden bench (1.44 m³)*, and the unit keeps `dimensionsCm` and `volumeM3`.
+- **Re-measured by the driver:** `amendPickup` `remeasure` sets the unit to `priceKey: measured`
+  with the measured size and its new rate; the client sees the new monthly price when they sign.
+- **Added by the client:** a normal booked unit (`pendingPickup`) with its own QR code to print.
+  Admins get an alert, because the vehicle was chosen for the old list.
+- **Added by the driver:** counted as collected straight away (`inTransit`, in `scannedUnitIds`,
+  `labelPending: true`). Its label is printed at the facility before it is scanned into storage.
+- **Removed:** the unit is cancelled and never billed. Before the driver sets off it leaves the
+  booking; at the door it stays on the manifest as `notCollectedUnitIds`, so the record shows what
+  was booked and what was taken. A pickup always keeps at least one item — otherwise cancel it.
+- **Sign-off:** the screen lists the final items with each monthly price, the monthly total, the
+  once-off charges and the first invoice amount. Signing agrees to that; the invoice is raised
+  from exactly that list (see `23_BILLING.md`). After the signature nothing can be changed here.
+- The pickup vehicle fee is not re-priced when the list changes.
+- **Transport covers both trips.** Admins enter each vehicle's one-way price; a pickup charges it
+  × `pickupTransportTrips` (2: the collection and the return delivery, paid up front — deliveries
+  are then free). The multiplier lives in `packages/pricing/pricing.json` and is generated into
+  `PriceList.pickupTransportTrips` (app, `VehiclePrice.transportZar`), `PICKUP_TRANSPORT_TRIPS`
+  (site — `getPrices()` returns vehicle prices already doubled) and `default-rates.g.json`
+  (`bookPickup`, `transportZar()` in `functions/src/booking.js`). Jobs booked before this rule keep
+  the `onceOffZar` they were booked with.
+

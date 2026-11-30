@@ -9,12 +9,16 @@ import '../models/price_catalog.dart';
 class PriceList {
   PriceList._();
 
+  /// Trips a pickup's transport covers: the collection and the return
+  /// delivery. Vehicle prices are one-way; a pickup charges this many.
+  static const pickupTransportTrips = 2;
+
   static const catalog = PriceCatalog(
     boxes: [
-      BoxPrice(id: 'small', label: 'Small Box (45L)', description: 'Documents, books, small tech', monthlyZar: 195),
-      BoxPrice(id: 'medium', label: 'Medium Box (80L)', description: 'Clothing, kitchenware', monthlyZar: 295),
-      BoxPrice(id: 'large', label: 'Large Box (120L)', description: 'Bulky bedding, winter gear', monthlyZar: 395),
-      BoxPrice(id: 'xl', label: 'XL Heavy-Duty Box', description: 'Heavy or oversized boxable items', monthlyZar: 595),
+      BoxPrice(id: 'small', label: 'Small Box (45L)', description: 'Documents, books, small tech', litres: 45, monthlyZar: 9),
+      BoxPrice(id: 'medium', label: 'Medium Box (80L)', description: 'Clothing, kitchenware', litres: 80, monthlyZar: 15),
+      BoxPrice(id: 'large', label: 'Large Box (120L)', description: 'Bulky bedding, winter gear', litres: 120, monthlyZar: 23),
+      BoxPrice(id: 'xl', label: 'XL Heavy-Duty Box', description: 'Heavy or oversized boxable items', litres: 160, monthlyZar: 30),
     ],
     looseItemCategories: [
       'All',
@@ -26,24 +30,27 @@ class PriceList {
       'Other',
     ],
     looseItems: [
-      LooseItemPrice(id: 'dining-table', name: 'Dining Table', category: 'Tables', icon: 'table_restaurant', monthlyZar: 145),
-      LooseItemPrice(id: 'coffee-table', name: 'Coffee Table', category: 'Tables', icon: 'table_bar', monthlyZar: 85),
-      LooseItemPrice(id: 'desk', name: 'Desk', category: 'Office', icon: 'desk', monthlyZar: 110),
-      LooseItemPrice(id: 'tv-stand', name: 'TV Stand', category: 'Tables', icon: 'tv', monthlyZar: 95),
-      LooseItemPrice(id: 'office-chair', name: 'Office Chair', category: 'Office', icon: 'chair', monthlyZar: 85),
-      LooseItemPrice(id: 'bookshelf', name: 'Bookshelf', category: 'Office', icon: 'shelves', monthlyZar: 100),
-      LooseItemPrice(id: 'single-bed', name: 'Single Bed', category: 'Beds', icon: 'single_bed', monthlyZar: 120),
-      LooseItemPrice(id: 'double-bed', name: 'Double Bed', category: 'Beds', icon: 'bed', monthlyZar: 175),
-      LooseItemPrice(id: 'queen-bed', name: 'Queen Bed', category: 'Beds', icon: 'king_bed', monthlyZar: 195),
-      LooseItemPrice(id: 'bicycle', name: 'Bicycle', category: 'Outdoor', icon: 'pedal_bike', monthlyZar: 110),
-      LooseItemPrice(id: 'surfboard', name: 'Surfboard', category: 'Outdoor', icon: 'surfing', monthlyZar: 95),
-      LooseItemPrice(id: 'fridge', name: 'Fridge', category: 'Appliances', icon: 'kitchen', monthlyZar: 195),
-      LooseItemPrice(id: 'washing-machine', name: 'Washing Machine', category: 'Appliances', icon: 'local_laundry_service', monthlyZar: 175),
-      LooseItemPrice(id: 'mirror', name: 'Mirror', category: 'Other', icon: 'wall_art', monthlyZar: 75),
-      LooseItemPrice(id: 'golf-bag', name: 'Golf Bag', category: 'Outdoor', icon: 'sports_golf', monthlyZar: 85),
-      LooseItemPrice(id: 'luggage', name: 'Large Suitcase', category: 'Other', icon: 'luggage', monthlyZar: 75),
-      LooseItemPrice(id: 'kayak', name: 'Kayak', category: 'Outdoor', icon: 'kayaking', monthlyZar: 145),
-      LooseItemPrice(id: 'sofa', name: '2-Seater Sofa', category: 'Other', icon: 'weekend', monthlyZar: 220),
+      LooseItemPrice(id: 'dining-table', name: 'Dining Table', category: 'Tables', icon: 'table_restaurant', lengthCm: 180, widthCm: 90, heightCm: 75, monthlyZar: 226),
+      LooseItemPrice(id: 'coffee-table', name: 'Coffee Table', category: 'Tables', icon: 'table_bar', lengthCm: 120, widthCm: 60, heightCm: 45, monthlyZar: 60),
+      LooseItemPrice(id: 'desk', name: 'Desk', category: 'Office', icon: 'desk', lengthCm: 140, widthCm: 70, heightCm: 75, monthlyZar: 137),
+      LooseItemPrice(id: 'tv-stand', name: 'TV Stand', category: 'Tables', icon: 'tv', lengthCm: 150, widthCm: 40, heightCm: 50, monthlyZar: 56),
+      LooseItemPrice(id: 'office-chair', name: 'Office Chair', category: 'Office', icon: 'chair', lengthCm: 65, widthCm: 65, heightCm: 110, monthlyZar: 86),
+      LooseItemPrice(id: 'bookshelf', name: 'Bookshelf', category: 'Office', icon: 'shelves', lengthCm: 80, widthCm: 30, heightCm: 180, monthlyZar: 80),
+      LooseItemPrice(id: 'single-bed', name: 'Single Bed', category: 'Beds', icon: 'single_bed', lengthCm: 188, widthCm: 92, heightCm: 60, monthlyZar: 193),
+      LooseItemPrice(id: 'three-quarter-bed', name: 'Three-Quarter Bed', category: 'Beds', icon: 'bed', lengthCm: 188, widthCm: 107, heightCm: 60, monthlyZar: 224),
+      LooseItemPrice(id: 'double-bed', name: 'Double Bed', category: 'Beds', icon: 'bed', lengthCm: 188, widthCm: 137, heightCm: 60, monthlyZar: 287),
+      LooseItemPrice(id: 'queen-bed', name: 'Queen Bed', category: 'Beds', icon: 'king_bed', lengthCm: 188, widthCm: 152, heightCm: 60, monthlyZar: 317),
+      LooseItemPrice(id: 'king-bed', name: 'King Bed', category: 'Beds', icon: 'king_bed', lengthCm: 188, widthCm: 183, heightCm: 60, monthlyZar: 382),
+      LooseItemPrice(id: 'bicycle', name: 'Bicycle', category: 'Outdoor', icon: 'pedal_bike', lengthCm: 175, widthCm: 60, heightCm: 105, monthlyZar: 204),
+      LooseItemPrice(id: 'surfboard', name: 'Surfboard', category: 'Outdoor', icon: 'surfing', lengthCm: 200, widthCm: 55, heightCm: 10, monthlyZar: 21),
+      LooseItemPrice(id: 'fridge', name: 'Fridge', category: 'Appliances', icon: 'kitchen', lengthCm: 60, widthCm: 65, heightCm: 170, monthlyZar: 123),
+      LooseItemPrice(id: 'washing-machine', name: 'Washing Machine', category: 'Appliances', icon: 'local_laundry_service', lengthCm: 60, widthCm: 60, heightCm: 85, monthlyZar: 58),
+      LooseItemPrice(id: 'mirror', name: 'Mirror', category: 'Other', icon: 'wall_art', lengthCm: 100, widthCm: 80, heightCm: 10, monthlyZar: 15),
+      LooseItemPrice(id: 'golf-bag', name: 'Golf Bag', category: 'Outdoor', icon: 'sports_golf', lengthCm: 125, widthCm: 35, heightCm: 35, monthlyZar: 28),
+      LooseItemPrice(id: 'luggage', name: 'Large Suitcase', category: 'Other', icon: 'luggage', lengthCm: 75, widthCm: 50, heightCm: 30, monthlyZar: 21),
+      LooseItemPrice(id: 'kayak', name: 'Kayak', category: 'Outdoor', icon: 'kayaking', lengthCm: 300, widthCm: 70, heightCm: 40, monthlyZar: 156),
+      LooseItemPrice(id: 'sofa', name: '2-Seater Sofa', category: 'Other', icon: 'weekend', lengthCm: 150, widthCm: 85, heightCm: 85, monthlyZar: 200),
+      LooseItemPrice(id: 'sofa-3-seater', name: '3-Seater Sofa', category: 'Other', icon: 'weekend', lengthCm: 200, widthCm: 90, heightCm: 85, monthlyZar: 284),
     ],
     itemIcons: [
       'table_restaurant',
@@ -89,5 +96,6 @@ class PriceList {
       SupplyPrice(id: 'tape', label: 'Packing tape', description: '48 mm roll', onceOffZar: 25),
     ],
     packingHelper: PackingHelperPrice(label: 'Packing helper', description: 'A professional packer helps you pack, wrap and label on pickup day', hourlyZar: 250, minHours: 2),
+    measuredItem: MeasuredItemPrice(label: 'Your own item (by size)', description: 'Anything not on the list — give its size and it\'s charged by volume. Your driver checks the size at pickup.', perM3Zar: 185),
   );
 }

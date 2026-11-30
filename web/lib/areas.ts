@@ -14,7 +14,7 @@
  * in the structured data. Add a suburb here and all of them pick it up.
  *
  * Nothing in this file may promise a different price, window or fee by area:
- * the collection fee depends on the vehicle, not the suburb.
+ * the transport fee depends on the vehicle, not the suburb.
  */
 
 export type Region = {
@@ -119,7 +119,7 @@ export const REGIONS: readonly Region[] = [
     ],
     intro: [
       "Down the peninsula, a storage unit means a long drive: over Ou Kaapse Weg, along Main Road, or out of Hout Bay on its only two roads. Do it twice a month and the drive costs more than the unit.",
-      "We do the drive for you. Your things are collected from your door and come back to your door. The collection fee depends on the size of the vehicle, not on how far down the coast you live.",
+      "We do the drive for you. Your things are collected from your door and come back to your door, on one transport fee that depends on the size of the vehicle, not on how far down the coast you live.",
     ],
     onTheDay: [
       "Sea air is hard on metal and timber. Make sure bikes, tools and wooden furniture are dry when we collect, and they will stay that way in storage.",
@@ -217,7 +217,7 @@ export const REGIONS: readonly Region[] = [
     ],
     intro: [
       "Families here use every room, and one room is often a business too: a salon, a tuck shop, or a stock room for something sold online or at the market. When stock, furniture and family all share one house, something has to give.",
-      "We collect from your door and keep things in our monitored facility in Kensington. Each box is photographed and tracked in your account, and you can ask for it back whenever you need it. The collection fee depends on the vehicle you need, not where you live.",
+      "We collect from your door and keep things in our monitored facility in Kensington. Each box is photographed and tracked in your account, and you can ask for it back whenever you need it. The transport fee depends on the vehicle you need, not where you live.",
     ],
     onTheDay: [
       "Give us a pin or a landmark when you book. Street numbers are not always easy to find, so we will phone or WhatsApp you on the way.",

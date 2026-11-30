@@ -5,15 +5,17 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/currency.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../providers/quote_providers.dart';
 import '../widgets/quote_widgets.dart';
 
 /// Build a quote — open to everyone, no account needed (route `/quote`),
 /// and a client's "New order" inside their portal (`/client/order`).
 ///
-/// Quick calculator (boxes), furniture & loose items, pickup vehicle and a
-/// live total. "Book pickup" signs the visitor up if needed and carries the
+/// Quick calculator (boxes), furniture & loose items (listed at standard
+/// sizes, or the client's own by size), pickup vehicle and a live total. "Book pickup" signs the visitor up if needed and carries the
 /// quote into booking. Quotes handed over from the website open here too.
 class QuoteScreen extends ConsumerWidget {
   const QuoteScreen({super.key, this.inPortal = false});
@@ -46,14 +48,21 @@ class QuoteScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             QuoteSection(
               title: 'Furniture & loose items',
-              subtitle: 'Bikes, appliances, furniture — priced per item.',
+              subtitle: catalog.offersMeasured
+                  ? 'Priced by the space they take: '
+                        '${formatZar(catalog.measuredItem.perM3Zar)} per m³ '
+                        'a month.'
+                  : 'Bikes, appliances, furniture — priced per item.',
               trailing: TextButton.icon(
                 onPressed: () => LooseItemPicker.show(context),
                 icon: const Icon(Icons.add),
                 label: const Text('Add items'),
               ),
-              child: totals.looseLines.isEmpty
-                  ? Padding(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (totals.looseLines.isEmpty && totals.customLines.isEmpty)
+                    Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.sm,
                       ),
@@ -63,13 +72,19 @@ class QuoteScreen extends ConsumerWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                    )
-                  : Column(
-                      children: [
-                        for (final line in totals.looseLines)
-                          LooseItemQuoteRow(item: catalog.looseItem(line.id)!),
-                      ],
                     ),
+                  for (final line in totals.looseLines)
+                    LooseItemQuoteRow(item: catalog.looseItem(line.id)!),
+                  for (var i = 0; i < totals.customLines.length; i++)
+                    CustomItemQuoteRow(index: i),
+                  if (catalog.offersMeasured)
+                    TextButton.icon(
+                      onPressed: () => CustomItemDialog.show(context),
+                      icon: const Icon(Icons.straighten),
+                      label: const Text('Add your own item by size'),
+                    ),
+                ],
+              ),
             ),
             if (catalog.activeSupplies.isNotEmpty || catalog.offersHelper) ...[
               const SizedBox(height: AppSpacing.md),
@@ -90,7 +105,8 @@ class QuoteScreen extends ConsumerWidget {
             const QuoteSection(
               title: 'Pickup vehicle',
               subtitle:
-                  'A once-off fee per collection — pick the size that '
+                  'Priced per trip: one to collect, one for your return '
+                  'delivery, both paid at collection. Pick the size that '
                   'fits your load.',
               child: VehicleChoice(),
             ),
@@ -161,15 +177,16 @@ class QuoteScreen extends ConsumerWidget {
           ),
         );
 
-        // The ClientShell already has a Scaffold (and its own bottom nav), so
-        // the running total sits under the page instead.
         if (inPortal) {
           if (desktop) return page;
-          return Column(
-            children: [
-              Expanded(child: page),
-              const QuoteBottomBar(),
-            ],
+          // Phone: a full-screen flow over the tabs, the running total
+          // pinned underneath.
+          return MobilePage(
+            title: 'Store more items',
+            leading: PageLeading.close,
+            fallbackRoute: '/client/dashboard',
+            bottomBar: const QuoteBottomBar(),
+            child: builder,
           );
         }
         return PublicScaffold(

@@ -39,6 +39,11 @@ class StorageUnit with _$StorageUnit {
 
     /// Condition the driver recorded at collection.
     UnitCondition? condition,
+
+    /// Size in cm (`length`, `width`, `height`) of an item priced by its
+    /// volume — the client's own items and anything measured at the door.
+    Map<String, int>? dimensionsCm,
+    double? volumeM3,
     @NullableTimestampConverter() DateTime? receivedAt,
     @Default(false) bool isDeleted,
     @NullableTimestampConverter() DateTime? deletedAt,
@@ -61,4 +66,18 @@ extension StorageUnitLabelX on StorageUnit {
 
   /// The QR code, or a placeholder until it has one.
   String get displayCode => isLabelled ? qrCodeId : 'Not labelled yet';
+
+  /// Length, width and height in cm when it was priced by size, else null.
+  (int, int, int)? get sides {
+    final d = dimensionsCm;
+    final l = d?['length'], w = d?['width'], h = d?['height'];
+    if (l == null || w == null || h == null) return null;
+    return (l, w, h);
+  }
+
+  /// "150 × 60 × 130 cm", or '' when it wasn't priced by size.
+  String get sizeLabel {
+    final s = sides;
+    return s == null ? '' : '${s.$1} × ${s.$2} × ${s.$3} cm';
+  }
 }

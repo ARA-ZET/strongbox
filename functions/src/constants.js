@@ -21,6 +21,8 @@ const COL = {
   issueReports: "issueReports",
   // Outbound email queue — sent by onMailCreated (src/mailer.js).
   mail: "mail",
+  // Online payments confirmed by Paystack (src/payments.js).
+  payments: "payments",
 };
 
 /** StorageStatus values that are charged for (StorageStatusX.isBillable). */
@@ -54,6 +56,7 @@ const NOTIFY = {
 /** AuditAction values written by these functions. */
 const AUDIT = {
   invoiceIssued: "invoiceIssued",
+  invoicePaid: "invoicePaid",
   subscriptionUpdated: "subscriptionUpdated",
   userRoleChanged: "userRoleChanged",
   accountClosureRequested: "accountClosureRequested",
@@ -69,7 +72,7 @@ const SYSTEM_ACTOR = "system";
 const TIME_ZONE = "Africa/Johannesburg";
 const SAST_OFFSET_MS = 2 * 60 * 60 * 1000;
 
-/** Days after the 1st that a month's invoice falls due. */
+/** Days after it is issued that an invoice falls due. */
 const INVOICE_DUE_DAYS = 7;
 
 /** Unlinked QR codes older than this are flagged to admins. */

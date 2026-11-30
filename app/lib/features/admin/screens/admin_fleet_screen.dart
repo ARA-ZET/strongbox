@@ -18,6 +18,7 @@ import '../widgets/invite_link_dialog.dart';
 import '../widgets/vehicle_registry.dart';
 import '../../../core/widgets/table_scroll.dart';
 import '../../../core/utils/public_ref.dart';
+import '../../../core/widgets/stat_grid.dart';
 
 const _pageSize = 10;
 
@@ -334,28 +335,18 @@ class _SummaryRow extends StatelessWidget {
           extra: Row(children: [
             const Icon(Icons.star, size: 16, color: AppColors.accentDeep),
             const SizedBox(width: 4),
-            Text('Fleet standard: High',
-                style: Theme.of(context).textTheme.bodySmall),
+            Flexible(
+              child: Text('Fleet standard: High',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
           ])),
     ];
 
-    if (desktop) {
-      return Row(
-        children: [
-          for (final (index, card) in cards.indexed) ...[
-            if (index > 0) const SizedBox(width: 20),
-            Expanded(child: card),
-          ],
-        ],
-      );
-    }
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 16,
-      crossAxisSpacing: 16,
-      childAspectRatio: 1.6,
+    return StatGrid(
+      columns: desktop ? cards.length : 2,
+      spacing: desktop ? 20 : 16,
       children: cards,
     );
   }

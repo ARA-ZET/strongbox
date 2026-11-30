@@ -222,7 +222,7 @@ final itemRepositoryProvider = Provider<ItemRepository>.internal(
 
 typedef ItemRepositoryRef = ProviderRef<ItemRepository>;
 String _$subscriptionRepositoryHash() =>
-    r'c4504405f7cd1a959005477a267bccefa9f4a5d4';
+    r'abe5a11e5139fb95d333736ee47bc40edf139a9b';
 
 /// See also [subscriptionRepository].
 @ProviderFor(subscriptionRepository)

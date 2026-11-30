@@ -785,8 +785,8 @@ class _BusinessSectionState extends ConsumerState<_BusinessSection>
     return _Card(
       title: 'Business details',
       subtitle:
-          'The contact details on the login screen and the "talk to a '
-          'real person" cards in the client app, and how clients pay '
+          'The contact details on the login screen and the "Need help? '
+          'Contact us" cards in the client app, and how clients pay '
           'their invoices.',
       child: Form(
         key: formKey,

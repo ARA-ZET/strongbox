@@ -1015,7 +1015,7 @@ class _ClientUnitAuditProviderElement
 
 String _$myInvoicesHash() => r'40c94beb2d8f4b41e32aa573a7094a9cce806fb0';
 
-/// The client's monthly invoices (issued by the monthlyInvoices function).
+/// The client's invoices (issued by the invoicing functions).
 ///
 /// Copied from [myInvoices].
 @ProviderFor(myInvoices)

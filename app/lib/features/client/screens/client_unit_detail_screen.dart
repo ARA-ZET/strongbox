@@ -17,11 +17,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/qr_label_pdf.dart';
 import '../../../core/utils/relative_time.dart';
 import '../../../core/utils/report_failure.dart';
 import '../../../core/widgets/camera_capture.dart';
 import '../../../core/widgets/contact_us_card.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../admin/providers/notifications_providers.dart';
 import '../../../core/utils/public_ref.dart';
@@ -45,17 +47,31 @@ class ClientUnitDetailScreen extends ConsumerWidget {
     final unit = ref.watch(clientUnitDetailProvider(unitId));
     final tt = Theme.of(context).textTheme;
 
+    // Phones keep the bar (and its back button) while the unit loads.
+    Widget frame(Widget child) => MediaQuery.sizeOf(context).width > 900
+        ? child
+        : MobilePage(
+            title: 'Item',
+            leading: PageLeading.back,
+            fallbackRoute: '/client/storage',
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxl),
+              child: child,
+            ),
+          );
+
     return unit.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
+      loading: () => frame(const Center(child: CircularProgressIndicator())),
+      error: (error, _) => frame(Center(
         child: Text(
           'Could not load unit: $error',
           style: tt.bodyMedium?.copyWith(color: AppColors.statusError),
         ),
-      ),
+      )),
       data: (model) {
         if (model == null) {
-          return Center(child: Text('Unit not found.', style: tt.titleMedium));
+          return frame(
+              Center(child: Text('Unit not found.', style: tt.titleMedium)));
         }
         return _UnitDetailBody(unit: model);
       },
@@ -127,8 +143,43 @@ class _UnitDetailBody extends ConsumerWidget {
           ],
         );
 
+        if (!desktop) {
+          // Phone: back + the item's name in the bar; its label code and
+          // order sit at the top of the page.
+          return MobilePage(
+            title: unit.label.isEmpty ? 'Item' : unit.label,
+            leading: PageLeading.back,
+            fallbackRoute: '/client/storage',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (unit.qrCodeId.isNotEmpty)
+                      Text(unit.qrCodeId,
+                          style: tt.titleSmall
+                              ?.copyWith(color: AppColors.textSecondary)),
+                    StatusChip(
+                        status: unit.status.name, label: unit.status.label),
+                  ],
+                ),
+                if (unit.jobId != null) _OrderLink(jobId: unit.jobId!),
+                const SizedBox(height: AppSpacing.sm),
+                left,
+                const SizedBox(height: AppSpacing.md),
+                right,
+                const SizedBox(height: AppSpacing.lg),
+                const ContactUsCard(dense: true),
+              ],
+            ),
+          );
+        }
+
         return SingleChildScrollView(
-          padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,20 +213,14 @@ class _UnitDetailBody extends ConsumerWidget {
               ),
               if (unit.jobId != null) _OrderLink(jobId: unit.jobId!),
               const SizedBox(height: AppSpacing.md),
-              if (desktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 65, child: left),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(flex: 35, child: right),
-                  ],
-                )
-              else ...[
-                left,
-                const SizedBox(height: AppSpacing.lg),
-                right,
-              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 65, child: left),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(flex: 35, child: right),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
               const ContactUsCard(dense: true),
             ],
@@ -541,7 +586,8 @@ class _PhotoCollage extends ConsumerWidget {
         boxShadow: AppShadow.card,
       ),
       child: SizedBox(
-        height: 320,
+        // A 320px collage is most of a phone screen before any details.
+        height: context.isCompact ? 240 : 320,
         child: Row(
           children: [
             Expanded(
@@ -674,7 +720,7 @@ class _LocationBar extends ConsumerWidget {
                     ref.read(deliveryRequestProvider.notifier)
                       ..reset()
                       ..toggleUnit(unit.id);
-                    context.go('/client/requests/new');
+                    context.push('/client/requests/new');
                   }
                 : null,
             icon: const Icon(Icons.local_shipping_outlined, size: 18),

@@ -50,6 +50,9 @@ class FirestorePriceListRepository
       packingHelper: data.containsKey('packingHelper')
           ? stored.packingHelper
           : PriceList.catalog.packingHelper,
+      measuredItem: data.containsKey('measuredItem')
+          ? stored.measuredItem
+          : PriceList.catalog.measuredItem,
     );
   }
 

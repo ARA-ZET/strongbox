@@ -59,6 +59,15 @@ export const tokens = {
       "body": 14,
       "caption": 12
     },
+    "$sizeCompactComment": "Phone widths (< 600px): a tighter scale so page titles, section headings and card titles step down clearly on small screens.",
+    "sizeCompact": {
+      "display": 24,
+      "headline": 18,
+      "title": 16,
+      "label": 14,
+      "body": 14,
+      "caption": 12
+    },
     "weight": {
       "regular": 400,
       "medium": 500,
@@ -115,4 +124,10 @@ export const cssVariables = `:root {
   --font-label: 14px;
   --font-body: 14px;
   --font-caption: 12px;
+  --font-display-compact: 24px;
+  --font-headline-compact: 18px;
+  --font-title-compact: 16px;
+  --font-label-compact: 14px;
+  --font-body-compact: 14px;
+  --font-caption-compact: 12px;
 }`;

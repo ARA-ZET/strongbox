@@ -84,7 +84,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   {
     label: "Collection and delivery",
     values: {
-      strongbox: "Included in the pickup fee, booked online",
+      strongbox: "One once-off transport fee covers both, booked online",
       "self-storage": "Your problem, every single time",
       diy: "Your problem, plus the driving",
       removals: "Quoted per trip, usually costly",

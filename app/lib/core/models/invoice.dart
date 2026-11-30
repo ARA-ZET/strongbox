@@ -7,14 +7,14 @@ import '../utils/timestamp_converter.dart';
 part 'invoice.freezed.dart';
 part 'invoice.g.dart';
 
-/// One client's monthly storage invoice (doc 03, doc 23).
+/// A client's storage invoice (doc 03, doc 23).
 ///
-/// Issued on the 1st of each month by the `monthlyInvoices` Cloud Function —
-/// one line per billable unit at its recorded rate, plus any once-off
-/// charges (pickup vehicle, supplies, packing help) from jobs collected or
-/// completed since the last invoice. Clients pay by EFT
-/// quoting [reference]; an admin then marks it [PaymentStatus.paid]. The app
-/// never creates invoices or changes amounts.
+/// The first is issued when the client signs for a pickup — one line per
+/// unit collected, for its first month, plus the job's once-off charges
+/// (pickup vehicle, supplies, packing help). Each unit then renews monthly
+/// from that day (`dailyInvoices` Cloud Function). Clients pay online or by
+/// EFT quoting [reference]; an admin marks an EFT [PaymentStatus.paid]. The
+/// app never creates invoices or changes amounts.
 @freezed
 class Invoice with _$Invoice {
   const Invoice._();

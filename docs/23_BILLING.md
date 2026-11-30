@@ -1,14 +1,20 @@
 # 23 — Billing Feature Spec
 
-> **As built (journey v5)** — invoices also carry **once-off charges**: each pickup records
-> `onceOffZar` (vehicle + supplies + packing helper) when booked; the first invoice after the job
-> is `collected`/`completed` adds it as a charge line and stamps the job's `invoicedIn`, so it is
-> never billed twice. An invoice can now consist of charges only. No pro-rating in v1.
+> **As built** — billing starts **at the door**. When the client signs for a pickup, the units the
+> driver scanned are invoiced for their first month together with the job's **once-off charges**
+> (`onceOffZar`: transport (vehicle × 2 — collection + return delivery) + supplies + packing
+> helper, recorded when booked; the job is stamped
+> `invoicedIn` so it is never billed twice). Each unit then **renews monthly on the day it was
+> collected** — not on the 1st. No pro-rating.
+>
+> **Open decision (TODO in `functions/src/billing.js`):** whether to keep this per-unit cycle,
+> pro-rate the first and last period, or move every client to a cycle that starts on the 1st.
 
 ## Purpose
-Charge each client monthly for what we store, and let them see what they owe and how to pay. v1
-has **no card provider**: invoices are issued by a Cloud Function, clients pay by EFT, and an admin
-records the payment. The app never computes an invoice or changes an amount.
+Charge each client monthly for what we store, and let them see what they owe and how to pay.
+Invoices are issued by a Cloud Function. Clients pay one **online through Paystack** (card,
+Instant EFT, Capitec Pay) — a webhook then settles it — or by **EFT**, which an admin records. The
+app never computes an invoice, changes an amount, or marks its own invoice paid.
 
 ---
 
@@ -19,8 +25,22 @@ records the payment. The app never computes an invoice or changes an amount.
 - Billable statuses: `inTransit`, `inStorage`, `pendingDelivery` (`StorageStatusX.isBillable`).
 - Units with no recorded rate fall back to the current price list (`priceLists/{tenantId}`, or
   the generated defaults); units with no size are not billed and are counted as *unpriced*.
-- Monthly, in advance, no contract, no minimum term, no discounts. Pickup is a once-off fee by
-  vehicle (quoted on the website). There are **no subscription plans**.
+- **Storage is priced by volume.** One rate — `measuredItem.price`, Rand per m³ per month (Admin →
+  Pricing → *Storage rate*, default R185) — and no minimum. A box costs its litres / 1000 × the
+  rate; a listed loose item its standard size (length × width × height, cm → m³ to 2 decimals) ×
+  the rate; both rounded up to the Rand and worked out whenever an admin saves the list. Anything
+  not on the list is priced the same way from the size the client gives (checked, and re-measured
+  if need be, by the driver at pickup). The rate is recorded on the unit like any other, so a new
+  rate only applies to units registered afterwards.
+- Why R185: the facility is a 3 × 2 × 6 m unit (36 m³) at R2,000 a month. About 60% of it
+  (21.6 m³) can be rented once there is a walkway and safe stacking height, so cost is R92.59/m³;
+  R185 doubles it (100% markup). Break-even is about 10.8 m³ rented.
+- Monthly from the day of collection, in advance, no contract, no minimum term, no discounts. Transport is priced
+  **per trip** by vehicle and shown that way everywhere ("R650/trip"). A pickup pays for two trips — the collection
+  and the return delivery — on the invoice raised at sign-off, as **separate lines** ("Collection · Small Van",
+  "Return delivery · Small Van"); deliveries carry no fee. `bookPickup` writes the lines to `jobs.onceOffLines`
+  (they add up to `onceOffZar`) and billing copies them onto the invoice; jobs booked before that are billed as one
+  "once-off" line. There are **no subscription plans**.
 - `StorageBill` (app) and `functions/src/billing.js` implement the same arithmetic.
 
 ---
@@ -38,35 +58,59 @@ records the payment. The app never computes an invoice or changes an amount.
 ## Lifecycle
 
 ```
-1st of month, 06:00 SAST   monthlyInvoices issues invoices/{clientId}_{YYYY-MM}   status: open
+client signs at pickup     onJobUpdated (pickup → collected) → issueCollectionInvoice:
+                           invoices/{clientId}_{YYYY-MM-DD}_{jobId}                status: open
+                             one line per unit scanned, for its first month
+                             + the job's once-off charges
+                           each unit: billingStart = today, billedThrough = +1 month
                            + notification invoiceReady to the client (push + email)
-client pays by EFT         quoting the reference, e.g. INV-202611-AB12CD
-admin                      Mark paid (optional note)  → status: paid
+06:00 SAST daily           dailyInvoices: per client, units whose billedThrough has passed
+                           → invoices/{clientId}_{YYYY-MM-DD}, each unit +1 month
+                           (also sweeps up units in storage that were never billed, and
+                           once-off charges a failed sign-off invoice left behind)
+client pays online         Pay now → Paystack checkout → paystackWebhook → status: paid
+  or by EFT                quoting the reference, e.g. INV-20261214-7K3QX9
+admin (EFT only)           Mark paid (optional note)  → status: paid
                            or Void (reason required)  → status: voided
 onInvoiceUpdated           recomputes Client.subscriptionStatus; "payment received" to client
 07:00 SAST daily           dailyBillingSweep: open + past dueAt → client pastDue
 ```
 
-Nothing is issued for a tenant until **Admin → Settings → EFT payment details** is filled in —
-clients need somewhere to pay. Until then the run sends admins one "invoices not issued" alert a
-month. Invoice ids are deterministic, so a re-run never bills a client twice for a month. Settled
-invoices are final (rules reject any further change).
+- **The booking is an estimate.** Until the client signs, the pickup's items can be added,
+  removed or re-sized (`amendPickup`, see `20_PICKUPS.md` → Changing a pickup). The sign-off
+  screen shows the final list, each item's monthly price, the total and the first invoice amount;
+  the signature is the client's agreement to it, and the sign-off invoice bills exactly that list.
+- An invoice is due 7 days after it is issued (`INVOICE_DUE_DAYS`).
+- What is billed: units in a billable status that are **signed for**. A unit scanned onto the truck
+  but not yet signed for is not billed; a unit marked **not collected** at the door is cancelled
+  and never billed.
+- A month runs to the same day next month (31 Jan → 28 Feb → 31 Mar). A unit returned mid-period
+  is not refunded; one still with us on its renewal day (even awaiting delivery) is billed a
+  further month — see the open decision above.
+- One transaction writes the invoice, each unit's `billedThrough` and each charged job's
+  `invoicedIn`, and invoice ids are deterministic, so a retried trigger or a re-run never bills
+  twice. Settled invoices are final (rules reject any further change).
+- Invoices no longer wait for EFT details in Settings — clients can pay online.
+- **A past-due account can't place new orders**: `bookPickup` and `requestDelivery` refuse it
+  (and cancelled / closed accounts) until the overdue invoice is settled (`orderBlock`,
+  `functions/src/store.js`).
 
 ---
 
-## Firestore: `invoices/{clientId}_{YYYY-MM}`
+## Firestore: `invoices/{clientId}_{YYYY-MM-DD}[_{jobId}]`
 
 ```
 tenantId, clientId
-reference: String          // INV-{YYYYMM}-{first 6 of clientId}
-description: String        // "Storage — November 2026"
+reference: String          // INV-{YYYYMMDD}-{account number}[-{2 of the job ref}]
+description: String        // "Storage — 14 Dec 2026 to 13 Jan 2027"
 amount: number             // Rand, VAT inclusive
 currency: 'zar'
 status: PaymentStatus      // open | paid | voided  (uncollectible reserved)
-lines: [{ unitId, qrCodeId, label, priceKey, rateZar }]
+lines: [{ unitId, qrCodeId, label, priceKey, rateZar, periodStart, periodEnd }]
+jobId?: String             // the pickup whose sign-off raised it
 unitCount, unpricedUnitCount
-periodStart, periodEnd, dueAt (periodStart + 7 days)
-paidAt?, paidBy?, paymentNote?, voidReason?
+periodStart, periodEnd (earliest / latest across lines), dueAt (issued + 7 days)
+paidAt?, paidBy? (admin uid, or 'paystack'), paymentNote?, voidReason?
 isDeleted, createdAt, updatedAt
 ```
 
@@ -90,6 +134,7 @@ Written only by the functions (rule 25), never by the app:
 - `invoices`: clients read their own; admins read all and may only move an **open** invoice to
   `paid` or `voided`, touching only `status, paidAt, paidBy, paymentNote, voidReason, updatedAt`.
   Nobody creates or deletes invoices from a client.
+- `payments/{reference}`: admins read; written only by `paystackWebhook`.
 - `tenants/{tenantId}.paymentInstructions` (≤ 500 chars) is public like the rest of that doc —
   bank details only.
 
@@ -99,8 +144,9 @@ Written only by the functions (rule 25), never by the app:
 
 - **Monthly Storage** — `StorageBill` of the client's units, one line per unit.
 - **Billing card** — status chip and the **how-to-pay panel**: amount due across open invoices,
-  due date, the EFT reference (copyable) and the tenant's payment instructions; "all paid up"
-  when nothing is open.
+  due date, **Pay now** for the oldest open invoice (`PayNowButton`), then the EFT reference
+  (copyable) and the tenant's payment instructions; "all paid up" when nothing is open.
+- **Invoices** menu — *Pay online* on each open invoice (`InvoiceTable(canPay: true)`).
 - **Price List** — live prices.
 - **Invoices** — `InvoiceTable`: period, reference, amount, due, status (overdue shows *Past
   Due*), and *Download PDF* (`printInvoice`, `lib/core/utils/invoice_pdf.dart`).
@@ -119,6 +165,7 @@ Written only by the functions (rule 25), never by the app:
 ```dart
 abstract class SubscriptionRepository {
   Stream<List<Invoice>> watchInvoices(String tenantId, String clientId);
+  Future<Uri> startPayment(Invoice invoice, {String? returnUrl});   // checkout address
   Future<void> markPaid(Invoice invoice, {required String actorId, String? note});
   Future<void> voidInvoice(Invoice invoice, {required String actorId, required String reason});
 }
@@ -129,25 +176,51 @@ Both writes run in a transaction that re-checks the invoice is still open and wr
 ```
 myInvoicesProvider                 client's invoices
 clientInvoicesProvider(clientId)   admin view
-invoiceActionsProvider             markPaid / voidInvoice
+invoiceActionsProvider             startPayment / markPaid / voidInvoice
 ```
 
 ---
 
-## Adding a card provider later
+## Online payments (Paystack)
 
-Keep the `invoices` docs as the source of truth: a provider's webhook (Paystack, Stripe, …)
-should set `status: paid` (+ `paidAt`, `paymentNote`) on the matching invoice, and the client
-page can add a "Pay now" link per open invoice. Nothing else in the app needs to change.
+`functions/src/payments.js`. The `invoices` docs stay the source of truth; Paystack only tells us
+when one has been paid.
+
+```
+Pay now                    createInvoicePayment (client callable): own invoice, still open →
+                           Paystack /transaction/initialize for exactly the invoice amount,
+                           a fresh reference per attempt (INV-202612-7K3QX9-<time>-<rand>),
+                           metadata.invoiceId → returns the checkout address
+checkout                   on Paystack's page; the client returns to the billing page
+paystackWebhook            signature checked (HMAC-SHA512, secret key) → charge re-read from
+                           Paystack /transaction/verify → one transaction:
+                             payments/{reference} created (so a repeat event does nothing)
+                             invoice open + amount and currency match → paid,
+                               paidBy 'paystack', paymentNote, AuditEvent invoicePaid
+onInvoiceUpdated           as for an EFT: "payment received" + billing status
+```
+
+- We absorb the processing fee: the client is charged exactly `invoice.amount`.
+- A confirmed charge that cannot be applied is still recorded in `payments`, with `outcome`
+  `alreadySettled` (invoice already paid or voided — `needsRefund: true`), `mismatch` (wrong
+  amount or currency — invoice left open) or `unmatched` (no such invoice), and admins get a
+  `systemAlert`. Refunds are made in the Paystack dashboard.
+- A declined or abandoned checkout changes nothing; the invoice stays open.
+- Secret `PAYSTACK_SECRET_KEY` (test or live key) and the webhook address are set up as in
+  `functions/README.md`. Test invoices: `node scripts/test-invoice.cjs <client email> --yes`.
+- Not built yet: paying at booking, and saving a card to charge each month automatically.
 
 ---
 
 ## Acceptance Criteria
 
-- [x] One invoice per client per month, one line per billable unit at its recorded rate
-- [x] Re-running the invoice job never double-bills
+- [x] First invoice at pickup sign-off; each unit renews monthly from that day, at its recorded rate
+- [x] A retried trigger or a re-run never double-bills
+- [x] Past-due and closed accounts can't place new orders
 - [x] Client sees amount due, due date, EFT reference and bank details
 - [x] Invoice PDF downloads with lines, total and how to pay
 - [x] Admin marks paid / voids; settled invoices cannot change again
 - [x] Overdue invoices turn the account `pastDue`; settling returns it to `active`
 - [x] Client is notified when an invoice is issued and when payment is received
+- [x] Client pays an open invoice online; it is settled only on a charge Paystack confirms
+- [x] A repeated webhook never settles twice; a charge that can't be applied alerts admins

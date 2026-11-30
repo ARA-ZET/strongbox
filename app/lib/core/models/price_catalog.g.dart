@@ -11,6 +11,7 @@ _$BoxPriceImpl _$$BoxPriceImplFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       label: json['label'] as String,
       description: json['desc'] as String? ?? '',
+      litres: (json['litres'] as num?)?.toInt() ?? 0,
       monthlyZar: (json['price'] as num).toInt(),
       active: json['active'] as bool? ?? true,
     );
@@ -20,6 +21,7 @@ Map<String, dynamic> _$$BoxPriceImplToJson(_$BoxPriceImpl instance) =>
       'id': instance.id,
       'label': instance.label,
       'desc': instance.description,
+      'litres': instance.litres,
       'price': instance.monthlyZar,
       'active': instance.active,
     };
@@ -30,6 +32,9 @@ _$LooseItemPriceImpl _$$LooseItemPriceImplFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       category: json['category'] as String,
       icon: json['icon'] as String? ?? 'inventory_2',
+      lengthCm: (json['lengthCm'] as num?)?.toInt() ?? 0,
+      widthCm: (json['widthCm'] as num?)?.toInt() ?? 0,
+      heightCm: (json['heightCm'] as num?)?.toInt() ?? 0,
       monthlyZar: (json['price'] as num).toInt(),
       active: json['active'] as bool? ?? true,
     );
@@ -41,6 +46,9 @@ Map<String, dynamic> _$$LooseItemPriceImplToJson(
       'name': instance.name,
       'category': instance.category,
       'icon': instance.icon,
+      'lengthCm': instance.lengthCm,
+      'widthCm': instance.widthCm,
+      'heightCm': instance.heightCm,
       'price': instance.monthlyZar,
       'active': instance.active,
     };
@@ -107,6 +115,24 @@ Map<String, dynamic> _$$PackingHelperPriceImplToJson(
       'active': instance.active,
     };
 
+_$MeasuredItemPriceImpl _$$MeasuredItemPriceImplFromJson(
+        Map<String, dynamic> json) =>
+    _$MeasuredItemPriceImpl(
+      label: json['label'] as String? ?? 'Your own item (by size)',
+      description: json['desc'] as String? ?? '',
+      perM3Zar: (json['price'] as num?)?.toInt() ?? 0,
+      active: json['active'] as bool? ?? true,
+    );
+
+Map<String, dynamic> _$$MeasuredItemPriceImplToJson(
+        _$MeasuredItemPriceImpl instance) =>
+    <String, dynamic>{
+      'label': instance.label,
+      'desc': instance.description,
+      'price': instance.perM3Zar,
+      'active': instance.active,
+    };
+
 _$PriceCatalogImpl _$$PriceCatalogImplFromJson(Map<String, dynamic> json) =>
     _$PriceCatalogImpl(
       boxes: (json['boxes'] as List<dynamic>?)
@@ -137,6 +163,10 @@ _$PriceCatalogImpl _$$PriceCatalogImplFromJson(Map<String, dynamic> json) =>
           ? const PackingHelperPrice()
           : PackingHelperPrice.fromJson(
               json['packingHelper'] as Map<String, dynamic>),
+      measuredItem: json['measuredItem'] == null
+          ? const MeasuredItemPrice()
+          : MeasuredItemPrice.fromJson(
+              json['measuredItem'] as Map<String, dynamic>),
       updatedAt: const NullableTimestampConverter().fromJson(json['updatedAt']),
       updatedBy: json['updatedBy'] as String?,
     );
@@ -150,6 +180,7 @@ Map<String, dynamic> _$$PriceCatalogImplToJson(_$PriceCatalogImpl instance) =>
       'vehicles': instance.vehicles.map((e) => e.toJson()).toList(),
       'supplies': instance.supplies.map((e) => e.toJson()).toList(),
       'packingHelper': instance.packingHelper.toJson(),
+      'measuredItem': instance.measuredItem.toJson(),
       'updatedAt':
           const NullableTimestampConverter().toJson(instance.updatedAt),
       'updatedBy': instance.updatedBy,

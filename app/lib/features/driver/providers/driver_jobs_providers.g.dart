@@ -549,7 +549,7 @@ final driverJobsCompletedTodayProvider = AutoDisposeProvider<int>.internal(
 );
 
 typedef DriverJobsCompletedTodayRef = AutoDisposeProviderRef<int>;
-String _$driverJobActionsHash() => r'de4ade32d8b6676a3b56df3a2ad69e78b695d288';
+String _$driverJobActionsHash() => r'd346c386e98b068d72cffeed14c1955892ac584a';
 
 /// Driver-side writes: start, check-ins, scans, photos, sign off.
 ///

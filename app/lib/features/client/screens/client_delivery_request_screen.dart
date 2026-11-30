@@ -11,9 +11,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/step_indicator.dart';
 import '../../../core/providers/business_settings_provider.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../providers/client_providers.dart';
 
 /// 4-step delivery request: Items → Date → Address → Confirm.
@@ -66,28 +68,47 @@ class _ClientDeliveryRequestScreenState
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth > 900;
 
+      final steps = [
+        StepIndicator(
+          steps: const ['Items', 'Date', 'Address', 'Confirm'],
+          currentStep: _step,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        switch (_step) {
+          0 => _ItemsStep(desktop: desktop, onNext: _next),
+          1 => _DateStep(onBack: _back, onNext: _next),
+          2 => _AddressStep(onBack: _back, onNext: _next),
+          _ => _ConfirmStep(
+              submitting: _submitting,
+              onBack: _back,
+              onSubmit: _submit,
+            ),
+        },
+      ];
+
+      if (!desktop) {
+        // Phone: a full-screen flow over the tabs. ✕ leaves it; after the
+        // first step the bar's back button goes back a step.
+        return MobilePage(
+          title: 'Get items back',
+          leading: _step == 0 ? PageLeading.close : PageLeading.back,
+          onLeading: _step == 0 ? null : _back,
+          fallbackRoute: '/client/dashboard',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: steps,
+          ),
+        );
+      }
+
       return SingleChildScrollView(
-        padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('New Delivery Request', style: tt.displaySmall),
             const SizedBox(height: AppSpacing.md),
-            StepIndicator(
-              steps: const ['Items', 'Date', 'Address', 'Confirm'],
-              currentStep: _step,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            switch (_step) {
-              0 => _ItemsStep(desktop: desktop, onNext: _next),
-              1 => _DateStep(onBack: _back, onNext: _next),
-              2 => _AddressStep(onBack: _back, onNext: _next),
-              _ => _ConfirmStep(
-                  submitting: _submitting,
-                  onBack: _back,
-                  onSubmit: _submit,
-                ),
-            },
+            ...steps,
           ],
         ),
       );
@@ -360,7 +381,7 @@ class _DateStep extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,
@@ -527,7 +548,7 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
         _postCode.text.trim().isNotEmpty;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,
@@ -681,7 +702,7 @@ class _ConfirmStep extends ConsumerWidget {
         );
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,

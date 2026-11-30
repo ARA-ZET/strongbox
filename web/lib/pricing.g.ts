@@ -8,25 +8,29 @@ export const DEFAULT_PRICES = {
       "id": "small",
       "label": "Small Box (45L)",
       "desc": "Documents, books, small tech",
-      "price": 195
+      "litres": 45,
+      "price": 9
     },
     {
       "id": "medium",
       "label": "Medium Box (80L)",
       "desc": "Clothing, kitchenware",
-      "price": 295
+      "litres": 80,
+      "price": 15
     },
     {
       "id": "large",
       "label": "Large Box (120L)",
       "desc": "Bulky bedding, winter gear",
-      "price": 395
+      "litres": 120,
+      "price": 23
     },
     {
       "id": "xl",
       "label": "XL Heavy-Duty Box",
       "desc": "Heavy or oversized boxable items",
-      "price": 595
+      "litres": 160,
+      "price": 30
     }
   ],
   "looseItemCategories": [
@@ -44,126 +48,210 @@ export const DEFAULT_PRICES = {
       "name": "Dining Table",
       "category": "Tables",
       "icon": "table_restaurant",
-      "price": 145
+      "lengthCm": 180,
+      "widthCm": 90,
+      "heightCm": 75,
+      "price": 226
     },
     {
       "id": "coffee-table",
       "name": "Coffee Table",
       "category": "Tables",
       "icon": "table_bar",
-      "price": 85
+      "lengthCm": 120,
+      "widthCm": 60,
+      "heightCm": 45,
+      "price": 60
     },
     {
       "id": "desk",
       "name": "Desk",
       "category": "Office",
       "icon": "desk",
-      "price": 110
+      "lengthCm": 140,
+      "widthCm": 70,
+      "heightCm": 75,
+      "price": 137
     },
     {
       "id": "tv-stand",
       "name": "TV Stand",
       "category": "Tables",
       "icon": "tv",
-      "price": 95
+      "lengthCm": 150,
+      "widthCm": 40,
+      "heightCm": 50,
+      "price": 56
     },
     {
       "id": "office-chair",
       "name": "Office Chair",
       "category": "Office",
       "icon": "chair",
-      "price": 85
+      "lengthCm": 65,
+      "widthCm": 65,
+      "heightCm": 110,
+      "price": 86
     },
     {
       "id": "bookshelf",
       "name": "Bookshelf",
       "category": "Office",
       "icon": "shelves",
-      "price": 100
+      "lengthCm": 80,
+      "widthCm": 30,
+      "heightCm": 180,
+      "price": 80
     },
     {
       "id": "single-bed",
       "name": "Single Bed",
       "category": "Beds",
       "icon": "single_bed",
-      "price": 120
+      "lengthCm": 188,
+      "widthCm": 92,
+      "heightCm": 60,
+      "price": 193
+    },
+    {
+      "id": "three-quarter-bed",
+      "name": "Three-Quarter Bed",
+      "category": "Beds",
+      "icon": "bed",
+      "lengthCm": 188,
+      "widthCm": 107,
+      "heightCm": 60,
+      "price": 224
     },
     {
       "id": "double-bed",
       "name": "Double Bed",
       "category": "Beds",
       "icon": "bed",
-      "price": 175
+      "lengthCm": 188,
+      "widthCm": 137,
+      "heightCm": 60,
+      "price": 287
     },
     {
       "id": "queen-bed",
       "name": "Queen Bed",
       "category": "Beds",
       "icon": "king_bed",
-      "price": 195
+      "lengthCm": 188,
+      "widthCm": 152,
+      "heightCm": 60,
+      "price": 317
+    },
+    {
+      "id": "king-bed",
+      "name": "King Bed",
+      "category": "Beds",
+      "icon": "king_bed",
+      "lengthCm": 188,
+      "widthCm": 183,
+      "heightCm": 60,
+      "price": 382
     },
     {
       "id": "bicycle",
       "name": "Bicycle",
       "category": "Outdoor",
       "icon": "pedal_bike",
-      "price": 110
+      "lengthCm": 175,
+      "widthCm": 60,
+      "heightCm": 105,
+      "price": 204
     },
     {
       "id": "surfboard",
       "name": "Surfboard",
       "category": "Outdoor",
       "icon": "surfing",
-      "price": 95
+      "lengthCm": 200,
+      "widthCm": 55,
+      "heightCm": 10,
+      "price": 21
     },
     {
       "id": "fridge",
       "name": "Fridge",
       "category": "Appliances",
       "icon": "kitchen",
-      "price": 195
+      "lengthCm": 60,
+      "widthCm": 65,
+      "heightCm": 170,
+      "price": 123
     },
     {
       "id": "washing-machine",
       "name": "Washing Machine",
       "category": "Appliances",
       "icon": "local_laundry_service",
-      "price": 175
+      "lengthCm": 60,
+      "widthCm": 60,
+      "heightCm": 85,
+      "price": 58
     },
     {
       "id": "mirror",
       "name": "Mirror",
       "category": "Other",
       "icon": "wall_art",
-      "price": 75
+      "lengthCm": 100,
+      "widthCm": 80,
+      "heightCm": 10,
+      "price": 15
     },
     {
       "id": "golf-bag",
       "name": "Golf Bag",
       "category": "Outdoor",
       "icon": "sports_golf",
-      "price": 85
+      "lengthCm": 125,
+      "widthCm": 35,
+      "heightCm": 35,
+      "price": 28
     },
     {
       "id": "luggage",
       "name": "Large Suitcase",
       "category": "Other",
       "icon": "luggage",
-      "price": 75
+      "lengthCm": 75,
+      "widthCm": 50,
+      "heightCm": 30,
+      "price": 21
     },
     {
       "id": "kayak",
       "name": "Kayak",
       "category": "Outdoor",
       "icon": "kayaking",
-      "price": 145
+      "lengthCm": 300,
+      "widthCm": 70,
+      "heightCm": 40,
+      "price": 156
     },
     {
       "id": "sofa",
       "name": "2-Seater Sofa",
       "category": "Other",
       "icon": "weekend",
-      "price": 220
+      "lengthCm": 150,
+      "widthCm": 85,
+      "heightCm": 85,
+      "price": 200
+    },
+    {
+      "id": "sofa-3-seater",
+      "name": "3-Seater Sofa",
+      "category": "Other",
+      "icon": "weekend",
+      "lengthCm": 200,
+      "widthCm": 90,
+      "heightCm": 85,
+      "price": 284
     }
   ],
   "itemIcons": [
@@ -253,5 +341,14 @@ export const DEFAULT_PRICES = {
     "desc": "A professional packer helps you pack, wrap and label on pickup day",
     "price": 250,
     "minHours": 2
+  },
+  "measuredItem": {
+    "label": "Your own item (by size)",
+    "desc": "Anything not on the list — give its size and it's charged by volume. Your driver checks the size at pickup.",
+    "price": 185
   }
 };
+
+/** Trips a pickup's transport covers: collection + return delivery. A
+ *  vehicle's price is one-way; a pickup charges it this many times. */
+export const PICKUP_TRANSPORT_TRIPS = 2;

@@ -6,8 +6,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/contact_us_card.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/mobile_page.dart';
+import '../../../core/widgets/segmented_tabs.dart';
 import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
+import '../widgets/client_shell.dart';
 import '../widgets/new_order_button.dart';
 import '../widgets/order_tile.dart';
 
@@ -31,49 +34,43 @@ class ClientOrdersScreen extends ConsumerWidget {
       builder: (context, constraints) {
         final desktop = constraints.maxWidth > 900;
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Orders', style: tt.displaySmall),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Your pickups and deliveries, live.',
-                        style: tt.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+        final body = <Widget>[
+              if (desktop) ...[
+                Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Orders', style: tt.displaySmall),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Your pickups and deliveries, live.',
+                          style: tt.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    const OrderActions(),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: SegmentedTabs<bool>(
+                  segments: [
+                    (false, 'Active (${active.length})'),
+                    (true, 'Past (${done.length})'),
+                  ],
+                  selected: past,
+                  onChanged: (value) => context.go(
+                    value ? '/client/orders?view=past' : '/client/orders',
                   ),
-                  const OrderActions(),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('Active (${active.length})'),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text('Past (${done.length})'),
-                  ),
-                ],
-                selected: {past},
-                onSelectionChanged: (value) => context.go(
-                  value.first ? '/client/orders?view=past' : '/client/orders',
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -100,7 +97,24 @@ class ClientOrdersScreen extends ConsumerWidget {
                 for (final job in shown) OrderTile(job: job),
               const SizedBox(height: AppSpacing.lg),
               const ContactUsCard(dense: true),
-            ],
+        ];
+
+        if (!desktop) {
+          return MobilePage(
+            title: 'Orders',
+            largeTitle: true,
+            actions: ClientHeaderActions.all,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: body,
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: body,
           ),
         );
       },

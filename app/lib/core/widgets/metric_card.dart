@@ -4,6 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadow.dart';
 import '../theme/app_spacing.dart';
+import '../theme/responsive.dart';
 
 /// Icon-less stat card for fleet/reports (doc 11). Optional coloured left
 /// border and trend badge.
@@ -28,7 +29,7 @@ class MetricCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,

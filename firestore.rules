@@ -6,8 +6,14 @@ service cloud.firestore {
     function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-    function isAdmin() { return signedIn() && me().role == 'admin'; }
-    function isDriver() { return signedIn() && me().role == 'driver'; }
+    function isAdmin() {
+      return signedIn() && me().role == 'admin' &&
+        me().get('isDeleted', false) != true;
+    }
+    function isDriver() {
+      return signedIn() && me().role == 'driver' &&
+        me().get('isDeleted', false) != true;
+    }
     // A closed account's login is deleted, but its last token works for up
     // to an hour — its archived profile reads as nobody.
     function isClient() {
@@ -22,9 +28,46 @@ service cloud.firestore {
       let unit = get(/databases/$(database)/documents/storageUnits/$(unitId)).data;
       return unit.clientId == myClientId() && unit.status == 'pendingPickup';
     }
-    function ownsClientDoc(data) {
+    function ownsClientDoc(clientId, data) {
       return isClient() &&
-        (data.primaryUserId == request.auth.uid || data.id == myClientId());
+        (data.primaryUserId == request.auth.uid || clientId == myClientId());
+    }
+    // A unit on a job dispatched to the signed-in driver.
+    function onMyJob(unit) {
+      return unit.get('jobId', null) != null &&
+        get(/databases/$(database)/documents/jobs/$(unit.jobId))
+          .data.driverId == request.auth.uid;
+    }
+    // Photos are keyed by the unit or job they show (`entityId`).
+    function myUnitOrJob(entityId) {
+      return get(/databases/$(database)/documents/storageUnits/$(entityId))
+          .data.clientId == myClientId() ||
+        get(/databases/$(database)/documents/jobs/$(entityId))
+          .data.clientId == myClientId();
+    }
+    // What a driver may do to their own job, in order: start it, work it,
+    // have the client sign (pickup → collected once every unit is scanned
+    // or marked not collected; delivery / supply drop → completed once
+    // every unit is handed over), then receive a pickup's units at the
+    // facility. Never backwards, and never a step skipped.
+    function driverStep(before, after) {
+      return
+        (before.status == 'assigned' && after.status == 'inProgress') ||
+        (before.status == after.status &&
+          before.status in ['inProgress', 'collected', 'completed']) ||
+        (before.status == 'inProgress' && after.status == 'collected' &&
+          before.type == 'pickup' &&
+          after.clientSignatureUrl is string &&
+          after.scannedUnitIds.size() > 0 &&
+          after.scannedUnitIds
+            .concat(after.get('notCollectedUnitIds', []))
+            .hasAll(after.storageUnitIds)) ||
+        (before.status == 'inProgress' && after.status == 'completed' &&
+          before.type != 'pickup' &&
+          after.clientSignatureUrl is string &&
+          after.handedOverUnitIds.hasAll(after.storageUnitIds)) ||
+        (before.status == 'collected' && after.status == 'completed' &&
+          after.receivedUnitIds.hasAll(after.scannedUnitIds));
     }
 
     // ---- Users ---------------------------------------------------------
@@ -35,6 +78,8 @@ service cloud.firestore {
       allow create: if isAdmin() ||
         (isOwner(uid) &&
           request.resource.data.role == 'client' &&
+          request.resource.data.tenantId == 'strongbox-default' &&
+          request.resource.data.get('isDeleted', false) == false &&
           request.resource.data.get('clientId', null) == null);
       // Users edit their own profile, never their role, tenant or billing
       // state. clientId is set once, to a client record they own.
@@ -52,17 +97,29 @@ service cloud.firestore {
 
     // ---- Clients -------------------------------------------------------
     match /clients/{clientId} {
-      allow read: if isAdmin() || ownsClientDoc(resource.data);
+      allow read: if isAdmin() || ownsClientDoc(clientId, resource.data);
+      // Sign-up creates the one client record of a client login that has
+      // none yet — a fresh one: no billing state, not closed.
       allow create: if isAdmin() ||
-        (isClient() && request.resource.data.primaryUserId == request.auth.uid) ||
-        (signedIn() && request.resource.data.primaryUserId == request.auth.uid);
-      // Clients may edit their own profile, but billing fields
-      // (subscription state, Stripe ids) are set by ops or Stripe, and
-      // closing an account goes through the account-closure functions.
+        (isClient() &&
+          me().get('clientId', null) == null &&
+          request.resource.data.primaryUserId == request.auth.uid &&
+          request.resource.data.tenantId == me().tenantId &&
+          request.resource.data.get('subscriptionStatus', 'incomplete')
+            == 'incomplete' &&
+          request.resource.data.get('subscriptionId', null) == null &&
+          request.resource.data.get('stripeCustomerId', null) == null &&
+          request.resource.data.get('closure', null) == null &&
+          request.resource.data.get('isDeleted', false) == false);
+      // Clients may edit their own profile, but who owns the record and
+      // its billing state are not theirs to set (the functions write
+      // subscriptionStatus), and closing an account goes through the
+      // account-closure functions.
       allow update: if isAdmin() ||
-        (ownsClientDoc(resource.data) &&
+        (ownsClientDoc(clientId, resource.data) &&
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(
-            ['subscriptionStatus', 'subscriptionId', 'stripeCustomerId',
+            ['primaryUserId', 'tenantId', 'memberIds',
+             'subscriptionStatus', 'subscriptionId', 'stripeCustomerId',
              'closure', 'isDeleted', 'deletedAt', 'isActive']));
     }
 
@@ -71,8 +128,20 @@ service cloud.firestore {
       allow read: if isAdmin() || isDriver() ||
         (isClient() && resource.data.clientId == myClientId());
       // Booking (bookPickup) and delivery requests (requestDelivery) go
-      // through Cloud Functions, which check ownership and status.
-      allow write: if isAdmin() || isDriver();
+      // through Cloud Functions, which check ownership and status. Only
+      // admins register or edit units; nothing is ever hard-deleted.
+      allow create, update: if isAdmin();
+      allow delete: if false;
+      // A driver moves the units on their own job — scan, receive, hand
+      // over, mark not collected, add a photo — and nothing else: never
+      // the owner, the size or the rate.
+      allow update: if isDriver() && onMyJob(resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['status', 'condition', 'warehouseLocationId', 'receivedAt',
+           'jobId', 'photoIds', 'updatedAt']) &&
+        (request.resource.data.status == resource.data.status ||
+          request.resource.data.status in
+            ['inTransit', 'inStorage', 'delivered', 'cancelled']);
       // While packing (unit still with them, awaiting pickup) a client may
       // add / remove their photos and note what's inside — nothing else.
       allow update: if isClient() &&
@@ -89,29 +158,21 @@ service cloud.firestore {
     match /items/{itemId} {
       allow read: if isAdmin() || isDriver() ||
         (isClient() && resource.data.clientId == myClientId());
-      allow write: if isAdmin() || isDriver();
+      allow create, update: if isAdmin();
+      allow delete: if false;
     }
 
     // ---- QR ------------------------------------------------------------
     match /qrCodes/{codeId} {
       allow read: if isAdmin() || isDriver();
-      allow write: if isAdmin();
-      // At a booked pickup the driver links a printed, unused label to an
-      // item. Once linked a code never changes (rule 20).
-      allow update: if isDriver() &&
-        resource.data.isLinked == false &&
-        request.resource.data.isLinked == true &&
-        request.resource.data.storageUnitId is string &&
-        request.resource.data.linkedBy == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-          ['storageUnitId', 'isLinked', 'linkedAt', 'linkedBy', 'tenantId']);
+      // Booked units get their code from bookPickup; admins link printed
+      // labels. Drivers only read codes (to resolve a scan).
+      allow create, update: if isAdmin();
+      allow delete: if false;
     }
     match /qrBatches/{batchId} {
-      allow read, write: if isAdmin();
-      // …and bumps its batch's linked count.
-      allow update: if isDriver() &&
-        request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['linkedCount']);
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
     }
 
     // ---- Jobs ----------------------------------------------------------
@@ -124,47 +185,30 @@ service cloud.firestore {
       // from the client. Admins create ops jobs and confirm bookings.
       allow create: if isAdmin();
       // Drivers work their own dispatched jobs: check-ins, scans, photos,
-      // sign-off and receiving. They can't reassign, re-price, reschedule
-      // or confirm a job, or touch one ops hasn't confirmed or that was
-      // cancelled (clients cancel via the cancelOrder function).
+      // sign-off and receiving — in that order (driverStep). They can't
+      // reassign, re-price, reschedule or confirm a job, change its
+      // manifest, or touch one ops hasn't confirmed or that was cancelled
+      // (clients cancel via the cancelOrder function).
       allow update: if isAdmin() ||
         (isDriver() && resource.data.driverId == request.auth.uid &&
-          !(resource.data.status in ['pendingConfirmation', 'cancelled']) &&
           request.resource.data.driverId == resource.data.driverId &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'departedAt', 'arrivedAt', 'collectedAt', 'completedAt',
             'scannedUnitIds', 'receivedUnitIds', 'handedOverUnitIds',
+            'notCollectedUnitIds',
             'photoIds', 'clientSignatureUrl', 'clientConfirmMethod',
             'recipientName', 'driverNotes', 'updatedAt']) &&
-          request.resource.data.status in
-            ['inProgress', 'collected', 'completed']);
-      match /events/{eventId} {
-        allow read: if signedIn();
-        allow create: if isAdmin() || isDriver();
-      }
-    }
-
-    // ---- Quotes --------------------------------------------------------
-    // The public calculator never writes here: a quote is drafted in the
-    // browser and only lands once a signed-in client accepts it. Accepted
-    // quotes are immutable except for the status changes ops drive.
-    match /quotes/{quoteId} {
-      allow read: if isAdmin() ||
-        (isClient() && resource.data.clientId == myClientId());
-      allow create: if isAdmin() ||
-        (isClient() &&
-          request.resource.data.clientId == myClientId() &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.status == 'accepted');
-      allow update: if isAdmin() ||
-        (isClient() && resource.data.clientId == myClientId() &&
-          request.resource.data.status == 'cancelled');
+          driverStep(resource.data, request.resource.data));
       allow delete: if false;
     }
 
     // ---- Photos --------------------------------------------------------
     match /photos/{photoId} {
-      allow read: if signedIn();
+      // Staff see every photo; a client only those of their own units and
+      // orders (queried by `entityId`).
+      allow read: if isAdmin() || isDriver() ||
+        (isClient() && (resource.data.uploadedBy == request.auth.uid ||
+          myUnitOrJob(resource.data.entityId)));
       allow create: if isAdmin() || isDriver() ||
         // A client's packing photo of their own box awaiting pickup.
         (isClient() &&
@@ -181,26 +225,28 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['isDeleted', 'deletedAt']) &&
           request.resource.data.isDeleted == true);
+      allow delete: if false;
     }
 
     // ---- Audit trail (append-only) ------------------------------------
     match /auditEvents/{eventId} {
       allow read: if isAdmin() || isDriver();
-      allow create: if signedIn();
+      // Written by the app alongside the change it records, only ever in
+      // the writer's own name and tenant.
+      allow create: if signedIn() &&
+        request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.tenantId == me().tenantId;
       allow update, delete: if false;
     }
 
     // ---- Notifications -------------------------------------------------
     // Every new doc is pushed (and may be emailed) by the
-    // onNotificationCreated function, so only admins address people;
-    // anyone signed in may raise a plain alert to the admins (userId null).
+    // onNotificationCreated function, so only admins and the functions
+    // create them.
     match /notifications/{notifId} {
       allow read: if isAdmin() ||
         (signedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isAdmin() ||
-        (signedIn() &&
-          request.resource.data.get('userId', null) == null &&
-          request.resource.data.type == 'systemAlert');
+      allow create: if isAdmin();
       // Recipients only mark things read.
       allow update: if (isAdmin() ||
           (signedIn() && resource.data.userId == request.auth.uid)) &&
@@ -250,6 +296,8 @@ service cloud.firestore {
     // ---- Billing --------------------------------------------------------
     // Invoices are issued by the monthlyInvoices function. Admins only
     // settle an open one — paid (EFT received) or voided — never amounts.
+    // Online payments settle it from the paystackWebhook function (Admin
+    // SDK), never from a client.
     match /invoices/{invoiceId} {
       allow read: if isAdmin() ||
         (isClient() && resource.data.clientId == myClientId());
@@ -261,13 +309,10 @@ service cloud.firestore {
            'updatedAt']);
       allow create, delete: if false;
     }
-    match /subscriptions/{subId} {
-      allow read: if isAdmin() ||
-        (isClient() && resource.data.clientId == myClientId());
-      allow write: if false;
-    }
-    match /customers/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+    // Charges confirmed by Paystack, written by the paystackWebhook function
+    // only — including ones that could not be applied and need a refund.
+    match /payments/{reference} {
+      allow read: if isAdmin();
       allow write: if false;
     }
 
@@ -280,7 +325,7 @@ service cloud.firestore {
       allow create, update: if isAdmin() &&
         request.resource.data.keys().hasOnly(['tenantId', 'boxes',
           'looseItemCategories', 'looseItems', 'vehicles', 'supplies',
-          'packingHelper', 'updatedAt', 'updatedBy']) &&
+          'packingHelper', 'measuredItem', 'updatedAt', 'updatedBy']) &&
         request.resource.data.tenantId == tenantId &&
         request.resource.data.updatedBy == request.auth.uid &&
         request.resource.data.updatedAt == request.time &&
@@ -296,7 +341,9 @@ service cloud.firestore {
           (request.resource.data.supplies is list &&
             request.resource.data.supplies.size() <= 30)) &&
         (!('packingHelper' in request.resource.data) ||
-          request.resource.data.packingHelper is map);
+          request.resource.data.packingHelper is map) &&
+        (!('measuredItem' in request.resource.data) ||
+          request.resource.data.measuredItem is map);
       allow delete: if false;
     }
 

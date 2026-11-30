@@ -72,6 +72,11 @@ function buildDart() {
   for (const [k, v] of Object.entries(tokens.font.size)) {
     L.push(`  static const double font${cap(k)} = ${v.toFixed(1)};`);
   }
+  L.push("");
+  L.push("  // Phone widths (< 600px).");
+  for (const [k, v] of Object.entries(tokens.font.sizeCompact)) {
+    L.push(`  static const double font${cap(k)}Compact = ${v.toFixed(1)};`);
+  }
   L.push("}");
   L.push("");
   return L.join("\n");
@@ -87,6 +92,7 @@ function buildTs() {
   for (const [k, v] of Object.entries(tokens.space)) cssVars.push(`  --space-${k}: ${v}px;`);
   for (const [k, v] of Object.entries(tokens.radius)) cssVars.push(`  --radius-${k}: ${v}px;`);
   for (const [k, v] of Object.entries(tokens.font.size)) cssVars.push(`  --font-${k}: ${v}px;`);
+  for (const [k, v] of Object.entries(tokens.font.sizeCompact)) cssVars.push(`  --font-${k}-compact: ${v}px;`);
 
   return [
     `// ${BANNER}`,

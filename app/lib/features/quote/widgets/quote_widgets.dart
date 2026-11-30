@@ -4,15 +4,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/price_catalog.dart';
+import '../../../core/models/quote.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/brand_logo.dart';
+import '../../../core/widgets/dialog_actions.dart';
 import '../../../core/widgets/quantity_stepper.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../orders/widgets/sized_item_form.dart';
 import '../providers/quote_providers.dart';
 
 /// "Book pickup": signed-in clients go straight to booking; anyone else
@@ -20,7 +24,8 @@ import '../providers/quote_providers.dart';
 void startBooking(BuildContext context, WidgetRef ref) {
   final user = ref.read(currentUserProvider).valueOrNull;
   if (user != null && user.role == UserRole.client) {
-    context.go('/client/order/book');
+    // On top of the quote, so back returns to it.
+    context.push('/client/order/book');
     return;
   }
   ref.read(quoteControllerProvider.notifier).requestBooking();
@@ -130,7 +135,7 @@ class QuoteSummaryCard extends ConsumerWidget {
         );
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.navyDeep,
         borderRadius: AppRadius.md,
@@ -174,11 +179,18 @@ class QuoteSummaryCard extends ConsumerWidget {
                 style: tt.bodySmall
                     ?.copyWith(color: AppColors.sky, letterSpacing: 1)),
             const SizedBox(height: AppSpacing.xs),
-            if (totals.vehicle != null)
-              row('Pickup (${totals.vehicle!.label})',
-                  formatZar(totals.pickupZar),
+            // Transport is both trips, paid now: the collection and the
+            // return delivery when the client wants their things back.
+            if (totals.vehicle != null) ...[
+              row('Collection (${totals.vehicle!.label})',
+                  formatZar(totals.vehicle!.tripZar),
                   style: tt.bodySmall
                       ?.copyWith(color: AppColors.onNavyVariant)),
+              row('Return delivery (${totals.vehicle!.label})',
+                  formatZar(totals.pickupZar - totals.vehicle!.tripZar),
+                  style: tt.bodySmall
+                      ?.copyWith(color: AppColors.onNavyVariant)),
+            ],
             for (final line in totals.supplyLines)
               row('${line.quantity} × ${line.name}',
                   formatZar(line.quantity * line.unitZar),
@@ -256,7 +268,12 @@ class QuoteBottomBar extends ConsumerWidget {
                 ),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+                // The theme's disabled colours vanish on navy.
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  disabledBackgroundColor: AppColors.navySoft,
+                  disabledForegroundColor: AppColors.onNavyVariant,
+                ),
                 onPressed: totals.isEmpty
                     ? null
                     : viewQuote
@@ -390,6 +407,7 @@ class BoxQuoteRow extends ConsumerWidget {
                 Text(
                     [
                       if (box.description.isNotEmpty) box.description,
+                      if (box.hasSize) '${box.litres} L',
                       '${formatZar(box.monthlyZar)}/mo',
                     ].join(' · '),
                     style: tt.bodySmall),
@@ -435,8 +453,12 @@ class LooseItemQuoteRow extends ConsumerWidget {
                     style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
-                Text('${item.category} · ${formatZar(item.monthlyZar)}/mo',
-                    style: tt.bodySmall),
+                Text(
+                    '${item.hasSize ? item.sizeLabel : item.category} · '
+                    '${formatZar(item.monthlyZar)}/mo',
+                    style: tt.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -454,6 +476,188 @@ class LooseItemQuoteRow extends ConsumerWidget {
               onChanged: (n) => controller.setLoose(item.id, n),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// One of the client's own items in the quote: its size and price, tap to
+/// edit, stepper for how many.
+class CustomItemQuoteRow extends ConsumerWidget {
+  const CustomItemQuoteRow({super.key, required this.index});
+
+  /// Position in [QuoteDraft.custom].
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(quoteControllerProvider.select((q) =>
+        index < q.draft.custom.length ? q.draft.custom[index] : null));
+    if (item == null) return const SizedBox.shrink();
+    final rate = ref.watch(priceCatalogProvider).measuredItem;
+    final tt = Theme.of(context).textTheme;
+    final controller = ref.read(quoteControllerProvider.notifier);
+    return InkWell(
+      borderRadius: AppRadius.sm,
+      onTap: () => CustomItemDialog.show(context, initial: item, index: index),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Row(
+          children: [
+            const Icon(Icons.straighten, color: AppColors.accentDeep),
+            const SizedBox(width: AppSpacing.sm + 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.label,
+                      style:
+                          tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                  Text(
+                      '${item.sizeLabel} · '
+                      '${formatZar(rate.monthlyFor(item.volumeM3))}/mo',
+                      style: tt.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+            QuantityStepper(
+              value: item.quantity,
+              onChanged: (n) => controller.setCustomQuantity(index, n),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Adds (or edits) one of the client's own items: a name and its size,
+/// priced by volume as they type.
+class CustomItemDialog extends ConsumerStatefulWidget {
+  const CustomItemDialog({super.key, this.initial, this.index});
+
+  final CustomItem? initial;
+
+  /// The item being edited; null adds a new one.
+  final int? index;
+
+  static Future<void> show(
+    BuildContext context, {
+    CustomItem? initial,
+    int? index,
+  }) =>
+      showDialog<void>(
+        context: context,
+        builder: (_) => CustomItemDialog(initial: initial, index: index),
+      );
+
+  @override
+  ConsumerState<CustomItemDialog> createState() => _CustomItemDialogState();
+}
+
+class _CustomItemDialogState extends ConsumerState<CustomItemDialog> {
+  late final _sized = SizedItemControllers(
+    label: widget.initial?.label ?? '',
+    sides: widget.initial == null
+        ? null
+        : (
+            widget.initial!.lengthCm,
+            widget.initial!.widthCm,
+            widget.initial!.heightCm,
+          ),
+  );
+  late int _quantity = widget.initial?.quantity ?? 1;
+
+  @override
+  void dispose() {
+    _sized.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final entry = _sized.entry;
+    if (entry == null) return;
+    ref.read(quoteControllerProvider.notifier).setCustom(
+          CustomItem(
+            label: entry.label,
+            lengthCm: entry.lengthCm,
+            widthCm: entry.widthCm,
+            heightCm: entry.heightCm,
+            quantity: _quantity,
+          ),
+          index: widget.index,
+        );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rate = ref.watch(priceCatalogProvider).measuredItem;
+    final tt = Theme.of(context).textTheme;
+    final editing = widget.index != null;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      title: Text(editing ? 'Edit your item' : 'Add your own item'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Not on our list? Give its size and we charge by the space '
+                'it takes: ${formatZar(rate.perM3Zar)} per m³ a month. Your '
+                'driver checks the size at pickup.',
+                style: tt.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedItemFields(
+                controllers: _sized,
+                rate: rate,
+                onChanged: () => setState(() {}),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(child: Text('How many?', style: tt.bodyMedium)),
+                  QuantityStepper(
+                    value: _quantity,
+                    onChanged: (n) =>
+                        setState(() => _quantity = n.clamp(1, 99)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              DialogActions(
+                saveLabel: editing ? 'Save' : 'Add to quote',
+                onSave: _sized.entry == null ? null : _save,
+              ),
+              if (editing) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppColors.statusError),
+                    onPressed: () {
+                      ref
+                          .read(quoteControllerProvider.notifier)
+                          .setCustomQuantity(widget.index!, 0);
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('Remove from quote'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -516,6 +720,7 @@ class _PickerFrame extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           const Expanded(child: LooseItemPicker()),
+          const _OwnItemLink(),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
             width: double.infinity,
@@ -526,6 +731,29 @@ class _PickerFrame extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Not on the list? Add your own item" — closes the picker and opens
+/// [CustomItemDialog].
+class _OwnItemLink extends ConsumerWidget {
+  const _OwnItemLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(priceCatalogProvider).offersMeasured) {
+      return const SizedBox.shrink();
+    }
+    return TextButton.icon(
+      onPressed: () {
+        final navigator = Navigator.of(context);
+        final outer = navigator.context;
+        navigator.pop();
+        CustomItemDialog.show(outer);
+      },
+      icon: const Icon(Icons.straighten),
+      label: const Text('Not on the list? Add your own item by size'),
     );
   }
 }
@@ -553,8 +781,8 @@ class _LooseItemPickerState extends ConsumerState<LooseItemPicker> {
     final list = visible.isEmpty
         ? const Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
-            child: Text('No items match — try another word, or add the '
-                'nearest size and tell us in the booking notes.'),
+            child: Text('No items match — try another word, or add it '
+                'as your own item by its size.'),
           )
         : ListView.builder(
             shrinkWrap: widget.shrinkWrap,
@@ -686,7 +914,7 @@ class VehicleChoice extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Text(formatZar(vehicle.onceOffZar),
+                    Text('${formatZar(vehicle.tripZar)}/trip',
                         style: tt.titleSmall),
                   ],
                 ),
@@ -718,7 +946,7 @@ class QuoteSection extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.md,

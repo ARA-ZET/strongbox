@@ -5,6 +5,7 @@
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 
+const { HttpsError } = require("firebase-functions/v2/https");
 const { COL, NOTIFY, AUDIT, SYSTEM_ACTOR } = require("./constants");
 const billing = require("./billing");
 const messages = require("./messages");
@@ -13,6 +14,60 @@ const messages = require("./messages");
 const NOT_FOUND = 5;
 /** A deterministic doc id was already written. */
 const ALREADY_EXISTS = 6;
+
+/**
+ * Why [client] may not place a new order, or null when they may. Pure.
+ * Business rules: a past-due account can see its items and pay, but not
+ * book pickups or request deliveries until it has settled; a cancelled or
+ * closed one cannot order at all.
+ * @param {object|undefined} user the caller's users doc
+ * @param {object|undefined} client their clients doc
+ * @return {{code: string, message: string}|null}
+ */
+function orderBlock(user, client) {
+  if (!user || user.role !== "client" || !user.clientId ||
+      user.isDeleted === true) {
+    return { code: "permission-denied",
+      message: "Orders are placed from a client account." };
+  }
+  if (!client || client.isDeleted === true) {
+    return { code: "failed-precondition",
+      message: "This account is closed — contact us to reopen it." };
+  }
+  if (client.subscriptionStatus === "cancelled") {
+    return { code: "failed-precondition",
+      message: "This account is closed — contact us to reopen it." };
+  }
+  if (client.subscriptionStatus === "pastDue") {
+    return { code: "failed-precondition",
+      message: "You have an overdue invoice. Pay it under Billing and " +
+        "you can place new orders straight away." };
+  }
+  return null;
+}
+
+/**
+ * The signed-in client placing an order, or an HttpsError saying why not.
+ * @param {FirebaseFirestore.Firestore} db
+ * @param {object} request a callable request
+ * @return {Promise<{uid: string, clientId: string, tenantId: string}>}
+ */
+async function orderingClient(db, request) {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const userSnap = await db.collection(COL.users).doc(uid).get();
+  const user = userSnap.exists ? userSnap.data() : undefined;
+  if (user && user.role === "client" && !user.clientId) {
+    throw new HttpsError("failed-precondition",
+        "Your account is still being set up — try again in a moment.");
+  }
+  const clientSnap = user && user.clientId ?
+    await db.collection(COL.clients).doc(user.clientId).get() : null;
+  const block = orderBlock(user,
+      clientSnap && clientSnap.exists ? clientSnap.data() : undefined);
+  if (block) throw new HttpsError(block.code, block.message);
+  return { uid, clientId: user.clientId, tenantId: user.tenantId };
+}
 
 /**
  * @param {FirebaseFirestore.Firestore} db
@@ -129,122 +184,161 @@ function createStore(db) {
     if (change) logger.info("Billing status changed", { clientId, ...change });
   }
 
-  /** Issues one client's invoice for [period]; returns it, or null. */
-  async function issueInvoice(clientDoc, rates, period) {
-    const client = { id: clientDoc.id, ...clientDoc.data() };
-    const units = await db.collection(COL.storageUnits)
-        .where("tenantId", "==", client.tenantId)
-        .where("clientId", "==", client.id)
-        .where("isDeleted", "==", false)
-        .get();
-    const jobs = await db.collection(COL.jobs)
-        .where("tenantId", "==", client.tenantId)
-        .where("clientId", "==", client.id)
-        .where("isDeleted", "==", false)
-        .get();
-    const invoice = billing.buildInvoice(client,
-        units.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
-        rates, period,
-        jobs.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
-    if (!invoice) return null;
+  /** How many units one invoice carries — a transaction is ≤ 500 writes. */
+  const MAX_UNITS_PER_INVOICE = 400;
 
-    const id = billing.invoiceId(client.id, period);
-    const batch = db.batch();
-    // Stamp each billed job so its once-off charge is never billed twice.
-    for (const charge of invoice.charges) {
-      batch.update(db.collection(COL.jobs).doc(charge.jobId), {
-        invoicedIn: id,
-        updatedAt: FieldValue.serverTimestamp(),
+  /**
+   * Invoices what [clientDoc] owes now: units whose billed period has run
+   * out (or that were never billed), each for its next month, plus once-off
+   * charges not billed yet. With [job] — the pickup the client has just
+   * signed for — the units scanned on it start their first month here.
+   * One transaction: the invoice, each unit's `billedThrough`, and each
+   * charged job's `invoicedIn` land together or not at all, so nothing is
+   * billed twice and nothing billed is left unstamped.
+   * @param {FirebaseFirestore.DocumentSnapshot} clientDoc
+   * @param {Object<string, number>} rates from billing.ratesFrom()
+   * @param {Date} now
+   * @param {{id: string, scannedUnitIds?: string[]}} [job]
+   * @return {Promise<object|null>} the invoice, or null (nothing to bill)
+   */
+  async function issueDueInvoice(clientDoc, rates, now, job) {
+    const client = { id: clientDoc.id, ...clientDoc.data() };
+    const id = billing.invoiceId(client.id, now, job && job.id);
+    const invoiceRef = db.collection(COL.invoices).doc(id);
+
+    const invoice = await db.runTransaction(async (txn) => {
+      // All reads before any write.
+      if ((await txn.get(invoiceRef)).exists) return null; // already issued
+      const units = await txn.get(db.collection(COL.storageUnits)
+          .where("tenantId", "==", client.tenantId)
+          .where("clientId", "==", client.id)
+          .where("isDeleted", "==", false));
+      const jobs = await txn.get(db.collection(COL.jobs)
+          .where("tenantId", "==", client.tenantId)
+          .where("clientId", "==", client.id)
+          .where("isDeleted", "==", false));
+
+      const due = billing.dueUnits(
+          units.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+          now, job ? job.scannedUnitIds || [] : [])
+          .sort((a, b) => String(a.qrCodeId).localeCompare(String(b.qrCodeId)))
+          // The rest are picked up by the next daily run.
+          .slice(0, MAX_UNITS_PER_INVOICE);
+      const built = billing.buildInvoice(client, due, rates, now,
+          jobs.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+          job && job.id);
+      if (!built) return null;
+
+      const stamp = FieldValue.serverTimestamp();
+      for (const line of built.lines) {
+        txn.update(db.collection(COL.storageUnits).doc(line.unitId), {
+          billingStart: Timestamp.fromDate(line.billingStart),
+          billedThrough: Timestamp.fromDate(line.periodEnd),
+          updatedAt: stamp,
+        });
+      }
+      // Stamp each billed job so its once-off charges are never billed
+      // twice (a job can have several lines).
+      for (const jobId of new Set(built.charges.map((c) => c.jobId))) {
+        txn.update(db.collection(COL.jobs).doc(jobId), {
+          invoicedIn: id,
+          updatedAt: stamp,
+        });
+      }
+      txn.create(invoiceRef, {
+        ...built,
+        lines: built.lines.map((line) => ({
+          unitId: line.unitId,
+          qrCodeId: line.qrCodeId,
+          label: line.label,
+          priceKey: line.priceKey,
+          rateZar: line.rateZar,
+          periodStart: Timestamp.fromDate(line.periodStart),
+          periodEnd: Timestamp.fromDate(line.periodEnd),
+        })),
+        periodStart: Timestamp.fromDate(built.periodStart),
+        periodEnd: Timestamp.fromDate(built.periodEnd),
+        dueAt: Timestamp.fromDate(built.dueAt),
+        createdAt: stamp,
+        updatedAt: stamp,
       });
-    }
-    batch.create(db.collection(COL.invoices).doc(id), {
-      ...invoice,
-      periodStart: Timestamp.fromDate(invoice.periodStart),
-      periodEnd: Timestamp.fromDate(invoice.periodEnd),
-      dueAt: Timestamp.fromDate(invoice.dueAt),
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+      txn.create(db.collection(COL.auditEvents).doc(), auditEvent(
+          client.tenantId, AUDIT.invoiceIssued, "client", client.id,
+          { invoiceId: id, amount: built.amount, units: built.unitCount }));
+      if (client.primaryUserId) {
+        const due = messages.sastDay(built.dueAt, { weekday: false });
+        const forWhat = built.unitCount > 0 ?
+          `${built.unitCount} ${built.unitCount === 1 ? "item" : "items"}` +
+            (built.charges.length > 0 ? " plus once-off charges" : "") :
+          "once-off charges";
+        txn.create(db.collection(COL.notifications).doc(), notificationData(
+            client.tenantId, {
+              type: NOTIFY.invoiceReady,
+              title: "Your invoice is ready",
+              body: `${billing.formatZar(built.amount)} for ${forWhat} — ` +
+                `due ${due}. Pay online in the app, or by EFT with ` +
+                `reference ${built.reference}.`,
+              entityType: "invoice",
+              entityId: id,
+            }, client.primaryUserId));
+      }
+      return built;
     });
-    batch.create(db.collection(COL.auditEvents).doc(), auditEvent(
-        client.tenantId, AUDIT.invoiceIssued, "client", client.id,
-        { invoiceId: id, amount: invoice.amount, units: invoice.unitCount }));
-    if (client.primaryUserId) {
-      const due = messages.sastDay(invoice.dueAt, { weekday: false });
-      batch.create(db.collection(COL.notifications).doc(), notificationData(
-          client.tenantId, {
-            type: NOTIFY.invoiceReady,
-            title: `Your ${period.label} invoice is ready`,
-            body: `${billing.formatZar(invoice.amount)} for ` +
-              `${invoice.unitCount} ${invoice.unitCount === 1 ? "unit" : "units"}` +
-              (invoice.charges.length > 0 ? " plus once-off charges" : "") +
-              ` — due ${due}. Use reference ${invoice.reference} when paying.`,
-            entityType: "invoice",
-            entityId: id,
-          }, client.primaryUserId));
+
+    if (invoice) await recomputeBillingStatus(client.id);
+    return invoice;
+  }
+
+  /** The tenant's monthly rates, read once per run. */
+  async function ratesFor(tenantId, cache) {
+    if (!cache.has(tenantId)) {
+      const list = await db.collection(COL.priceLists).doc(tenantId).get();
+      cache.set(tenantId,
+          billing.ratesFrom(list.exists ? list.data() : undefined));
     }
-    try {
-      await batch.commit();
-    } catch (error) {
-      if (error.code === ALREADY_EXISTS) return null; // already billed
-      throw error;
+    return cache.get(tenantId);
+  }
+
+  /**
+   * The first invoice: raised when the client signs for [job] (a pickup),
+   * for the units the driver scanned plus the job's once-off charges.
+   * @param {string} jobId
+   * @param {object} job the job doc as collected
+   * @param {Date} now
+   */
+  async function issueCollectionInvoice(jobId, job, now) {
+    if (!job.clientId) return null;
+    const clientDoc = await db.collection(COL.clients).doc(job.clientId).get();
+    if (!clientDoc.exists) return null;
+    const rates = await ratesFor(clientDoc.get("tenantId"), new Map());
+    const invoice = await issueDueInvoice(clientDoc, rates, now,
+        { id: jobId, scannedUnitIds: job.scannedUnitIds || [] });
+    if (invoice) {
+      logger.info("Collection invoice issued", { jobId,
+        clientId: job.clientId, amount: invoice.amount });
     }
-    await recomputeBillingStatus(client.id);
     return invoice;
   }
 
   /**
-   * Whether [tenantId] can be invoiced: clients need somewhere to pay, so
-   * nothing is issued until Admin → Settings has EFT payment details. When
-   * held, admins get one alert for the month instead.
+   * Renews every client's units whose paid-for month has run out, and
+   * sweeps up anything a sign-off left unbilled (dailyInvoices).
    */
-  async function billingReady(tenantId, period) {
-    const tenant = await db.collection(COL.tenants).doc(tenantId).get();
-    const instructions = tenant.exists ?
-      String(tenant.get("paymentInstructions") || "").trim() :
-      "";
-    if (instructions) return true;
-    logger.warn("Invoices held: no payment details", { tenantId });
-    await createOnce(
-        db.collection(COL.notifications)
-            .doc(`invoices-held-${tenantId}-${period.key}`),
-        notificationData(tenantId, {
-          type: NOTIFY.systemAlert,
-          title: `${period.label} invoices not issued`,
-          body: "Add your EFT payment details in Settings → Business " +
-            "details so clients know where to pay. Invoices go out on " +
-            "the next 1st after they are saved.",
-          entityType: "settings",
-        }, null));
-    return false;
-  }
-
-  /** Issues this month's invoices for every client (monthlyInvoices). */
-  async function runMonthlyInvoices(now) {
-    const period = billing.billingPeriod(now);
+  async function runDailyInvoices(now) {
     const clients = await db.collection(COL.clients)
         .where("isDeleted", "==", false)
         .get();
 
-    const ratesByTenant = new Map();
-    const readyByTenant = new Map();
+    const rates = new Map();
     const summary = new Map(); // tenantId → { count, total, unpriced, failed }
     for (const clientDoc of clients.docs) {
       const tenantId = clientDoc.get("tenantId");
-      if (!readyByTenant.has(tenantId)) {
-        readyByTenant.set(tenantId, await billingReady(tenantId, period));
-      }
-      if (!readyByTenant.get(tenantId)) continue;
-      if (!ratesByTenant.has(tenantId)) {
-        const list = await db.collection(COL.priceLists).doc(tenantId).get();
-        ratesByTenant.set(tenantId,
-            billing.ratesFrom(list.exists ? list.data() : undefined));
-      }
       const totals = summary.get(tenantId) ||
         { count: 0, total: 0, unpriced: 0, failed: 0 };
       summary.set(tenantId, totals);
       try {
-        const invoice = await issueInvoice(
-            clientDoc, ratesByTenant.get(tenantId), period);
+        const invoice = await issueDueInvoice(
+            clientDoc, await ratesFor(tenantId, rates), now);
         if (invoice) {
           totals.count++;
           totals.total += invoice.amount;
@@ -257,6 +351,7 @@ function createStore(db) {
       }
     }
 
+    const day = billing.invoiceId("", now).slice(1);
     for (const [tenantId, totals] of summary) {
       if (totals.count === 0 && totals.failed === 0) continue;
       const notes = [];
@@ -268,17 +363,16 @@ function createStore(db) {
         notes.push(`${totals.failed} failed — see the function logs.`);
       }
       await createOnce(
-          db.collection(COL.notifications)
-              .doc(`invoices-${tenantId}-${period.key}`),
+          db.collection(COL.notifications).doc(`invoices-${tenantId}-${day}`),
           notificationData(tenantId, {
             type: NOTIFY.invoiceReady,
-            title: `${period.label} invoices issued`,
-            body: [`${totals.count} clients · ` +
+            title: "Renewal invoices issued",
+            body: [`${totals.count} ` +
+              `${totals.count === 1 ? "client" : "clients"} · ` +
               `${billing.formatZar(totals.total)} billed.`, ...notes].join(" "),
             entityType: "invoice",
           }, null));
-      logger.info("Monthly invoices issued", { tenantId, period: period.key,
-        ...totals });
+      logger.info("Daily invoices issued", { tenantId, day, ...totals });
     }
   }
 
@@ -313,10 +407,12 @@ function createStore(db) {
     createOnce,
     deliver,
     recomputeBillingStatus,
-    issueInvoice,
-    runMonthlyInvoices,
+    issueDueInvoice,
+    issueCollectionInvoice,
+    runDailyInvoices,
     runBillingSweep,
   };
 }
 
-module.exports = { createStore, NOT_FOUND, ALREADY_EXISTS };
+module.exports = { createStore, orderBlock, orderingClient, NOT_FOUND,
+  ALREADY_EXISTS };

@@ -7,12 +7,15 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/report_failure.dart';
 import '../../../core/models/app_user.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/models/driver_shift.dart';
 import '../providers/shift_providers.dart';
 import '../../../core/utils/public_ref.dart';
+import '../../../core/widgets/mobile_page.dart';
+import '../widgets/driver_shell.dart';
 
 /// Shift management + facility-access E-ID. Design:
 /// driver_shift_management_id/screen.png.
@@ -25,14 +28,21 @@ class DriverShiftScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider).valueOrNull;
     final tt = Theme.of(context).textTheme;
 
-    return shift.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+    return MobilePage(
+      title: 'Shift',
+      largeTitle: true,
+      actions: const [DriverNotificationBell()],
+      child: shift.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.only(top: 48),
+        child: Center(child: CircularProgressIndicator()),
+      ),
       error: (error, _) => Center(
         child: Text('Could not load shift: $error',
             style: tt.bodyMedium?.copyWith(color: AppColors.statusError)),
       ),
-      data: (model) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      data: (model) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -75,6 +85,7 @@ class DriverShiftScreen extends ConsumerWidget {
           ],
         ],
       ),
+      ),
     );
   }
 }
@@ -85,7 +96,7 @@ class _StartShiftCard extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.navy,
         borderRadius: BorderRadius.circular(12),
@@ -155,7 +166,7 @@ class _ElapsedCardState extends ConsumerState<_ElapsedCard> {
     final shift = widget.shift;
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(context.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.navy,
         borderRadius: BorderRadius.circular(12),

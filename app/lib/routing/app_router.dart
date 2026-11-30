@@ -96,6 +96,11 @@ GoRouter appRouter(Ref ref) {
       (previous, next) => refresh.value++,
     );
 
+  // Pages opened with `push` (notifications, order flows, job details) get
+  // their own URL and browser-history entry, so the phone's back gesture
+  // closes them instead of leaving the portal.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
@@ -284,22 +289,30 @@ GoRouter appRouter(Ref ref) {
         ],
       ),
 
-      // Driver portal — tab screens share DriverShell (top bar + bottom nav).
-      ShellRoute(
-        builder: (context, state, child) => DriverShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/driver/jobs',
-            builder: (context, state) => const DriverJobsScreen(),
-          ),
-          GoRoute(
-            path: '/driver/shift',
-            builder: (context, state) => const DriverShiftScreen(),
-          ),
-          GoRoute(
-            path: '/driver/account',
-            builder: (context, state) => const DriverAccountScreen(),
-          ),
+      // Driver portal tabs (bottom nav); each keeps its state when you
+      // switch. Scan, job details and sign-off open full screen over them.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            DriverShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/driver/jobs',
+              builder: (context, state) => const DriverJobsScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/driver/shift',
+              builder: (context, state) => const DriverShiftScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/driver/account',
+              builder: (context, state) => const DriverAccountScreen(),
+            ),
+          ]),
         ],
       ),
       // Full-screen driver flows (own app bars, no bottom nav).
@@ -335,65 +348,91 @@ GoRouter appRouter(Ref ref) {
         builder: (context, state) => const DriverNotificationsScreen(),
       ),
 
-      // Client portal — all screens share the ClientShell layout.
-      ShellRoute(
-        builder: (context, state, child) => ClientShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/client/dashboard',
-            builder: (context, state) => const ClientDashboardScreen(),
-          ),
-          GoRoute(
-            path: '/client/order',
-            builder: (context, state) => const QuoteScreen(inPortal: true),
-          ),
-          GoRoute(
-            path: '/client/order/book',
-            builder: (context, state) => const BookPickupScreen(),
-          ),
-          GoRoute(
-            path: '/client/storage',
-            builder: (context, state) => ClientStorageScreen(
-                status: state.uri.queryParameters['status'] ?? 'all'),
-          ),
-          GoRoute(
-            path: '/client/storage/:unitId',
-            builder: (context, state) =>
-                ClientUnitDetailScreen(unitId: state.pathParameters['unitId']!),
-          ),
-          GoRoute(
-            path: '/client/orders',
-            builder: (context, state) => ClientOrdersScreen(
-                past: state.uri.queryParameters['view'] == 'past'),
-          ),
-          GoRoute(
-            path: '/client/orders/:jobId',
-            builder: (context, state) =>
-                ClientOrderDetailScreen(jobId: state.pathParameters['jobId']!),
-          ),
-          // Old name for Orders (links in emails / notifications sent
-          // before the rename).
-          GoRoute(
-            path: '/client/deliveries',
-            redirect: (context, state) => '/client/orders',
-          ),
-          GoRoute(
-            path: '/client/requests/new',
-            builder: (context, state) => const ClientDeliveryRequestScreen(),
-          ),
-          GoRoute(
-            path: '/client/subscription',
-            builder: (context, state) => const ClientSubscriptionScreen(),
-          ),
-          GoRoute(
-            path: '/client/account',
-            builder: (context, state) => const ClientAccountScreen(),
-          ),
-          GoRoute(
-            path: '/client/notifications',
-            builder: (context, state) => const ClientNotificationsScreen(),
-          ),
+      // Client portal tabs. Each tab keeps its own page stack and scroll
+      // position (indexedStack), like a native app; a unit or order opens
+      // on top of its list, so back returns to the list.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            ClientShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/dashboard',
+              builder: (context, state) => const ClientDashboardScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/storage',
+              builder: (context, state) => ClientStorageScreen(
+                  status: state.uri.queryParameters['status'] ?? 'all'),
+              routes: [
+                GoRoute(
+                  path: ':unitId',
+                  builder: (context, state) => ClientUnitDetailScreen(
+                      unitId: state.pathParameters['unitId']!),
+                ),
+              ],
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/orders',
+              builder: (context, state) => ClientOrdersScreen(
+                  past: state.uri.queryParameters['view'] == 'past'),
+              routes: [
+                GoRoute(
+                  path: ':jobId',
+                  builder: (context, state) => ClientOrderDetailScreen(
+                      jobId: state.pathParameters['jobId']!),
+                ),
+              ],
+            ),
+            // Old name for Orders (links in emails / notifications sent
+            // before the rename).
+            GoRoute(
+              path: '/client/deliveries',
+              redirect: (context, state) => '/client/orders',
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/subscription',
+              builder: (context, state) => const ClientSubscriptionScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/account',
+              builder: (context, state) => const ClientAccountScreen(),
+            ),
+          ]),
         ],
+      ),
+      // Client pages that cover the tabs: full screen with back / close on
+      // phones, under the usual top bar on desktop. Opened with
+      // `context.push` so closing returns to the tab as it was.
+      GoRoute(
+        path: '/client/notifications',
+        builder: (context, state) =>
+            const ClientShell(child: ClientNotificationsScreen()),
+      ),
+      GoRoute(
+        path: '/client/requests/new',
+        builder: (context, state) =>
+            const ClientShell(child: ClientDeliveryRequestScreen()),
+      ),
+      GoRoute(
+        path: '/client/order',
+        builder: (context, state) =>
+            const ClientShell(child: QuoteScreen(inPortal: true)),
+      ),
+      // Not nested under /client/order: it's pushed on top of the quote, so
+      // back returns to the quote as it was.
+      GoRoute(
+        path: '/client/order/book',
+        builder: (context, state) =>
+            const ClientShell(child: BookPickupScreen()),
       ),
     ],
   );

@@ -23,7 +23,7 @@ final savedPriceIdsProvider = AutoDisposeProvider<Set<String>>.internal(
 );
 
 typedef SavedPriceIdsRef = AutoDisposeProviderRef<Set<String>>;
-String _$pricingEditorHash() => r'4c823e9dbf42d958f2073ed99b942d0c783501b5';
+String _$pricingEditorHash() => r'624aeba2387d6e00c379ee50c0f1b5031763192d';
 
 /// Edits to the shared price list. Each call saves straight to Firestore —
 /// there is no draft to lose — so the app updates at once and the website

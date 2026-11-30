@@ -19,6 +19,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/summary_card.dart';
 import '../providers/clients_providers.dart';
 import '../providers/vehicle_providers.dart';
+import '../../../core/widgets/stat_grid.dart';
 
 final _date = DateFormat('d MMM y');
 
@@ -281,23 +282,9 @@ class _Summary extends StatelessWidget {
       ),
     ];
 
-    if (desktop) {
-      return Row(
-        children: [
-          for (final (index, card) in cards.indexed) ...[
-            if (index > 0) const SizedBox(width: AppSpacing.lg - 4),
-            Expanded(child: card),
-          ],
-        ],
-      );
-    }
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpacing.md,
-      crossAxisSpacing: AppSpacing.md,
-      childAspectRatio: 1.4,
+    return StatGrid(
+      columns: desktop ? cards.length : 2,
+      spacing: desktop ? AppSpacing.lg - 4 : AppSpacing.md,
       children: cards,
     );
   }

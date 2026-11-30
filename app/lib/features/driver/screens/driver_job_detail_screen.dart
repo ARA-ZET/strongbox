@@ -10,14 +10,20 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/report_failure.dart';
 import '../../../core/enums/app_enums.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/models/job.dart';
 import '../../../core/widgets/label_print_dialog.dart';
 import '../../admin/providers/clients_providers.dart';
 import '../../admin/providers/inventory_providers.dart';
 import '../../admin/providers/vehicle_providers.dart';
+import '../../orders/providers/pickup_amend_providers.dart';
+import '../../orders/widgets/pickup_items_dialogs.dart';
 import '../providers/driver_jobs_providers.dart';
+import '../utils/job_address.dart';
 import '../../../core/widgets/storage_image.dart';
+import '../../../core/widgets/mobile_page.dart';
 
 /// Driver's single job: where, what, and the next step — start, check in,
 /// scan, photograph, sign off and (pickups) receive at the facility.
@@ -35,9 +41,12 @@ class DriverJobDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/driver/jobs'),
+        // Pop back to the list as it was; a job opened from a link has
+        // nothing under it.
+        leading: PageBackButton(
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go('/driver/jobs'),
         ),
         title: const Text('Job Details'),
       ),
@@ -74,14 +83,8 @@ class _JobDetailBody extends ConsumerWidget {
 
   /// Where to navigate: the job's delivery/pickup address when it has one.
   String _mapsQuery(String clientName) {
-    final address = job.address;
-    final parts = [
-      address.line1,
-      address.line2,
-      address.city,
-      address.postCode,
-    ].where((part) => part != null && part.trim().isNotEmpty);
-    return parts.isEmpty ? clientName : parts.join(', ');
+    final address = jobAddressLine(job);
+    return address.isEmpty ? clientName : address;
   }
 
   @override
@@ -208,13 +211,22 @@ class _JobDetailBody extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'MANIFEST ITEMS (${job.storageUnitIds.length})',
+                        'MANIFEST ITEMS (${job.expectedUnitIds.length})',
                         style: tt.bodySmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                         ),
                       ),
                     ),
+                    // At the door the list is still open: more, fewer or
+                    // different items than were booked.
+                    if (canAmendPickup(job, PickupEditor.driver))
+                      TextButton.icon(
+                        onPressed: () => AddPickupItemsDialog.show(context,
+                            job: job, editor: PickupEditor.driver),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add items'),
+                      ),
                     // Clients who couldn't print, or labels damaged on the
                     // way — a reprint is the same code, so it scans the same.
                     if (job.status != JobStatus.completed &&
@@ -286,6 +298,15 @@ class _ManifestTile extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final done = step?.doneOn(job).contains(box.id) ?? false;
     final (label, ok) = _progress();
+    // At the door a booked item may simply not be there.
+    final canSkip = step == ScanStep.collect && !done;
+    final gone = job.notCollectedUnitIds.contains(box.id);
+    // Until the client signs, an item can be re-sized or taken off again.
+    final canEdit = canAmendPickup(job, PickupEditor.driver) && !gone;
+    final listed = box.priceKey != null && box.priceKey != 'measured';
+    // Loose items (listed or the client's own) can be measured at the door.
+    final measurable = box.type == UnitType.open &&
+        ref.watch(priceCatalogProvider).offersMeasured;
     // Photos are taken where the client can see them: at collection
     // (condition baseline) and at handover.
     final canPhoto =
@@ -321,6 +342,7 @@ class _ManifestTile extends ConsumerWidget {
                     Text(
                       [
                         box.label.isEmpty ? 'Box' : box.label,
+                        if (box.sizeLabel.isNotEmpty) box.sizeLabel,
                         if (box.condition != null) box.condition!.label,
                         if (box.warehouseLocationId?.isNotEmpty == true)
                           'Bay ${box.warehouseLocationId}',
@@ -334,6 +356,32 @@ class _ManifestTile extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (canEdit)
+                PopupMenuButton<String>(
+                  tooltip: 'Change this item',
+                  icon: const Icon(Icons.more_vert,
+                      color: AppColors.textSecondary),
+                  onSelected: (action) => switch (action) {
+                    'size' =>
+                      changePickupItemSize(context, ref, job: job, unit: box),
+                    'measure' =>
+                      remeasurePickupItem(context, ref, job: job, unit: box),
+                    _ => removePickupItem(context, ref, job: job, unit: box),
+                  },
+                  itemBuilder: (_) => [
+                    if (listed)
+                      const PopupMenuItem(
+                          value: 'size', child: Text('Change size…')),
+                    if (measurable)
+                      const PopupMenuItem(
+                          value: 'measure', child: Text('Re-measure…')),
+                    // Unscanned items use "Not here" below.
+                    if (job.scannedUnitIds.contains(box.id))
+                      const PopupMenuItem(
+                          value: 'remove',
+                          child: Text('Take off the pickup…')),
+                  ],
+                ),
             ],
           ),
           if ((step != null && !done) || canPhoto) ...[
@@ -353,6 +401,17 @@ class _ManifestTile extends ConsumerWidget {
                       label: const Text('Scan QR'),
                     ),
                   ),
+                if (canSkip) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      foregroundColor: AppColors.textSecondary,
+                    ),
+                    onPressed: () => _notCollected(context, ref),
+                    child: const Text('Not here'),
+                  ),
+                ],
                 if (step != null && !done && canPhoto) const SizedBox(width: 8),
                 if (canPhoto)
                   Expanded(
@@ -377,9 +436,36 @@ class _ManifestTile extends ConsumerWidget {
     );
   }
 
+  Future<void> _notCollected(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Not collecting ${box.displayCode}?',
+      message: "Use this when the client doesn't have this item to hand "
+          "over. It's removed from the pickup and they won't be charged "
+          "for it. This can't be undone here — ask the office if it was a "
+          'mistake.',
+      confirmLabel: 'Not collected',
+      cancelLabel: 'Back',
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await ref
+          .read(driverJobActionsProvider.notifier)
+          .markNotCollected(job, box.id);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(error is AppException
+              ? error.message
+              : 'Could not update the item. Try again.')));
+    }
+  }
+
   /// Where this unit is in the job, as the driver would say it.
   (String, bool) _progress() {
     final id = box.id;
+    if (job.notCollectedUnitIds.contains(id)) return ('Not collected', true);
     if (job.type == JobType.pickup) {
       if (job.receivedUnitIds.contains(id)) return ('In storage', true);
       if (job.scannedUnitIds.contains(id)) return ('On the truck', true);
@@ -624,7 +710,8 @@ class _BottomBar extends ConsumerWidget {
     }
     if (step == ScanStep.collect) {
       return button(
-        'Scan to collect (${job.scannedUnitIds.length}/$total)',
+        'Scan to collect (${job.scannedUnitIds.length}/'
+            '${job.expectedUnitIds.length})',
         Icons.qr_code_scanner,
         scan,
       );

@@ -302,7 +302,7 @@ export default function HowItWorksPage() {
       <ClosingCta
         tone="white"
         title="See what your load would cost"
-        body="Add your boxes and furniture to the calculator and get a monthly figure, plus the once-off collection fee."
+        body="Add your boxes and furniture to the calculator and get a monthly figure, plus the once-off transport fee that covers the collection and the return delivery."
       />
     </>
   );

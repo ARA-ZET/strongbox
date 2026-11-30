@@ -20,8 +20,11 @@ import '../../../core/widgets/contact_us_card.dart';
 import '../../../core/widgets/destructive_button.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/label_print_dialog.dart';
+import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/storage_image.dart';
+import '../../orders/providers/pickup_amend_providers.dart';
+import '../../orders/widgets/pickup_items_dialogs.dart';
 import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
 import '../widgets/order_tile.dart';
@@ -47,12 +50,27 @@ class ClientOrderDetailScreen extends ConsumerWidget {
         final desktop = constraints.maxWidth > 900;
         final padding = EdgeInsets.all(desktop ? AppSpacing.lg : AppSpacing.md);
 
+        // Phone: back + order reference in the bar; desktop: a back link.
+        Widget page(String barTitle, List<Widget> body) => desktop
+            ? SingleChildScrollView(
+                padding: padding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [const _BackRow(), ...body],
+                ),
+              )
+            : MobilePage(
+                title: barTitle,
+                leading: PageLeading.back,
+                fallbackRoute: '/client/orders',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: body,
+                ),
+              );
+
         if (job == null) {
-          return SingleChildScrollView(
-            padding: padding,
-            child: Column(
-              children: [
-                const _BackRow(),
+          return page('Order', [
                 if (jobs.isLoading)
                   const Padding(
                     padding: EdgeInsets.all(AppSpacing.xxl),
@@ -70,9 +88,7 @@ class ClientOrderDetailScreen extends ConsumerWidget {
                       child: const Text('See my orders'),
                     ),
                   ),
-              ],
-            ),
-          );
+          ]);
         }
 
         final linked = job.linkedJobId == null
@@ -108,18 +124,14 @@ class ClientOrderDetailScreen extends ConsumerWidget {
           ],
         );
 
-        return SingleChildScrollView(
-          padding: padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _BackRow(),
+        return page('Order ${jobRef(job)}', [
               Wrap(
                 spacing: AppSpacing.sm + 4,
                 runSpacing: AppSpacing.sm,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(orderTitle(job), style: tt.displaySmall),
+                  Text(orderTitle(job),
+                      style: desktop ? tt.displaySmall : tt.headlineMedium),
                   StatusChip(
                     status: job.status.name,
                     label: orderStatusLabel(job),
@@ -128,7 +140,9 @@ class ClientOrderDetailScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Order ${jobRef(job)} · ${orderNextStep(job)}',
+                desktop
+                    ? 'Order ${jobRef(job)} · ${orderNextStep(job)}'
+                    : orderNextStep(job),
                 style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -148,9 +162,7 @@ class ClientOrderDetailScreen extends ConsumerWidget {
               ],
               const SizedBox(height: AppSpacing.lg),
               const ContactUsCard(dense: true),
-            ],
-          ),
-        );
+        ]);
       },
     );
   }
@@ -343,9 +355,14 @@ class _ItemsCard extends ConsumerWidget {
     final packing =
         job.type == JobType.pickup && job.status.isOpen && toPack.isNotEmpty;
     final photographed = toPack.where((u) => u.photoIds.isNotEmpty).length;
+    // Until the driver arrives the client can still change what they send.
+    final canAmend = canAmendPickup(job, PickupEditor.client);
+    final monthly = units
+        .where((u) => u.status != StorageStatus.cancelled)
+        .fold<int>(0, (sum, u) => sum + u.monthlyRateZar);
 
     return _Card(
-      title: 'Items in this order (${job.storageUnitIds.length})',
+      title: 'Items in this order (${job.expectedUnitIds.length})',
       action: toPack.any((u) => u.qrCodeId.isNotEmpty)
           ? TextButton.icon(
               onPressed: () => LabelPrintDialog.show(
@@ -405,7 +422,39 @@ class _ItemsCard extends ConsumerWidget {
           if (units.isEmpty)
             Text('The items will show here shortly.', style: tt.bodySmall)
           else
-            for (final unit in units) _UnitRow(unit: unit, packing: packing),
+            for (final unit in units)
+              _UnitRow(
+                unit: unit,
+                packing: packing,
+                job: canAmend && unit.status == StorageStatus.pendingPickup
+                    ? job
+                    : null,
+              ),
+          if (canAmend)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => AddPickupItemsDialog.show(context,
+                    job: job, editor: PickupEditor.client),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add items'),
+              ),
+            ),
+          if (job.type == JobType.pickup && job.status.isOpen && monthly > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                canAmend
+                    ? '${formatZarMonthly(monthly)} for these items. You can '
+                        'add, remove or change them until your driver '
+                        'arrives; you confirm the final list when you sign '
+                        'at pickup, and billing starts then.'
+                    : '${formatZarMonthly(monthly)} for these items. Your '
+                        'driver can still update the list with you before '
+                        'you sign.',
+                style: tt.bodySmall,
+              ),
+            ),
         ],
       ),
     );
@@ -413,10 +462,13 @@ class _ItemsCard extends ConsumerWidget {
 }
 
 class _UnitRow extends ConsumerWidget {
-  const _UnitRow({required this.unit, required this.packing});
+  const _UnitRow({required this.unit, required this.packing, this.job});
 
   final StorageUnit unit;
   final bool packing;
+
+  /// The pickup this item can still be changed on; null when it can't.
+  final Job? job;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -481,7 +533,20 @@ class _UnitRow extends ConsumerWidget {
               ),
             ),
             StatusChip(status: unit.status.name),
-            const Icon(Icons.chevron_right, color: AppColors.textHint),
+            if (job == null)
+              const Icon(Icons.chevron_right, color: AppColors.textHint)
+            else
+              PopupMenuButton<String>(
+                tooltip: 'Change this item',
+                icon: const Icon(Icons.more_vert, color: AppColors.textHint),
+                onSelected: (action) => action == 'size'
+                    ? changePickupItemSize(context, ref, job: job!, unit: unit)
+                    : removePickupItem(context, ref, job: job!, unit: unit),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'size', child: Text('Change size…')),
+                  PopupMenuItem(value: 'remove', child: Text('Remove…')),
+                ],
+              ),
           ],
         ),
       ),
@@ -632,16 +697,23 @@ class _ChargesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    // The lines the invoice shows (collection and return delivery
+    // separately); older jobs only list their supplies.
+    final itemised = job.itemisedCharges;
     return _Card(
       title: 'Once-off charges',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final line in job.supplies)
-            _Line(
-              label: '${line.label} × ${line.qty}',
-              value: formatZar(line.unitZar * line.qty),
-            ),
+          if (itemised.isNotEmpty)
+            for (final line in itemised)
+              _Line(label: line.label, value: formatZar(line.amountZar))
+          else
+            for (final line in job.supplies)
+              _Line(
+                label: '${line.label} × ${line.qty}',
+                value: formatZar(line.unitZar * line.qty),
+              ),
           const Divider(height: AppSpacing.lg),
           _Line(
             label: 'Total once-off',
@@ -653,7 +725,10 @@ class _ChargesCard extends StatelessWidget {
             job.invoicedIn != null
                 ? 'Billed on your ${invoiceMonthLabel(job.invoicedIn!)} '
                       'invoice.'
-                : 'Includes the pickup vehicle and any packing help. Billed '
+                : itemised.isNotEmpty
+                ? 'Billed on your next invoice once the job is done.'
+                : 'Includes transport (the collection and your return '
+                      'delivery) and any packing help. Billed '
                       'on your next monthly invoice once the job is done.',
             style: tt.bodySmall,
           ),

@@ -67,3 +67,29 @@ test("cancelling releases the job's units the way the app does", () => {
       { jobId: "j2", status: "pendingPickup" }), null);
   assert.equal(releasedUnit(booked, "j1", undefined), null);
 });
+
+// ------------------------------------------------------ who may order
+
+const { orderBlock } = require("../src/store");
+
+test("past-due, cancelled and closed accounts can't place new orders", () => {
+  const user = { role: "client", clientId: "client-1", isDeleted: false };
+  const account = (fields) => ({ subscriptionStatus: "active",
+    isDeleted: false, ...fields });
+
+  assert.equal(orderBlock(user, account()), null);
+  assert.equal(orderBlock(user, account({ subscriptionStatus: "incomplete" })),
+      null);
+  assert.match(orderBlock(user, account({ subscriptionStatus: "pastDue" }))
+      .message, /overdue invoice/);
+  assert.match(orderBlock(user, account({ subscriptionStatus: "cancelled" }))
+      .message, /closed/);
+  assert.match(orderBlock(user, account({ isDeleted: true })).message,
+      /closed/);
+  assert.match(orderBlock(user, undefined).message, /closed/);
+  // Not a live client login at all.
+  for (const who of [undefined, { role: "driver" }, { role: "admin" },
+    { role: "client" }, { ...user, isDeleted: true }]) {
+    assert.equal(orderBlock(who, account()).code, "permission-denied");
+  }
+});

@@ -6,8 +6,14 @@
  *   onNotificationCreated        notification → FCM push (+ email for clients)
  *   onClientCreated              welcome email
  *   onInvoiceUpdated             paid/voided → client status + receipt
- *   monthlyInvoices              1st of the month: one invoice per client
+ *   dailyInvoices                06:00 daily: renews units whose paid month
+ *                                has run out (the first invoice is raised by
+ *                                onJobUpdated when a pickup is signed for)
  *   dailyBillingSweep            overdue invoices → client pastDue
+ *   createInvoicePayment         client callable: Paystack checkout for an
+ *                                open invoice
+ *   paystackWebhook              Paystack → confirmed charge settles the
+ *                                invoice
  *   weeklyUnlinkedQrSweep        flags QR labels never attached to a unit
  *   inviteDriver / resendInvite  admin callables: driver login + setup link
  *   onMailCreated                sends each `mail` doc over SMTP (off
@@ -18,14 +24,18 @@
  *                                awaiting confirmation
  *   cancelOrder                  client callable: cancel a pickup or
  *                                delivery before the driver starts
+ *   amendPickup                  client / driver / admin callable: add,
+ *                                remove or re-size a pickup's items before
+ *                                the client signs
  *   requestAccountClosure /      client or admin callables: close an
  *   cancelAccountClosure /       account in 30 days, cancel it, or (admin)
  *   closeAccountNow              close a pending one now
  *   dailyClosureSweep            closes accounts whose date has come;
  *                                purges records past retention
  *
- * Billing is invoices-only: clients pay by EFT and an admin marks invoices
- * paid in the app. Anything that emails writes a doc to `mail`, which
+ * Billing is invoice-led: clients pay an invoice online through Paystack
+ * (secret PAYSTACK_SECRET_KEY, src/payments.js) or by EFT, which an admin
+ * marks paid in the app. Anything that emails writes a doc to `mail`, which
  * onMailCreated sends over SMTP (secret SMTP_URL) — see functions/README.md.
  */
 const { initializeApp } = require("firebase-admin/app");
@@ -39,9 +49,10 @@ const {
   onDocumentUpdated,
 } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onCall } = require("firebase-functions/v2/https");
+const { onCall, onRequest } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
 // Email is off until SMTP is set up — see the email section below.
-// const { defineSecret, defineString } = require("firebase-functions/params");
+// const { defineString } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 
 const {
@@ -59,6 +70,8 @@ const { createBooking } = require("./src/booking");
 const { createDelivery } = require("./src/delivery");
 const { createOrders } = require("./src/orders");
 const { createClosure } = require("./src/closure");
+const { createPayments } = require("./src/payments");
+const { createAmend } = require("./src/amend");
 // const mailer = require("./src/mailer");
 
 initializeApp();
@@ -71,11 +84,17 @@ const invites = createInvites(db, getAuth());
 const booking = createBooking(db);
 const delivery = createDelivery(db);
 const orders = createOrders(db);
+const amend = createAmend(db);
 // The bucket is resolved when a purge runs, not at load.
 const closure = createClosure(db, getAuth(),
     { deleteFiles: (options) => getStorage().bucket().deleteFiles(options) },
     store);
 const { notificationData, createOnce, deliver, recomputeBillingStatus } = store;
+
+/** Paystack secret key (sk_test_… / sk_live_…) — see functions/README.md. */
+const PAYSTACK_SECRET_KEY = defineSecret("PAYSTACK_SECRET_KEY");
+const payments = createPayments(db,
+    { secretKey: () => PAYSTACK_SECRET_KEY.value() });
 
 
 /** FCM errors that mean a token will never work again. */
@@ -115,6 +134,14 @@ exports.onJobUpdated = onDocumentUpdated(`${COL.jobs}/{jobId}`,
           messages.jobUpdatedMessages(before, after, event.params.jobId,
               { driverName }),
           after.clientId);
+      // The client has signed for a pickup: what was collected is now in
+      // our care, so its first month and the once-off charges fall due.
+      // (Missed here, the daily run bills it once it is received.)
+      if (after.type === "pickup" && before.status !== "collected" &&
+          after.status === "collected") {
+        await store.issueCollectionInvoice(event.params.jobId, after,
+            new Date());
+      }
     });
 
 exports.onIssueReported = onDocumentCreated(`${COL.issueReports}/{reportId}`,
@@ -264,13 +291,13 @@ exports.onInvoiceUpdated = onDocumentUpdated(`${COL.invoices}/{invoiceId}`,
       }
     });
 
-exports.monthlyInvoices = onSchedule({
-  schedule: "0 6 1 * *",
+exports.dailyInvoices = onSchedule({
+  schedule: "0 6 * * *",
   timeZone: TIME_ZONE,
   timeoutSeconds: 540,
   memory: "512MiB",
 }, async () => {
-  await store.runMonthlyInvoices(new Date());
+  await store.runDailyInvoices(new Date());
 });
 
 exports.dailyBillingSweep = onSchedule({
@@ -279,6 +306,18 @@ exports.dailyBillingSweep = onSchedule({
 }, async () => {
   await store.runBillingSweep(new Date());
 });
+
+// ------------------------------------------------------ online payments
+// See src/payments.js. The webhook is public — Paystack calls it — and
+// trusts nothing but Paystack's signature and its own verify call.
+
+exports.createInvoicePayment = onCall({ secrets: [PAYSTACK_SECRET_KEY] },
+    (request) => payments.createInvoicePayment(request));
+
+exports.paystackWebhook = onRequest({
+  secrets: [PAYSTACK_SECRET_KEY],
+  invoker: "public",
+}, (req, res) => payments.handleWebhook(req, res));
 
 // ------------------------------------------------------------------ QR
 
@@ -326,6 +365,7 @@ exports.bookPickup = onCall((request) => booking.bookPickup(request));
 exports.requestDelivery = onCall((request) =>
   delivery.requestDelivery(request));
 exports.cancelOrder = onCall((request) => orders.cancelOrder(request));
+exports.amendPickup = onCall((request) => amend.amendPickup(request));
 
 // ------------------------------------------------------ account closure
 // See src/closure.js: what is cleared at closing, what is kept and for how

@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0A1A33",
-    "theme_color": "#0A1A33",
+    "theme_color": "#F4F8FD",
     "description": "StrongBox — manage your stored items, pickups and deliveries.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

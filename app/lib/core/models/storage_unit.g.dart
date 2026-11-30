@@ -33,6 +33,10 @@ _$StorageUnitImpl _$$StorageUnitImplFromJson(Map<String, dynamic> json) =>
       jobId: json['jobId'] as String?,
       warehouseLocationId: json['warehouseLocationId'] as String?,
       condition: $enumDecodeNullable(_$UnitConditionEnumMap, json['condition']),
+      dimensionsCm: (json['dimensionsCm'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, (e as num).toInt()),
+      ),
+      volumeM3: (json['volumeM3'] as num?)?.toDouble(),
       receivedAt:
           const NullableTimestampConverter().fromJson(json['receivedAt']),
       isDeleted: json['isDeleted'] as bool? ?? false,
@@ -61,6 +65,8 @@ Map<String, dynamic> _$$StorageUnitImplToJson(_$StorageUnitImpl instance) =>
       'jobId': instance.jobId,
       'warehouseLocationId': instance.warehouseLocationId,
       'condition': _$UnitConditionEnumMap[instance.condition],
+      'dimensionsCm': instance.dimensionsCm,
+      'volumeM3': instance.volumeM3,
       'receivedAt':
           const NullableTimestampConverter().toJson(instance.receivedAt),
       'isDeleted': instance.isDeleted,

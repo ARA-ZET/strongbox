@@ -3,12 +3,23 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
+import 'app_spacing.dart';
+import 'tokens.g.dart';
 
 /// StrongBox ThemeData — mirrors the marketing site (web/): Inter typography,
 /// navy grounds with a blue accent, 12px cards and buttons, 8px inputs on a
 /// mist fill, navy-tinted "tactile" shadows.
+///
+/// Two type scales share one theme: [light] (tablet / desktop) and [compact]
+/// (phones, width < [compactBreakpoint]). `ResponsiveTheme` picks between
+/// them, so screens keep using `textTheme.displaySmall` etc. and get the right
+/// size for the device.
 class AppTheme {
   AppTheme._();
+
+  /// Widths below this use the [compact] type scale (Material "compact"
+  /// window class — every phone in portrait).
+  static const double compactBreakpoint = 600;
 
   /// Web `shadow-tactile`.
   static const cardShadow = BoxShadow(
@@ -17,8 +28,15 @@ class AppTheme {
     offset: Offset(0, 4),
   );
 
-  static ThemeData get light {
-    final textTheme = _textTheme;
+  /// Tablet / desktop theme.
+  static final ThemeData light = _build(compact: false);
+
+  /// Phone theme: smaller page titles and headings, shorter nav bar, dialogs
+  /// that use the full width.
+  static final ThemeData compact = _build(compact: true);
+
+  static ThemeData _build({required bool compact}) {
+    final textTheme = _textTheme(compact: compact);
 
     return ThemeData(
       useMaterial3: true,
@@ -121,6 +139,7 @@ class AppTheme {
         foregroundColor: AppColors.navyDeep,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         titleTextStyle:
             textTheme.titleMedium?.copyWith(color: AppColors.textPrimary),
       ),
@@ -143,8 +162,11 @@ class AppTheme {
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: AppColors.skyTint,
+        // Material's 80px bar is tall for a phone; 64 keeps a 48px+ target.
+        height: compact ? 64 : 72,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
+            size: 24,
             color: states.contains(WidgetState.selected)
                 ? AppColors.accentDeep
                 : AppColors.textSecondary,
@@ -166,62 +188,130 @@ class AppTheme {
         selectedColor: AppColors.skyTint,
         side: const BorderSide(color: AppColors.border),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.pill),
-        labelStyle: textTheme.labelLarge,
+        labelStyle: compact
+            ? textTheme.labelLarge?.copyWith(fontSize: 13)
+            : textTheme.labelLarge,
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 2, vertical: 2)
+            : null,
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.accent,
         linearTrackColor: AppColors.surfaceContainer,
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.navyDeep,
         actionTextColor: AppColors.sky,
         behavior: SnackBarBehavior.floating,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
+        contentTextStyle:
+            textTheme.bodyMedium?.copyWith(color: AppColors.onNavy),
       ),
-      dialogTheme: const DialogThemeData(
+      // Phone action sheets (e.g. "New order"): white, rounded top, grab
+      // handle — the native pattern instead of a popup menu.
+      bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
+        modalBarrierColor: AppColors.overlay,
+        showDragHandle: true,
+        dragHandleColor: AppColors.border,
+        dragHandleSize: Size(36, 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
+        titleTextStyle: textTheme.headlineSmall,
+        // Material's 40px side inset wastes a fifth of a phone screen.
+        insetPadding: compact
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.lg)
+            : null,
       ),
     );
   }
 
-  /// Inter type scale:
-  /// Display 28 Bold · Headline 22 Bold · Title 16 SemiBold ·
-  /// Label 14 Medium · Body 14 Regular · Caption 12 Regular
-  static TextTheme get _textTheme {
-    final base = GoogleFonts.interTextTheme();
-    return base.copyWith(
-      displaySmall: GoogleFonts.inter(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.28,
-        color: AppColors.navyDeep,
-      ),
-      headlineSmall: GoogleFonts.inter(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: AppColors.navyDeep,
-      ),
-      titleMedium: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: AppColors.navyDeep,
-      ),
-      labelLarge: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: AppColors.textPrimary,
-      ),
-      bodyMedium: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textPrimary,
-      ),
-      bodySmall: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-      ),
+  /// Inter type scale (tokens: `font.size` / `font.sizeCompact`):
+  ///
+  /// | role     | style         | desktop       | phone         |
+  /// |----------|---------------|---------------|---------------|
+  /// | Display  | displaySmall  | 28 Bold       | 24 Bold       |
+  /// | Headline | headlineSmall | 22 Bold       | 18 Bold       |
+  /// | Title    | titleMedium   | 16 SemiBold   | 16 SemiBold   |
+  /// | Label    | labelLarge    | 14 Medium     | 14 Medium     |
+  /// | Body     | bodyMedium    | 14 Regular    | 14 Regular    |
+  /// | Caption  | bodySmall     | 12 Regular    | 12 Regular    |
+  ///
+  /// Every style is set explicitly: anything left null falls back to
+  /// Material's defaults (e.g. a 45px displayMedium, 0.5px label tracking),
+  /// which read oversized and loose in Inter.
+  static TextTheme _textTheme({required bool compact}) {
+    final display =
+        compact ? DesignTokens.fontDisplayCompact : DesignTokens.fontDisplay;
+    final headline =
+        compact ? DesignTokens.fontHeadlineCompact : DesignTokens.fontHeadline;
+    final title =
+        compact ? DesignTokens.fontTitleCompact : DesignTokens.fontTitle;
+    final label =
+        compact ? DesignTokens.fontLabelCompact : DesignTokens.fontLabel;
+    final body = compact ? DesignTokens.fontBodyCompact : DesignTokens.fontBody;
+    final caption =
+        compact ? DesignTokens.fontCaptionCompact : DesignTokens.fontCaption;
+
+    // Inter is drawn for 0 tracking at text sizes; large sizes tighten
+    // slightly, as the site's headings do (Tailwind `tracking-tight`).
+    // Display and headline sizes carry the big numbers (R845, 5 items):
+    // tabular figures keep them from shifting as values change.
+    TextStyle style(
+      double size,
+      FontWeight weight,
+      Color color, {
+      required double height,
+      double tracking = 0,
+      bool tabular = false,
+    }) =>
+        GoogleFonts.inter(
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          height: height,
+          letterSpacing: size * tracking,
+          fontFeatures:
+              tabular ? const [FontFeature.tabularFigures()] : null,
+        );
+
+    const bold = FontWeight.w700;
+    const semibold = FontWeight.w600;
+    const medium = FontWeight.w500;
+    const regular = FontWeight.w400;
+    const heading = AppColors.navyDeep;
+
+    return TextTheme(
+      displayLarge: style(display + 8, bold, heading,
+          height: 1.15, tracking: -0.025, tabular: true),
+      displayMedium: style(display + 4, bold, heading,
+          height: 1.2, tracking: -0.02, tabular: true),
+      displaySmall: style(display, bold, heading,
+          height: 1.2, tracking: -0.02, tabular: true),
+      headlineLarge: style(headline + 4, bold, heading,
+          height: 1.25, tracking: -0.015, tabular: true),
+      headlineMedium: style(headline + 2, bold, heading,
+          height: 1.25, tracking: -0.015, tabular: true),
+      headlineSmall: style(headline, bold, heading,
+          height: 1.3, tracking: -0.01, tabular: true),
+      titleLarge: style(title + 2, semibold, heading, height: 1.35),
+      titleMedium: style(title, semibold, heading, height: 1.4),
+      titleSmall: style(title - 2, semibold, heading, height: 1.4),
+      bodyLarge: style(body + 2, regular, AppColors.textPrimary, height: 1.5),
+      bodyMedium: style(body, regular, AppColors.textPrimary, height: 1.45),
+      bodySmall: style(caption, regular, AppColors.textSecondary, height: 1.4),
+      labelLarge: style(label, medium, AppColors.textPrimary, height: 1.4),
+      labelMedium: style(caption, medium, AppColors.textPrimary, height: 1.35),
+      labelSmall: style(caption - 1, medium, AppColors.textSecondary,
+          height: 1.35, tracking: 0.02),
     );
   }
 }

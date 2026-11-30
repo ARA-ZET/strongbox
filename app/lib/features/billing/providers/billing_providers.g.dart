@@ -168,10 +168,12 @@ class _ClientInvoicesProviderElement
   String get clientId => (origin as ClientInvoicesProvider).clientId;
 }
 
-String _$invoiceActionsHash() => r'754c129e8dd2fbfc81391ae5054c657aeec5a755';
+String _$invoiceActionsHash() => r'5240ee311b79791b160469d3e2ad51739948ae09';
 
-/// Settles invoices: clients pay by EFT, an admin records it here. The
-/// client's billing status follows via the onInvoiceUpdated function.
+/// Invoice actions. A client starts an online payment (the paystackWebhook
+/// function settles the invoice when the charge is confirmed); for an EFT an
+/// admin records the payment. The client's billing status follows via the
+/// onInvoiceUpdated function.
 ///
 /// Copied from [InvoiceActions].
 @ProviderFor(InvoiceActions)

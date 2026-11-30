@@ -11,30 +11,35 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/utils/invoice_pdf.dart';
 import '../../../core/widgets/app_data_table.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../providers/billing_providers.dart';
+import 'pay_online.dart';
 
 final _date = DateFormat('d MMM y');
 
 /// A client's invoices: period, reference, amount, due date, status and a
 /// PDF download. With [canSettle] (admin), open invoices also get
-/// "Mark paid" and "Void".
+/// "Mark paid" and "Void"; with [canPay] (the client's own billing page),
+/// "Pay online".
 class InvoiceTable extends ConsumerWidget {
   const InvoiceTable({
     super.key,
     required this.invoices,
     required this.client,
     this.canSettle = false,
+    this.canPay = false,
     this.onRetry,
   });
 
   final AsyncValue<List<Invoice>> invoices;
   final Client client;
   final bool canSettle;
+  final bool canPay;
   final VoidCallback? onRetry;
 
   static const _columns = [
@@ -59,16 +64,43 @@ class InvoiceTable extends ConsumerWidget {
         if (list.isEmpty) {
           return Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.all(context.cardPadding),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               borderRadius: AppRadius.md,
               boxShadow: AppShadow.card,
             ),
             child: Text(
-              'No invoices yet — the first one is issued on the 1st of the '
-              'month after we collect.',
+              'No invoices yet — the first one is issued when we collect your '
+              'items.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+          );
+        }
+        if (context.isCompact) {
+          // Phones: a six-column table scrolls the amount, status and Pay
+          // off-screen, so each invoice stacks into one row instead.
+          return Container(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadius.md,
+              boxShadow: AppShadow.card,
+            ),
+            child: Column(
+              children: [
+                for (final (index, invoice) in list.indexed) ...[
+                  if (index > 0) const Divider(height: 1),
+                  _CompactInvoiceRow(
+                    invoice: invoice,
+                    overdue: invoice.isOverdue(now),
+                    menu: _InvoiceMenu(
+                        invoice: invoice,
+                        client: client,
+                        canSettle: canSettle,
+                        canPay: canPay),
+                  ),
+                ],
+              ],
             ),
           );
         }
@@ -103,7 +135,10 @@ class InvoiceTable extends ConsumerWidget {
                 Align(
                   alignment: Alignment.centerRight,
                   child: _InvoiceMenu(
-                      invoice: invoice, client: client, canSettle: canSettle),
+                      invoice: invoice,
+                      client: client,
+                      canSettle: canSettle,
+                      canPay: canPay),
                 ),
               ],
           ],
@@ -113,27 +148,92 @@ class InvoiceTable extends ConsumerWidget {
   }
 }
 
-enum _Action { download, markPaid, voidInvoice }
+/// One invoice on a phone: reference + status, what and when, amount, and
+/// the same actions menu as the table.
+class _CompactInvoiceRow extends StatelessWidget {
+  const _CompactInvoiceRow({
+    required this.invoice,
+    required this.overdue,
+    required this.menu,
+  });
+
+  final Invoice invoice;
+  final bool overdue;
+  final Widget menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final what = invoice.description ?? 'Storage';
+    final due = invoice.dueAt == null
+        ? null
+        : 'Due ${_date.format(invoice.dueAt!)}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.sm + 4, AppSpacing.xs, AppSpacing.sm + 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(invoice.reference,
+                          style: tt.titleSmall, maxLines: 1),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    StatusChip(
+                        status: overdue ? 'pastDue' : invoice.status.name),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  due == null ? what : '$what · $due',
+                  style: tt.bodySmall?.copyWith(
+                      color: overdue ? AppColors.statusError : null),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(formatZarExact(invoice.amount), style: tt.titleMedium),
+              ],
+            ),
+          ),
+          menu,
+        ],
+      ),
+    );
+  }
+}
+
+enum _Action { download, pay, markPaid, voidInvoice }
 
 class _InvoiceMenu extends ConsumerWidget {
   const _InvoiceMenu({
     required this.invoice,
     required this.client,
     required this.canSettle,
+    required this.canPay,
   });
 
   final Invoice invoice;
   final Client client;
   final bool canSettle;
+  final bool canPay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settle = canSettle && invoice.status == PaymentStatus.open;
+    final pay = canPay && invoice.isOpen && invoice.amount > 0;
     return PopupMenuButton<_Action>(
       tooltip: 'Invoice actions',
       icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
       onSelected: (action) => switch (action) {
         _Action.download => _download(context, ref),
+        _Action.pay => payInvoiceOnline(context, ref, invoice),
         _Action.markPaid => showDialog<void>(
             context: context,
             builder: (_) => _SettleDialog(invoice: invoice, paid: true)),
@@ -142,6 +242,8 @@ class _InvoiceMenu extends ConsumerWidget {
             builder: (_) => _SettleDialog(invoice: invoice, paid: false)),
       },
       itemBuilder: (_) => [
+        if (pay)
+          const PopupMenuItem(value: _Action.pay, child: Text('Pay online')),
         const PopupMenuItem(
             value: _Action.download, child: Text('Download PDF')),
         if (settle) ...[

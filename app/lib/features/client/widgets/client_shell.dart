@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_navigation_bar.dart';
 import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -17,26 +18,49 @@ import '../providers/client_providers.dart';
 import 'new_order_button.dart';
 
 class _Tab {
-  const _Tab(this.label, this.icon, this.route);
+  const _Tab(this.label, this.icon, this.selectedIcon, this.route,
+      {this.shortLabel});
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
   final String route;
+
+  /// Bottom-nav label on phones, where five tabs get ~78px each.
+  final String? shortLabel;
 }
 
+/// The portal's tabs, in branch order (see the StatefulShellRoute in
+/// app_router.dart). Desktop shows the first four as links; Account is the
+/// avatar there.
 const _tabs = [
-  _Tab('Home', Icons.home_outlined, '/client/dashboard'),
-  _Tab('My Storage', Icons.inventory_2_outlined, '/client/storage'),
-  _Tab('Orders', Icons.local_shipping_outlined, '/client/orders'),
-  _Tab('Billing', Icons.receipt_long_outlined, '/client/subscription'),
+  _Tab('Home', Icons.home_outlined, Icons.home_rounded, '/client/dashboard'),
+  _Tab('My Storage', Icons.inventory_2_outlined, Icons.inventory_2,
+      '/client/storage',
+      shortLabel: 'Storage'),
+  _Tab('Orders', Icons.local_shipping_outlined, Icons.local_shipping,
+      '/client/orders'),
+  _Tab('Billing', Icons.receipt_long_outlined, Icons.receipt_long,
+      '/client/subscription'),
+  _Tab('Account', Icons.person_outline, Icons.person, '/client/account'),
 ];
 
 /// Persistent client layout (doc 15), styled after the marketing site's
-/// navbar. Desktop: white top bar with logo, nav links, bell and avatar.
-/// Mobile: bottom NavigationBar + slim top bar.
+/// navbar.
+///
+/// * Desktop: white top bar with logo, nav links, "New order", bell and
+///   avatar, over the page.
+/// * Phone: the page draws its own header ([MobilePage]); the shell adds
+///   the bottom tab bar. Pages that cover the tabs (notifications, order
+///   flows) pass [child] instead of [navigationShell] and get no tab bar.
 class ClientShell extends ConsumerWidget {
-  const ClientShell({super.key, required this.child});
+  const ClientShell({super.key, this.navigationShell, this.child})
+      : assert((navigationShell == null) != (child == null));
 
-  final Widget child;
+  /// The tabs (StatefulShellRoute), or null for a page over the tabs.
+  final StatefulNavigationShell? navigationShell;
+
+  /// A page over the tabs.
+  final Widget? child;
 
   bool _isActive(String location, String route) =>
       location == route || location.startsWith('$route/');
@@ -45,8 +69,9 @@ class ClientShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final location = GoRouterState.of(context).matchedLocation;
     final user = ref.watch(currentUserProvider).valueOrNull;
-    final unread = ref.watch(unreadNotificationCountProvider);
     final client = ref.watch(currentClientProvider).valueOrNull;
+    final shell = navigationShell;
+    final page = shell ?? child!;
     // Account settings shows the closure in full.
     final closing = client != null &&
         client.isClosing &&
@@ -55,25 +80,11 @@ class ClientShell extends ConsumerWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth > 900;
 
-      const logo = BrandLogo();
-
-      final bell = IconButton(
-        tooltip: 'Notifications',
-        icon: Badge(
-          isLabelVisible: unread > 0,
-          label: Text('$unread'),
-          child: const Icon(Icons.notifications_outlined,
-              color: AppColors.textSecondary),
-        ),
-        onPressed: () => context.go('/client/notifications'),
-      );
-      final avatar = InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => context.go('/client/account'),
-        child: InitialsAvatar(name: user?.name, size: 36),
-      );
-
       if (desktop) {
+        void open(int index) => shell != null
+            ? shell.goBranch(index, initialLocation: true)
+            : context.go(_tabs[index].route);
+
         return Scaffold(
           backgroundColor: AppColors.scaffold,
           body: Column(
@@ -88,69 +99,95 @@ class ClientShell extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    logo,
+                    const BrandLogo(fontSize: 22),
                     const SizedBox(width: AppSpacing.xl),
-                    for (final tab in _tabs)
+                    for (final (index, tab) in _tabs.indexed.take(4))
                       _NavLink(
                         label: tab.label,
                         active: _isActive(location, tab.route),
-                        onTap: () => context.go(tab.route),
+                        onTap: () => open(index),
                       ),
                     const Spacer(),
                     const NewOrderMenu(),
                     const SizedBox(width: AppSpacing.sm),
-                    bell,
+                    const NotificationBell(),
                     const SizedBox(width: AppSpacing.sm),
-                    avatar,
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => open(4),
+                      child: InitialsAvatar(name: user?.name, size: 36),
+                    ),
                   ],
                 ),
               ),
               if (closing) _ClosingBanner(client: client),
-              Expanded(child: child),
+              Expanded(child: page),
             ],
           ),
         );
       }
 
-      var selected =
-          _tabs.indexWhere((tab) => _isActive(location, tab.route));
-      final onAccount = _isActive(location, '/client/account') ||
-          _isActive(location, '/client/notifications');
-      if (selected < 0) selected = 0;
+      // Phone: a page over the tabs owns the whole screen.
+      if (shell == null) return page;
 
       return Scaffold(
         backgroundColor: AppColors.scaffold,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          titleSpacing: AppSpacing.md,
-          title: logo,
-          actions: [
-            const NewOrderMenu(compact: true),
-            bell,
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ),
-        body: closing
-            ? Column(children: [
-                _ClosingBanner(client: client),
-                Expanded(child: child),
-              ])
-            : child,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: onAccount ? 4 : selected,
-          onDestinationSelected: (index) => index < 4
-              ? context.go(_tabs[index].route)
-              : context.go('/client/account'),
-          destinations: [
-            for (final tab in _tabs)
-              NavigationDestination(icon: Icon(tab.icon), label: tab.label),
-            const NavigationDestination(
-                icon: Icon(Icons.person_outline), label: 'Account'),
+        body: page,
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (closing) _ClosingBanner(client: client),
+            AppNavigationBar(
+              selectedIndex: shell.currentIndex,
+              // Tapping the current tab again goes back to its first page.
+              onSelected: (index) => shell.goBranch(
+                index,
+                initialLocation: index == shell.currentIndex,
+              ),
+              destinations: [
+                for (final tab in _tabs)
+                  AppNavDestination(
+                    label: tab.shortLabel ?? tab.label,
+                    icon: tab.icon,
+                    selectedIcon: tab.selectedIcon,
+                  ),
+              ],
+            ),
           ],
         ),
       );
     });
   }
+}
+
+/// Bell with the unread count; opens notifications over the current page.
+class NotificationBell extends ConsumerWidget {
+  const NotificationBell({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(unreadNotificationCountProvider);
+    return IconButton(
+      tooltip: 'Notifications',
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text('$unread'),
+        child: const Icon(Icons.notifications_outlined,
+            color: AppColors.navyDeep),
+      ),
+      onPressed: () => context.push('/client/notifications'),
+    );
+  }
+}
+
+/// The header actions on a client tab's phone page: new order and the bell.
+class ClientHeaderActions {
+  ClientHeaderActions._();
+
+  static const List<Widget> all = [
+    NewOrderMenu(compact: true),
+    NotificationBell(),
+  ];
 }
 
 class _NavLink extends StatelessWidget {
