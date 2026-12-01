@@ -254,14 +254,14 @@ void main() {
       await tester.tap(find.byTooltip('Invoice actions'));
       await tester.pumpAndSettle();
       expect(find.text('Pay online'), findsNothing);
-      expect(find.text('Download PDF'), findsOneWidget);
+      expect(find.text('Invoice PDF'), findsOneWidget);
     });
 
     testWidgets('clients can only download', (tester) async {
       await pump(tester, canSettle: false);
       await tester.tap(find.byTooltip('Invoice actions'));
       await tester.pumpAndSettle();
-      expect(find.text('Download PDF'), findsOneWidget);
+      expect(find.text('Invoice PDF'), findsOneWidget);
       expect(find.text('Mark paid…'), findsNothing);
     });
 

@@ -26,6 +26,48 @@ final myNotificationsProvider =
 
 typedef MyNotificationsRef
     = AutoDisposeStreamProviderRef<List<AppNotification>>;
+String _$adminBroadcastsHash() => r'c422fe8522f66c53592760ed12aaf88313ae86a2';
+
+/// Unread alerts addressed to every admin (`userId == null`) — only for
+/// admins; everyone else gets an empty list.
+///
+/// Copied from [adminBroadcasts].
+@ProviderFor(adminBroadcasts)
+final adminBroadcastsProvider =
+    AutoDisposeStreamProvider<List<AppNotification>>.internal(
+  adminBroadcasts,
+  name: r'adminBroadcastsProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$adminBroadcastsHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef AdminBroadcastsRef
+    = AutoDisposeStreamProviderRef<List<AppNotification>>;
+String _$importantNotificationsHash() =>
+    r'163e450d4bc61b2d9162c30c2f536a4e7fc835ea';
+
+/// Unread "Action needed" notifications, newest first — pinned at the top
+/// of each portal's home screen ([ImportantAlerts]) and turning the bell
+/// red. Admins also see the high-priority alerts sent to all admins.
+///
+/// Copied from [importantNotifications].
+@ProviderFor(importantNotifications)
+final importantNotificationsProvider =
+    AutoDisposeProvider<List<AppNotification>>.internal(
+  importantNotifications,
+  name: r'importantNotificationsProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$importantNotificationsHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef ImportantNotificationsRef
+    = AutoDisposeProviderRef<List<AppNotification>>;
 String _$unreadNotificationCountHash() =>
     r'9fda74d18b226751cd998c1f3a8cc997607ce974';
 
@@ -63,6 +105,27 @@ final notificationActionsProvider =
 );
 
 typedef _$NotificationActions = AsyncNotifier<void>;
+String _$pushPromptDismissedHash() =>
+    r'29eaeca4e96e3106814080d2b17b3de9869e7267';
+
+/// "Not now" on the turn-on-notifications prompt: hides it on the home
+/// screens until the app is next opened (the Notifications page still
+/// offers it).
+///
+/// Copied from [PushPromptDismissed].
+@ProviderFor(PushPromptDismissed)
+final pushPromptDismissedProvider =
+    NotifierProvider<PushPromptDismissed, bool>.internal(
+  PushPromptDismissed.new,
+  name: r'pushPromptDismissedProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$pushPromptDismissedHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef _$PushPromptDismissed = Notifier<bool>;
 String _$pushNotificationsHash() => r'55398617423213d808033fec94456e7e383c767d';
 
 /// Registers this device for push while someone is signed in (doc 22).

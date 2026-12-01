@@ -340,6 +340,7 @@ function createPayments(db, options) {
         txn.create(db.collection(COL.notifications).doc(), {
           tenantId,
           type: NOTIFY.systemAlert,
+          priority: "high", // money to check or refund
           title: alert.title,
           body: alert.body,
           userId: null, // all admins

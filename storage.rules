@@ -4,6 +4,8 @@ rules_version = '2';
 //   {tenantId}/storageUnits/{unitId}/exterior|interior/…   ops photos
 //   {tenantId}/storageUnits/{unitId}/client/…              client packing photos
 //   {tenantId}/jobs/{jobId}/…                              driver captures, signatures
+//   {tenantId}/documents/{clientId}/invoices|receipts|contracts/…
+//                                                          PDFs filed by Cloud Functions
 service firebase.storage {
   match /b/{bucket}/o {
     function me() {
@@ -31,9 +33,15 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/jobs/$(jobId)).data.clientId == me().clientId;
     }
 
-    // Staff read and write everything in their tenant.
+    // Staff read and write everything in their tenant — except the
+    // documents folder: invoices, receipts and signed contracts are filed
+    // only by Cloud Functions (functions/src/filing.js), never by an app,
+    // and only admins (and the client) read them, not drivers.
     match /{tenantId}/{allPaths=**} {
-      allow read, write: if inTenant(tenantId) && isStaff();
+      allow read: if inTenant(tenantId) && isStaff() &&
+        (!allPaths.matches('documents/.*') || me().role == 'admin');
+      allow write: if inTenant(tenantId) && isStaff() &&
+        !allPaths.matches('documents/.*');
     }
     // A client sees only the photos of their own units and orders
     // (driver captures, their signature) — never another client's.
@@ -42,6 +50,11 @@ service firebase.storage {
     }
     match /{tenantId}/jobs/{jobId}/{allPaths=**} {
       allow read: if inTenant(tenantId) && isClient() && myJob(jobId);
+    }
+    // A client reads their own invoices, receipts and contracts.
+    match /{tenantId}/documents/{clientId}/{allPaths=**} {
+      allow read: if inTenant(tenantId) && isClient() &&
+        me().clientId == clientId;
     }
     // The driver's profile photo, shown on the client's order.
     match /{tenantId}/drivers/{uid}/{fileName} {

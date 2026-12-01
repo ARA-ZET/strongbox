@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/enums/app_enums.dart';
+import '../../../core/models/storage_unit.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/camera_capture.dart';
 import '../providers/driver_jobs_providers.dart';
@@ -13,16 +14,24 @@ import '../providers/driver_jobs_providers.dart';
 /// ([CameraCapture], camera only — no picking existing photos), collects
 /// up to four photos and the box's condition (Good / Damaged — the
 /// baseline for any later claim), then uploads them to the job and the box.
+///
+/// Opened by the scanner right after a box's label is read ([afterScan]),
+/// so the photo is always filed against the box in the driver's hands —
+/// its code and name are shown large to check. Pops `true` once saved.
 /// Design: driver_photo_capture/screen.png.
 class DriverPhotoCaptureScreen extends ConsumerStatefulWidget {
   const DriverPhotoCaptureScreen({
     super.key,
     required this.jobId,
     required this.boxId,
+    this.afterScan = false,
   });
 
   final String jobId;
   final String boxId;
+
+  /// Opened from the scanner: "Save & scan next" returns to it.
+  final bool afterScan;
 
   @override
   ConsumerState<DriverPhotoCaptureScreen> createState() =>
@@ -58,9 +67,15 @@ class _DriverPhotoCaptureScreenState
     setState(() => _photos.add(bytes));
   }
 
+  /// Back to the scanner or job this was opened from (or open the job,
+  /// from a link), saying whether photos were [saved].
+  void _back([bool saved = false]) => context.canPop()
+      ? context.pop(saved)
+      : context.go('/driver/jobs/${widget.jobId}');
+
   Future<void> _finish() async {
     if (_photos.isEmpty) {
-      context.go('/driver/jobs/${widget.jobId}');
+      _back();
       return;
     }
     setState(() => _uploading = true);
@@ -72,9 +87,12 @@ class _DriverPhotoCaptureScreenState
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_photos.length} photos uploaded')),
+          SnackBar(
+              content: Text(_photos.length == 1
+                  ? 'Photo saved'
+                  : '${_photos.length} photos saved')),
         );
-        context.go('/driver/jobs/${widget.jobId}');
+        _back(true);
       }
     } catch (error) {
       if (mounted) {
@@ -89,6 +107,10 @@ class _DriverPhotoCaptureScreenState
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final unit = (ref.watch(jobManifestProvider(widget.jobId)).valueOrNull ??
+            const <StorageUnit>[])
+        .where((u) => u.id == widget.boxId)
+        .firstOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.navy,
@@ -97,7 +119,7 @@ class _DriverPhotoCaptureScreenState
         foregroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => context.go('/driver/jobs/${widget.jobId}'),
+          onPressed: _uploading ? null : _back,
         ),
         title: Column(
           children: [
@@ -118,12 +140,35 @@ class _DriverPhotoCaptureScreenState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.center_focus_strong,
-                        size: 64, color: AppColors.sky),
-                    const SizedBox(height: 16),
-                    Text('Center cargo inside the frame',
-                        style:
-                            tt.bodyMedium?.copyWith(color: Colors.white70)),
+                    if (unit != null) ...[
+                      Text('PHOTOGRAPHING',
+                          style: tt.labelSmall?.copyWith(
+                              color: AppColors.sky, letterSpacing: 1)),
+                      const SizedBox(height: 4),
+                      Text(unit.displayCode,
+                          style: tt.displaySmall
+                              ?.copyWith(color: Colors.white)),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          unit.label.isEmpty ? 'Box' : unit.label,
+                          if (unit.sizeLabel.isNotEmpty) unit.sizeLabel,
+                        ].join(' · '),
+                        textAlign: TextAlign.center,
+                        style: tt.titleMedium?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Make sure this label is in the photo.',
+                          style:
+                              tt.bodySmall?.copyWith(color: Colors.white70)),
+                    ] else ...[
+                      const Icon(Icons.center_focus_strong,
+                          size: 64, color: AppColors.sky),
+                      const SizedBox(height: 16),
+                      Text('Center cargo inside the frame',
+                          style:
+                              tt.bodyMedium?.copyWith(color: Colors.white70)),
+                    ],
                     const SizedBox(height: 24),
                     Text('${_photos.length} / $_maxPhotos Photos',
                         style: tt.titleMedium
@@ -216,7 +261,11 @@ class _DriverPhotoCaptureScreenState
                                 color: AppColors.accentDeep),
                           )
                         : const Icon(Icons.check),
-                    label: const Text('Done'),
+                    label: Text(!widget.afterScan
+                        ? 'Done'
+                        : _photos.isEmpty
+                            ? 'Skip'
+                            : 'Save & scan next'),
                   ),
                 ),
               ],

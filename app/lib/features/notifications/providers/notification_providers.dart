@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/enums/app_enums.dart';
 import '../../../core/models/app_notification.dart';
 import '../../../core/providers/tenant_provider.dart';
 import '../../../core/utils/async_value_ext.dart';
@@ -23,6 +24,31 @@ Stream<List<AppNotification>> myNotifications(Ref ref) {
   return ref
       .watch(notificationRepositoryProvider)
       .watchForUser(tenantId, uid);
+}
+
+/// Unread alerts addressed to every admin (`userId == null`) — only for
+/// admins; everyone else gets an empty list.
+@riverpod
+Stream<List<AppNotification>> adminBroadcasts(Ref ref) {
+  final role = ref.watch(currentUserProvider).valueOrNull?.role;
+  if (role != UserRole.admin) return Stream.value(const []);
+  return ref
+      .watch(notificationRepositoryProvider)
+      .watchAdminAlerts(ref.watch(currentTenantIdProvider));
+}
+
+/// Unread "Action needed" notifications, newest first — pinned at the top
+/// of each portal's home screen ([ImportantAlerts]) and turning the bell
+/// red. Admins also see the high-priority alerts sent to all admins.
+@riverpod
+List<AppNotification> importantNotifications(Ref ref) {
+  final mine = ref.watch(myNotificationsProvider).valueOrNull ?? const [];
+  final shared = ref.watch(adminBroadcastsProvider).valueOrNull ?? const [];
+  return [...mine, ...shared]
+      .where((n) => n.isImportant && !n.isRead && !n.isDeleted)
+      .toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(0))
+        .compareTo(a.createdAt ?? DateTime(0)));
 }
 
 /// Unread count for the bell badge.
@@ -57,6 +83,17 @@ class NotificationActions extends _$NotificationActions {
         .markAllRead(ref.read(currentTenantIdProvider), uid));
     state.throwIfError();
   }
+}
+
+/// "Not now" on the turn-on-notifications prompt: hides it on the home
+/// screens until the app is next opened (the Notifications page still
+/// offers it).
+@Riverpod(keepAlive: true)
+class PushPromptDismissed extends _$PushPromptDismissed {
+  @override
+  bool build() => false;
+
+  void dismiss() => state = true;
 }
 
 /// Registers this device for push while someone is signed in (doc 22).

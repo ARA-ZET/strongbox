@@ -29,6 +29,12 @@ mixin _$Job {
   /// The driver's name, saved at dispatch so the client can see who is
   /// coming (clients can't read staff profiles).
   String? get driverName => throw _privateConstructorUsedError;
+
+  /// The client's name and phone, saved when ops dispatches the job so the
+  /// driver knows who to ask for and can call ahead (drivers can't read
+  /// client records). Null on jobs dispatched before it existed.
+  String? get clientName => throw _privateConstructorUsedError;
+  String? get clientPhone => throw _privateConstructorUsedError;
   JobStatus get status => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get scheduledDate => throw _privateConstructorUsedError;
@@ -45,8 +51,37 @@ mixin _$Job {
   String? get notes => throw _privateConstructorUsedError;
   String? get driverNotes => throw _privateConstructorUsedError;
   List<String> get photoIds => throw _privateConstructorUsedError;
+
+  /// Pickup units the driver photographed on this job — each scanned
+  /// first, so the photo is filed against the right box. Every collected
+  /// unit needs one before the client signs.
+  List<String> get photographedUnitIds => throw _privateConstructorUsedError;
+
+  /// The client's signature: on a pickup, their acceptance of the storage
+  /// contract (signed on the driver's phone, or on their own —
+  /// [clientSignedOn]).
   String? get clientSignatureUrl => throw _privateConstructorUsedError;
   String? get clientConfirmMethod => throw _privateConstructorUsedError;
+
+  /// When the client signed, and on whose phone.
+  @NullableTimestampConverter()
+  DateTime? get clientSignedAt => throw _privateConstructorUsedError;
+  SignedOn? get clientSignedOn => throw _privateConstructorUsedError;
+
+  /// The driver sent the contract to the client's phone to sign there
+  /// (the client is notified; the order page asks them to sign).
+  @NullableTimestampConverter()
+  DateTime? get contractSentAt => throw _privateConstructorUsedError;
+
+  /// The driver's countersignature for StrongBox on a pickup contract.
+  String? get driverSignatureUrl => throw _privateConstructorUsedError;
+  @NullableTimestampConverter()
+  DateTime? get driverSignedAt => throw _privateConstructorUsedError;
+  String? get driverSignerName => throw _privateConstructorUsedError;
+
+  /// The signed contract PDF in Storage — written by the
+  /// onJobUpdated Cloud Function once the pickup is signed for.
+  String? get contractPath => throw _privateConstructorUsedError;
 
   /// Pickup fee (once-off, by vehicle) quoted when booked.
   double? get estimatedFee => throw _privateConstructorUsedError;
@@ -90,7 +125,8 @@ mixin _$Job {
   /// jobs booked before it existed; see [itemisedCharges].
   List<ChargeLine> get onceOffLines => throw _privateConstructorUsedError;
 
-  /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
+  /// Invoice id that billed [onceOffZar] — on a pickup, the invoice its
+  /// sign-off raised (see `invoiceForOrder`).
   String? get invoicedIn => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get confirmedAt => throw _privateConstructorUsedError;
@@ -146,6 +182,8 @@ abstract class $JobCopyWith<$Res> {
       String clientId,
       String? driverId,
       String? driverName,
+      String? clientName,
+      String? clientPhone,
       JobStatus status,
       @NullableTimestampConverter() DateTime? scheduledDate,
       TimeWindow timeWindow,
@@ -157,8 +195,16 @@ abstract class $JobCopyWith<$Res> {
       String? notes,
       String? driverNotes,
       List<String> photoIds,
+      List<String> photographedUnitIds,
       String? clientSignatureUrl,
       String? clientConfirmMethod,
+      @NullableTimestampConverter() DateTime? clientSignedAt,
+      SignedOn? clientSignedOn,
+      @NullableTimestampConverter() DateTime? contractSentAt,
+      String? driverSignatureUrl,
+      @NullableTimestampConverter() DateTime? driverSignedAt,
+      String? driverSignerName,
+      String? contractPath,
       double? estimatedFee,
       String? pickupVehicleId,
       String? source,
@@ -210,6 +256,8 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
     Object? clientId = null,
     Object? driverId = freezed,
     Object? driverName = freezed,
+    Object? clientName = freezed,
+    Object? clientPhone = freezed,
     Object? status = null,
     Object? scheduledDate = freezed,
     Object? timeWindow = null,
@@ -221,8 +269,16 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
     Object? notes = freezed,
     Object? driverNotes = freezed,
     Object? photoIds = null,
+    Object? photographedUnitIds = null,
     Object? clientSignatureUrl = freezed,
     Object? clientConfirmMethod = freezed,
+    Object? clientSignedAt = freezed,
+    Object? clientSignedOn = freezed,
+    Object? contractSentAt = freezed,
+    Object? driverSignatureUrl = freezed,
+    Object? driverSignedAt = freezed,
+    Object? driverSignerName = freezed,
+    Object? contractPath = freezed,
     Object? estimatedFee = freezed,
     Object? pickupVehicleId = freezed,
     Object? source = freezed,
@@ -278,6 +334,14 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
           ? _value.driverName
           : driverName // ignore: cast_nullable_to_non_nullable
               as String?,
+      clientName: freezed == clientName
+          ? _value.clientName
+          : clientName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      clientPhone: freezed == clientPhone
+          ? _value.clientPhone
+          : clientPhone // ignore: cast_nullable_to_non_nullable
+              as String?,
       status: null == status
           ? _value.status
           : status // ignore: cast_nullable_to_non_nullable
@@ -322,6 +386,10 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
           ? _value.photoIds
           : photoIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      photographedUnitIds: null == photographedUnitIds
+          ? _value.photographedUnitIds
+          : photographedUnitIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
       clientSignatureUrl: freezed == clientSignatureUrl
           ? _value.clientSignatureUrl
           : clientSignatureUrl // ignore: cast_nullable_to_non_nullable
@@ -329,6 +397,34 @@ class _$JobCopyWithImpl<$Res, $Val extends Job> implements $JobCopyWith<$Res> {
       clientConfirmMethod: freezed == clientConfirmMethod
           ? _value.clientConfirmMethod
           : clientConfirmMethod // ignore: cast_nullable_to_non_nullable
+              as String?,
+      clientSignedAt: freezed == clientSignedAt
+          ? _value.clientSignedAt
+          : clientSignedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      clientSignedOn: freezed == clientSignedOn
+          ? _value.clientSignedOn
+          : clientSignedOn // ignore: cast_nullable_to_non_nullable
+              as SignedOn?,
+      contractSentAt: freezed == contractSentAt
+          ? _value.contractSentAt
+          : contractSentAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      driverSignatureUrl: freezed == driverSignatureUrl
+          ? _value.driverSignatureUrl
+          : driverSignatureUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+      driverSignedAt: freezed == driverSignedAt
+          ? _value.driverSignedAt
+          : driverSignedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      driverSignerName: freezed == driverSignerName
+          ? _value.driverSignerName
+          : driverSignerName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      contractPath: freezed == contractPath
+          ? _value.contractPath
+          : contractPath // ignore: cast_nullable_to_non_nullable
               as String?,
       estimatedFee: freezed == estimatedFee
           ? _value.estimatedFee
@@ -471,6 +567,8 @@ abstract class _$$JobImplCopyWith<$Res> implements $JobCopyWith<$Res> {
       String clientId,
       String? driverId,
       String? driverName,
+      String? clientName,
+      String? clientPhone,
       JobStatus status,
       @NullableTimestampConverter() DateTime? scheduledDate,
       TimeWindow timeWindow,
@@ -482,8 +580,16 @@ abstract class _$$JobImplCopyWith<$Res> implements $JobCopyWith<$Res> {
       String? notes,
       String? driverNotes,
       List<String> photoIds,
+      List<String> photographedUnitIds,
       String? clientSignatureUrl,
       String? clientConfirmMethod,
+      @NullableTimestampConverter() DateTime? clientSignedAt,
+      SignedOn? clientSignedOn,
+      @NullableTimestampConverter() DateTime? contractSentAt,
+      String? driverSignatureUrl,
+      @NullableTimestampConverter() DateTime? driverSignedAt,
+      String? driverSignerName,
+      String? contractPath,
       double? estimatedFee,
       String? pickupVehicleId,
       String? source,
@@ -533,6 +639,8 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
     Object? clientId = null,
     Object? driverId = freezed,
     Object? driverName = freezed,
+    Object? clientName = freezed,
+    Object? clientPhone = freezed,
     Object? status = null,
     Object? scheduledDate = freezed,
     Object? timeWindow = null,
@@ -544,8 +652,16 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
     Object? notes = freezed,
     Object? driverNotes = freezed,
     Object? photoIds = null,
+    Object? photographedUnitIds = null,
     Object? clientSignatureUrl = freezed,
     Object? clientConfirmMethod = freezed,
+    Object? clientSignedAt = freezed,
+    Object? clientSignedOn = freezed,
+    Object? contractSentAt = freezed,
+    Object? driverSignatureUrl = freezed,
+    Object? driverSignedAt = freezed,
+    Object? driverSignerName = freezed,
+    Object? contractPath = freezed,
     Object? estimatedFee = freezed,
     Object? pickupVehicleId = freezed,
     Object? source = freezed,
@@ -601,6 +717,14 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
           ? _value.driverName
           : driverName // ignore: cast_nullable_to_non_nullable
               as String?,
+      clientName: freezed == clientName
+          ? _value.clientName
+          : clientName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      clientPhone: freezed == clientPhone
+          ? _value.clientPhone
+          : clientPhone // ignore: cast_nullable_to_non_nullable
+              as String?,
       status: null == status
           ? _value.status
           : status // ignore: cast_nullable_to_non_nullable
@@ -645,6 +769,10 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
           ? _value._photoIds
           : photoIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      photographedUnitIds: null == photographedUnitIds
+          ? _value._photographedUnitIds
+          : photographedUnitIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
       clientSignatureUrl: freezed == clientSignatureUrl
           ? _value.clientSignatureUrl
           : clientSignatureUrl // ignore: cast_nullable_to_non_nullable
@@ -652,6 +780,34 @@ class __$$JobImplCopyWithImpl<$Res> extends _$JobCopyWithImpl<$Res, _$JobImpl>
       clientConfirmMethod: freezed == clientConfirmMethod
           ? _value.clientConfirmMethod
           : clientConfirmMethod // ignore: cast_nullable_to_non_nullable
+              as String?,
+      clientSignedAt: freezed == clientSignedAt
+          ? _value.clientSignedAt
+          : clientSignedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      clientSignedOn: freezed == clientSignedOn
+          ? _value.clientSignedOn
+          : clientSignedOn // ignore: cast_nullable_to_non_nullable
+              as SignedOn?,
+      contractSentAt: freezed == contractSentAt
+          ? _value.contractSentAt
+          : contractSentAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      driverSignatureUrl: freezed == driverSignatureUrl
+          ? _value.driverSignatureUrl
+          : driverSignatureUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+      driverSignedAt: freezed == driverSignedAt
+          ? _value.driverSignedAt
+          : driverSignedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      driverSignerName: freezed == driverSignerName
+          ? _value.driverSignerName
+          : driverSignerName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      contractPath: freezed == contractPath
+          ? _value.contractPath
+          : contractPath // ignore: cast_nullable_to_non_nullable
               as String?,
       estimatedFee: freezed == estimatedFee
           ? _value.estimatedFee
@@ -783,6 +939,8 @@ class _$JobImpl extends _Job {
       required this.clientId,
       this.driverId,
       this.driverName,
+      this.clientName,
+      this.clientPhone,
       this.status = JobStatus.scheduled,
       @NullableTimestampConverter() this.scheduledDate,
       this.timeWindow = TimeWindow.morning,
@@ -794,8 +952,16 @@ class _$JobImpl extends _Job {
       this.notes,
       this.driverNotes,
       final List<String> photoIds = const [],
+      final List<String> photographedUnitIds = const [],
       this.clientSignatureUrl,
       this.clientConfirmMethod,
+      @NullableTimestampConverter() this.clientSignedAt,
+      this.clientSignedOn,
+      @NullableTimestampConverter() this.contractSentAt,
+      this.driverSignatureUrl,
+      @NullableTimestampConverter() this.driverSignedAt,
+      this.driverSignerName,
+      this.contractPath,
       this.estimatedFee,
       this.pickupVehicleId,
       this.source,
@@ -830,6 +996,7 @@ class _$JobImpl extends _Job {
         _notCollectedUnitIds = notCollectedUnitIds,
         _itemIds = itemIds,
         _photoIds = photoIds,
+        _photographedUnitIds = photographedUnitIds,
         _supplies = supplies,
         _emptyBoxes = emptyBoxes,
         _onceOffLines = onceOffLines,
@@ -856,6 +1023,14 @@ class _$JobImpl extends _Job {
   /// coming (clients can't read staff profiles).
   @override
   final String? driverName;
+
+  /// The client's name and phone, saved when ops dispatches the job so the
+  /// driver knows who to ask for and can call ahead (drivers can't read
+  /// client records). Null on jobs dispatched before it existed.
+  @override
+  final String? clientName;
+  @override
+  final String? clientPhone;
   @override
   @JsonKey()
   final JobStatus status;
@@ -925,10 +1100,57 @@ class _$JobImpl extends _Job {
     return EqualUnmodifiableListView(_photoIds);
   }
 
+  /// Pickup units the driver photographed on this job — each scanned
+  /// first, so the photo is filed against the right box. Every collected
+  /// unit needs one before the client signs.
+  final List<String> _photographedUnitIds;
+
+  /// Pickup units the driver photographed on this job — each scanned
+  /// first, so the photo is filed against the right box. Every collected
+  /// unit needs one before the client signs.
+  @override
+  @JsonKey()
+  List<String> get photographedUnitIds {
+    if (_photographedUnitIds is EqualUnmodifiableListView)
+      return _photographedUnitIds;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_photographedUnitIds);
+  }
+
+  /// The client's signature: on a pickup, their acceptance of the storage
+  /// contract (signed on the driver's phone, or on their own —
+  /// [clientSignedOn]).
   @override
   final String? clientSignatureUrl;
   @override
   final String? clientConfirmMethod;
+
+  /// When the client signed, and on whose phone.
+  @override
+  @NullableTimestampConverter()
+  final DateTime? clientSignedAt;
+  @override
+  final SignedOn? clientSignedOn;
+
+  /// The driver sent the contract to the client's phone to sign there
+  /// (the client is notified; the order page asks them to sign).
+  @override
+  @NullableTimestampConverter()
+  final DateTime? contractSentAt;
+
+  /// The driver's countersignature for StrongBox on a pickup contract.
+  @override
+  final String? driverSignatureUrl;
+  @override
+  @NullableTimestampConverter()
+  final DateTime? driverSignedAt;
+  @override
+  final String? driverSignerName;
+
+  /// The signed contract PDF in Storage — written by the
+  /// onJobUpdated Cloud Function once the pickup is signed for.
+  @override
+  final String? contractPath;
 
   /// Pickup fee (once-off, by vehicle) quoted when booked.
   @override
@@ -1015,7 +1237,8 @@ class _$JobImpl extends _Job {
     return EqualUnmodifiableListView(_onceOffLines);
   }
 
-  /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
+  /// Invoice id that billed [onceOffZar] — on a pickup, the invoice its
+  /// sign-off raised (see `invoiceForOrder`).
   @override
   final String? invoicedIn;
   @override
@@ -1092,7 +1315,7 @@ class _$JobImpl extends _Job {
 
   @override
   String toString() {
-    return 'Job(id: $id, tenantId: $tenantId, type: $type, clientId: $clientId, driverId: $driverId, driverName: $driverName, status: $status, scheduledDate: $scheduledDate, timeWindow: $timeWindow, address: $address, storageUnitIds: $storageUnitIds, scannedUnitIds: $scannedUnitIds, notCollectedUnitIds: $notCollectedUnitIds, itemIds: $itemIds, notes: $notes, driverNotes: $driverNotes, photoIds: $photoIds, clientSignatureUrl: $clientSignatureUrl, clientConfirmMethod: $clientConfirmMethod, estimatedFee: $estimatedFee, pickupVehicleId: $pickupVehicleId, source: $source, fleetVehicleId: $fleetVehicleId, helperHours: $helperHours, accessNotes: $accessNotes, supplies: $supplies, emptyBoxes: $emptyBoxes, suppliesFirst: $suppliesFirst, linkedJobId: $linkedJobId, onceOffZar: $onceOffZar, onceOffLines: $onceOffLines, invoicedIn: $invoicedIn, confirmedAt: $confirmedAt, confirmedBy: $confirmedBy, departedAt: $departedAt, arrivedAt: $arrivedAt, collectedAt: $collectedAt, receivedUnitIds: $receivedUnitIds, handedOverUnitIds: $handedOverUnitIds, recipientName: $recipientName, isRushJob: $isRushJob, completedAt: $completedAt, cancelledAt: $cancelledAt, cancelReason: $cancelReason, cancelledBy: $cancelledBy, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'Job(id: $id, tenantId: $tenantId, type: $type, clientId: $clientId, driverId: $driverId, driverName: $driverName, clientName: $clientName, clientPhone: $clientPhone, status: $status, scheduledDate: $scheduledDate, timeWindow: $timeWindow, address: $address, storageUnitIds: $storageUnitIds, scannedUnitIds: $scannedUnitIds, notCollectedUnitIds: $notCollectedUnitIds, itemIds: $itemIds, notes: $notes, driverNotes: $driverNotes, photoIds: $photoIds, photographedUnitIds: $photographedUnitIds, clientSignatureUrl: $clientSignatureUrl, clientConfirmMethod: $clientConfirmMethod, clientSignedAt: $clientSignedAt, clientSignedOn: $clientSignedOn, contractSentAt: $contractSentAt, driverSignatureUrl: $driverSignatureUrl, driverSignedAt: $driverSignedAt, driverSignerName: $driverSignerName, contractPath: $contractPath, estimatedFee: $estimatedFee, pickupVehicleId: $pickupVehicleId, source: $source, fleetVehicleId: $fleetVehicleId, helperHours: $helperHours, accessNotes: $accessNotes, supplies: $supplies, emptyBoxes: $emptyBoxes, suppliesFirst: $suppliesFirst, linkedJobId: $linkedJobId, onceOffZar: $onceOffZar, onceOffLines: $onceOffLines, invoicedIn: $invoicedIn, confirmedAt: $confirmedAt, confirmedBy: $confirmedBy, departedAt: $departedAt, arrivedAt: $arrivedAt, collectedAt: $collectedAt, receivedUnitIds: $receivedUnitIds, handedOverUnitIds: $handedOverUnitIds, recipientName: $recipientName, isRushJob: $isRushJob, completedAt: $completedAt, cancelledAt: $cancelledAt, cancelReason: $cancelReason, cancelledBy: $cancelledBy, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -1110,6 +1333,10 @@ class _$JobImpl extends _Job {
                 other.driverId == driverId) &&
             (identical(other.driverName, driverName) ||
                 other.driverName == driverName) &&
+            (identical(other.clientName, clientName) ||
+                other.clientName == clientName) &&
+            (identical(other.clientPhone, clientPhone) ||
+                other.clientPhone == clientPhone) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.scheduledDate, scheduledDate) ||
                 other.scheduledDate == scheduledDate) &&
@@ -1127,10 +1354,26 @@ class _$JobImpl extends _Job {
             (identical(other.driverNotes, driverNotes) ||
                 other.driverNotes == driverNotes) &&
             const DeepCollectionEquality().equals(other._photoIds, _photoIds) &&
+            const DeepCollectionEquality()
+                .equals(other._photographedUnitIds, _photographedUnitIds) &&
             (identical(other.clientSignatureUrl, clientSignatureUrl) ||
                 other.clientSignatureUrl == clientSignatureUrl) &&
             (identical(other.clientConfirmMethod, clientConfirmMethod) ||
                 other.clientConfirmMethod == clientConfirmMethod) &&
+            (identical(other.clientSignedAt, clientSignedAt) ||
+                other.clientSignedAt == clientSignedAt) &&
+            (identical(other.clientSignedOn, clientSignedOn) ||
+                other.clientSignedOn == clientSignedOn) &&
+            (identical(other.contractSentAt, contractSentAt) ||
+                other.contractSentAt == contractSentAt) &&
+            (identical(other.driverSignatureUrl, driverSignatureUrl) ||
+                other.driverSignatureUrl == driverSignatureUrl) &&
+            (identical(other.driverSignedAt, driverSignedAt) ||
+                other.driverSignedAt == driverSignedAt) &&
+            (identical(other.driverSignerName, driverSignerName) ||
+                other.driverSignerName == driverSignerName) &&
+            (identical(other.contractPath, contractPath) ||
+                other.contractPath == contractPath) &&
             (identical(other.estimatedFee, estimatedFee) ||
                 other.estimatedFee == estimatedFee) &&
             (identical(other.pickupVehicleId, pickupVehicleId) ||
@@ -1173,20 +1416,13 @@ class _$JobImpl extends _Job {
                 other.recipientName == recipientName) &&
             (identical(other.isRushJob, isRushJob) ||
                 other.isRushJob == isRushJob) &&
-            (identical(other.completedAt, completedAt) ||
-                other.completedAt == completedAt) &&
-            (identical(other.cancelledAt, cancelledAt) ||
-                other.cancelledAt == cancelledAt) &&
-            (identical(other.cancelReason, cancelReason) ||
-                other.cancelReason == cancelReason) &&
-            (identical(other.cancelledBy, cancelledBy) ||
-                other.cancelledBy == cancelledBy) &&
-            (identical(other.isDeleted, isDeleted) ||
-                other.isDeleted == isDeleted) &&
-            (identical(other.createdAt, createdAt) ||
-                other.createdAt == createdAt) &&
-            (identical(other.updatedAt, updatedAt) ||
-                other.updatedAt == updatedAt));
+            (identical(other.completedAt, completedAt) || other.completedAt == completedAt) &&
+            (identical(other.cancelledAt, cancelledAt) || other.cancelledAt == cancelledAt) &&
+            (identical(other.cancelReason, cancelReason) || other.cancelReason == cancelReason) &&
+            (identical(other.cancelledBy, cancelledBy) || other.cancelledBy == cancelledBy) &&
+            (identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted) &&
+            (identical(other.createdAt, createdAt) || other.createdAt == createdAt) &&
+            (identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
   }
 
   @JsonKey(ignore: true)
@@ -1199,6 +1435,8 @@ class _$JobImpl extends _Job {
         clientId,
         driverId,
         driverName,
+        clientName,
+        clientPhone,
         status,
         scheduledDate,
         timeWindow,
@@ -1210,8 +1448,16 @@ class _$JobImpl extends _Job {
         notes,
         driverNotes,
         const DeepCollectionEquality().hash(_photoIds),
+        const DeepCollectionEquality().hash(_photographedUnitIds),
         clientSignatureUrl,
         clientConfirmMethod,
+        clientSignedAt,
+        clientSignedOn,
+        contractSentAt,
+        driverSignatureUrl,
+        driverSignedAt,
+        driverSignerName,
+        contractPath,
         estimatedFee,
         pickupVehicleId,
         source,
@@ -1265,6 +1511,8 @@ abstract class _Job extends Job {
       required final String clientId,
       final String? driverId,
       final String? driverName,
+      final String? clientName,
+      final String? clientPhone,
       final JobStatus status,
       @NullableTimestampConverter() final DateTime? scheduledDate,
       final TimeWindow timeWindow,
@@ -1276,8 +1524,16 @@ abstract class _Job extends Job {
       final String? notes,
       final String? driverNotes,
       final List<String> photoIds,
+      final List<String> photographedUnitIds,
       final String? clientSignatureUrl,
       final String? clientConfirmMethod,
+      @NullableTimestampConverter() final DateTime? clientSignedAt,
+      final SignedOn? clientSignedOn,
+      @NullableTimestampConverter() final DateTime? contractSentAt,
+      final String? driverSignatureUrl,
+      @NullableTimestampConverter() final DateTime? driverSignedAt,
+      final String? driverSignerName,
+      final String? contractPath,
       final double? estimatedFee,
       final String? pickupVehicleId,
       final String? source,
@@ -1327,6 +1583,14 @@ abstract class _Job extends Job {
   /// coming (clients can't read staff profiles).
   String? get driverName;
   @override
+
+  /// The client's name and phone, saved when ops dispatches the job so the
+  /// driver knows who to ask for and can call ahead (drivers can't read
+  /// client records). Null on jobs dispatched before it existed.
+  String? get clientName;
+  @override
+  String? get clientPhone;
+  @override
   JobStatus get status;
   @override
   @NullableTimestampConverter()
@@ -1354,9 +1618,46 @@ abstract class _Job extends Job {
   @override
   List<String> get photoIds;
   @override
+
+  /// Pickup units the driver photographed on this job — each scanned
+  /// first, so the photo is filed against the right box. Every collected
+  /// unit needs one before the client signs.
+  List<String> get photographedUnitIds;
+  @override
+
+  /// The client's signature: on a pickup, their acceptance of the storage
+  /// contract (signed on the driver's phone, or on their own —
+  /// [clientSignedOn]).
   String? get clientSignatureUrl;
   @override
   String? get clientConfirmMethod;
+  @override
+
+  /// When the client signed, and on whose phone.
+  @NullableTimestampConverter()
+  DateTime? get clientSignedAt;
+  @override
+  SignedOn? get clientSignedOn;
+  @override
+
+  /// The driver sent the contract to the client's phone to sign there
+  /// (the client is notified; the order page asks them to sign).
+  @NullableTimestampConverter()
+  DateTime? get contractSentAt;
+  @override
+
+  /// The driver's countersignature for StrongBox on a pickup contract.
+  String? get driverSignatureUrl;
+  @override
+  @NullableTimestampConverter()
+  DateTime? get driverSignedAt;
+  @override
+  String? get driverSignerName;
+  @override
+
+  /// The signed contract PDF in Storage — written by the
+  /// onJobUpdated Cloud Function once the pickup is signed for.
+  String? get contractPath;
   @override
 
   /// Pickup fee (once-off, by vehicle) quoted when booked.
@@ -1413,7 +1714,8 @@ abstract class _Job extends Job {
   List<ChargeLine> get onceOffLines;
   @override
 
-  /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
+  /// Invoice id that billed [onceOffZar] — on a pickup, the invoice its
+  /// sign-off raised (see `invoiceForOrder`).
   String? get invoicedIn;
   @override
   @NullableTimestampConverter()

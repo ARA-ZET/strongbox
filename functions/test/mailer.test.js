@@ -51,3 +51,51 @@ test("the json test transport builds the message without sending", async () => {
   const result = await sendMail(mail, options(transportFor(JSON_TRANSPORT)));
   assert.equal(result.state, "SUCCESS");
 });
+
+test("attachments are read from Storage and sent with the email",
+    async () => {
+      const pdf = Buffer.from("%PDF-1.3 test");
+      const reads = [];
+      const withPdf = { ...mail, attachments: [{ filename: "INV-1.pdf",
+        storagePath: "t/documents/c/invoices/i.pdf",
+        contentType: "application/pdf" }] };
+      const result = await sendMail(withPdf, {
+        ...options(transportFor(JSON_TRANSPORT)),
+        download: async (path) => {
+          reads.push(path);
+          return pdf;
+        },
+      });
+      assert.equal(result.state, "SUCCESS");
+      assert.deepEqual(reads, ["t/documents/c/invoices/i.pdf"]);
+
+      const sent = [];
+      await sendMail(withPdf, { ...options({ sendMail: async (m) => {
+        sent.push(m);
+        return { messageId: "x", rejected: [] };
+      } }), download: async () => pdf });
+      assert.equal(sent[0].attachments[0].filename, "INV-1.pdf");
+      assert.equal(sent[0].attachments[0].contentType, "application/pdf");
+      assert.deepEqual(sent[0].attachments[0].content, pdf);
+      // Plain emails carry none.
+      await sendMail(mail, { ...options({ sendMail: async (m) => {
+        sent.push(m);
+        return { messageId: "y", rejected: [] };
+      } }) });
+      assert.equal(sent[1].attachments, undefined);
+    });
+
+test("an attachment that can't be read fails the send, reported",
+    async () => {
+      const withPdf = { ...mail, attachments: [{ filename: "a.pdf",
+        storagePath: "missing.pdf" }] };
+      const transport = transportFor(JSON_TRANSPORT);
+      const missing = await sendMail(withPdf, { ...options(transport),
+        download: async () => {
+          throw new Error("No such object: missing.pdf");
+        } });
+      assert.equal(missing.state, "ERROR");
+      assert.match(missing.error, /No such object/);
+      assert.match((await sendMail(withPdf, options(transport))).error,
+          /Storage access/);
+    });

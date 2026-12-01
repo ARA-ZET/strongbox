@@ -25,6 +25,8 @@ mixin _$AppNotification {
       throw _privateConstructorUsedError; // Types added after this build still parse rather than break the feed.
   @JsonKey(unknownEnumValue: NotificationType.systemAlert)
   NotificationType get type => throw _privateConstructorUsedError;
+  @JsonKey(unknownEnumValue: NotificationPriority.normal)
+  NotificationPriority get priority => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String get body => throw _privateConstructorUsedError;
   String? get entityType => throw _privateConstructorUsedError;
@@ -58,6 +60,8 @@ abstract class $AppNotificationCopyWith<$Res> {
       String tenantId,
       @JsonKey(unknownEnumValue: NotificationType.systemAlert)
       NotificationType type,
+      @JsonKey(unknownEnumValue: NotificationPriority.normal)
+      NotificationPriority priority,
       String title,
       String body,
       String? entityType,
@@ -85,6 +89,7 @@ class _$AppNotificationCopyWithImpl<$Res, $Val extends AppNotification>
     Object? id = null,
     Object? tenantId = null,
     Object? type = null,
+    Object? priority = null,
     Object? title = null,
     Object? body = null,
     Object? entityType = freezed,
@@ -108,6 +113,10 @@ class _$AppNotificationCopyWithImpl<$Res, $Val extends AppNotification>
           ? _value.type
           : type // ignore: cast_nullable_to_non_nullable
               as NotificationType,
+      priority: null == priority
+          ? _value.priority
+          : priority // ignore: cast_nullable_to_non_nullable
+              as NotificationPriority,
       title: null == title
           ? _value.title
           : title // ignore: cast_nullable_to_non_nullable
@@ -161,6 +170,8 @@ abstract class _$$AppNotificationImplCopyWith<$Res>
       String tenantId,
       @JsonKey(unknownEnumValue: NotificationType.systemAlert)
       NotificationType type,
+      @JsonKey(unknownEnumValue: NotificationPriority.normal)
+      NotificationPriority priority,
       String title,
       String body,
       String? entityType,
@@ -186,6 +197,7 @@ class __$$AppNotificationImplCopyWithImpl<$Res>
     Object? id = null,
     Object? tenantId = null,
     Object? type = null,
+    Object? priority = null,
     Object? title = null,
     Object? body = null,
     Object? entityType = freezed,
@@ -209,6 +221,10 @@ class __$$AppNotificationImplCopyWithImpl<$Res>
           ? _value.type
           : type // ignore: cast_nullable_to_non_nullable
               as NotificationType,
+      priority: null == priority
+          ? _value.priority
+          : priority // ignore: cast_nullable_to_non_nullable
+              as NotificationPriority,
       title: null == title
           ? _value.title
           : title // ignore: cast_nullable_to_non_nullable
@@ -251,12 +267,14 @@ class __$$AppNotificationImplCopyWithImpl<$Res>
 
 /// @nodoc
 @JsonSerializable()
-class _$AppNotificationImpl implements _AppNotification {
+class _$AppNotificationImpl extends _AppNotification {
   const _$AppNotificationImpl(
       {required this.id,
       required this.tenantId,
       @JsonKey(unknownEnumValue: NotificationType.systemAlert)
       this.type = NotificationType.systemAlert,
+      @JsonKey(unknownEnumValue: NotificationPriority.normal)
+      this.priority = NotificationPriority.normal,
       this.title = '',
       this.body = '',
       this.entityType,
@@ -265,7 +283,8 @@ class _$AppNotificationImpl implements _AppNotification {
       this.route,
       this.isRead = false,
       this.isDeleted = false,
-      @NullableTimestampConverter() this.createdAt});
+      @NullableTimestampConverter() this.createdAt})
+      : super._();
 
   factory _$AppNotificationImpl.fromJson(Map<String, dynamic> json) =>
       _$$AppNotificationImplFromJson(json);
@@ -278,6 +297,9 @@ class _$AppNotificationImpl implements _AppNotification {
   @override
   @JsonKey(unknownEnumValue: NotificationType.systemAlert)
   final NotificationType type;
+  @override
+  @JsonKey(unknownEnumValue: NotificationPriority.normal)
+  final NotificationPriority priority;
   @override
   @JsonKey()
   final String title;
@@ -309,7 +331,7 @@ class _$AppNotificationImpl implements _AppNotification {
 
   @override
   String toString() {
-    return 'AppNotification(id: $id, tenantId: $tenantId, type: $type, title: $title, body: $body, entityType: $entityType, entityId: $entityId, userId: $userId, route: $route, isRead: $isRead, isDeleted: $isDeleted, createdAt: $createdAt)';
+    return 'AppNotification(id: $id, tenantId: $tenantId, type: $type, priority: $priority, title: $title, body: $body, entityType: $entityType, entityId: $entityId, userId: $userId, route: $route, isRead: $isRead, isDeleted: $isDeleted, createdAt: $createdAt)';
   }
 
   @override
@@ -321,6 +343,8 @@ class _$AppNotificationImpl implements _AppNotification {
             (identical(other.tenantId, tenantId) ||
                 other.tenantId == tenantId) &&
             (identical(other.type, type) || other.type == type) &&
+            (identical(other.priority, priority) ||
+                other.priority == priority) &&
             (identical(other.title, title) || other.title == title) &&
             (identical(other.body, body) || other.body == body) &&
             (identical(other.entityType, entityType) ||
@@ -338,8 +362,21 @@ class _$AppNotificationImpl implements _AppNotification {
 
   @JsonKey(ignore: true)
   @override
-  int get hashCode => Object.hash(runtimeType, id, tenantId, type, title, body,
-      entityType, entityId, userId, route, isRead, isDeleted, createdAt);
+  int get hashCode => Object.hash(
+      runtimeType,
+      id,
+      tenantId,
+      type,
+      priority,
+      title,
+      body,
+      entityType,
+      entityId,
+      userId,
+      route,
+      isRead,
+      isDeleted,
+      createdAt);
 
   @JsonKey(ignore: true)
   @override
@@ -356,12 +393,14 @@ class _$AppNotificationImpl implements _AppNotification {
   }
 }
 
-abstract class _AppNotification implements AppNotification {
+abstract class _AppNotification extends AppNotification {
   const factory _AppNotification(
           {required final String id,
           required final String tenantId,
           @JsonKey(unknownEnumValue: NotificationType.systemAlert)
           final NotificationType type,
+          @JsonKey(unknownEnumValue: NotificationPriority.normal)
+          final NotificationPriority priority,
           final String title,
           final String body,
           final String? entityType,
@@ -372,6 +411,7 @@ abstract class _AppNotification implements AppNotification {
           final bool isDeleted,
           @NullableTimestampConverter() final DateTime? createdAt}) =
       _$AppNotificationImpl;
+  const _AppNotification._() : super._();
 
   factory _AppNotification.fromJson(Map<String, dynamic> json) =
       _$AppNotificationImpl.fromJson;
@@ -383,6 +423,9 @@ abstract class _AppNotification implements AppNotification {
   @override // Types added after this build still parse rather than break the feed.
   @JsonKey(unknownEnumValue: NotificationType.systemAlert)
   NotificationType get type;
+  @override
+  @JsonKey(unknownEnumValue: NotificationPriority.normal)
+  NotificationPriority get priority;
   @override
   String get title;
   @override

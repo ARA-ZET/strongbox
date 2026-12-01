@@ -40,6 +40,10 @@ class StorageUnit with _$StorageUnit {
     /// Condition the driver recorded at collection.
     UnitCondition? condition,
 
+    /// Added by the driver at the door: it has a code but no printed label
+    /// until the facility prints one, so it's photographed without a scan.
+    @Default(false) bool labelPending,
+
     /// Size in cm (`length`, `width`, `height`) of an item priced by its
     /// volume — the client's own items and anything measured at the door.
     Map<String, int>? dimensionsCm,

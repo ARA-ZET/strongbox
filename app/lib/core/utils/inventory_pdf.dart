@@ -19,10 +19,10 @@ final _date = DateFormat('d MMM y');
 
 PdfColor _pdf(Color color) => PdfColor.fromInt(color.toARGB32());
 
-/// An A4 inventory report for a client: every box and item we hold or are
-/// moving for them — QR code, description, status, bay and monthly rate —
-/// with the monthly total. Delivered, cancelled and archived units are left
-/// out.
+/// An A4 inventory report for a client: every box and item that is with us
+/// (what My Storage lists) — QR code, description, status and monthly rate
+/// — with the monthly total. Items still awaiting pickup and ones delivered
+/// back are on their orders, not here.
 Future<Uint8List> generateInventoryPdf(
   List<StorageUnit> units, {
   required Client client,
@@ -30,12 +30,9 @@ Future<Uint8List> generateInventoryPdf(
   required PriceCatalog prices,
   DateTime? now,
 }) {
-  final held = units.where((u) => u.status.isBillable ||
-      u.status == StorageStatus.pendingPickup).toList()
+  final held = units.where((u) => u.status.isInMyStorage).toList()
     ..sort((a, b) => a.qrCodeId.compareTo(b.qrCodeId));
-  final monthly = held
-      .where((u) => u.status.isBillable)
-      .fold(0, (total, u) => total + u.monthlyRateZar);
+  final monthly = held.fold(0, (total, u) => total + u.monthlyRateZar);
   final doc = pw.Document(title: 'StrongBox inventory', author: business.name);
   final muted = pw.TextStyle(fontSize: 9, color: _pdf(AppColors.textSecondary));
   final bold = pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold);
@@ -65,10 +62,9 @@ Future<Uint8List> generateInventoryPdf(
         pw.Table(
           columnWidths: const {
             0: pw.FlexColumnWidth(2),
-            1: pw.FlexColumnWidth(4),
-            2: pw.FlexColumnWidth(2),
-            3: pw.FlexColumnWidth(1.4),
-            4: pw.FlexColumnWidth(1.6),
+            1: pw.FlexColumnWidth(4.6),
+            2: pw.FlexColumnWidth(2.2),
+            3: pw.FlexColumnWidth(1.6),
           },
           border: pw.TableBorder(
             horizontalInside:
@@ -82,7 +78,6 @@ Future<Uint8List> generateInventoryPdf(
                 cell('QR CODE', style: bold),
                 cell('DESCRIPTION', style: bold),
                 cell('STATUS', style: bold),
-                cell('BAY', style: bold),
                 cell('PER MONTH', style: bold, right: true),
               ],
             ),
@@ -95,7 +90,6 @@ Future<Uint8List> generateInventoryPdf(
                   if (unit.condition == UnitCondition.damaged) 'damaged',
                 ].where((s) => s.isNotEmpty).join(' · ')),
                 cell(unit.status.label),
-                cell(unit.warehouseLocationId ?? '—'),
                 cell(formatZarExact(unit.monthlyRateZar), right: true),
               ]),
           ],

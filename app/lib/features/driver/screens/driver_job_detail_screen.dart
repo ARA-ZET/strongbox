@@ -21,6 +21,7 @@ import '../../admin/providers/vehicle_providers.dart';
 import '../../orders/providers/pickup_amend_providers.dart';
 import '../../orders/widgets/pickup_items_dialogs.dart';
 import '../providers/driver_jobs_providers.dart';
+import '../utils/driver_step_hint.dart';
 import '../utils/job_address.dart';
 import '../../../core/widgets/storage_image.dart';
 import '../../../core/widgets/mobile_page.dart';
@@ -81,6 +82,9 @@ class _JobDetailBody extends ConsumerWidget {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _call(String telUri) =>
+      launchUrl(Uri.parse(telUri), mode: LaunchMode.externalApplication);
+
   /// Where to navigate: the job's delivery/pickup address when it has one.
   String _mapsQuery(String clientName) {
     final address = jobAddressLine(job);
@@ -91,7 +95,8 @@ class _JobDetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tt = Theme.of(context).textTheme;
     final boxes = ref.watch(jobManifestProvider(job.id));
-    final clientName = ref.watch(clientNamesProvider)[job.clientId] ?? 'Client';
+    final clientName = jobClientName(job, ref.watch(clientNamesProvider));
+    final phone = jobClientPhoneUri(job);
     final step = scanStepFor(job);
     final pickup = job.type == JobType.pickup;
     final supplyRun = job.type == JobType.supplyDrop;
@@ -151,10 +156,47 @@ class _JobDetailBody extends ConsumerWidget {
                 ].join(' · '),
                 style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
               ),
+              if (job.status.isOpen) ...[
+                const SizedBox(height: 12),
+                // The two things a driver reaches for on the road.
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          backgroundColor: AppColors.navy,
+                          foregroundColor: AppColors.onAccent,
+                        ),
+                        onPressed: () => _openMaps(_mapsQuery(clientName)),
+                        icon: const Icon(Icons.navigation_outlined, size: 20),
+                        label: const Text('Navigate'),
+                      ),
+                    ),
+                    if (phone != null) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            side: const BorderSide(color: AppColors.navy),
+                            foregroundColor: AppColors.navy,
+                          ),
+                          onPressed: () => _call(phone),
+                          icon: const Icon(Icons.call_outlined, size: 20),
+                          label: const Text('Call client'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               _InfoCard(
                 rows: [
                   (Icons.place_outlined, 'Address', _mapsQuery(clientName)),
+                  if (job.clientPhone?.isNotEmpty == true)
+                    (Icons.call_outlined, 'Phone', job.clientPhone!),
                   if (job.accessNotes?.isNotEmpty == true)
                     (Icons.vpn_key_outlined, 'Access', job.accessNotes!),
                   if (job.notes?.isNotEmpty == true)
@@ -172,26 +214,6 @@ class _JobDetailBody extends ConsumerWidget {
                       vehicle.displayName,
                     ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () => _openMaps(_mapsQuery(clientName)),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.map_outlined,
-                      size: 18,
-                      color: AppColors.accentDeep,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Open in Maps',
-                      style: tt.labelLarge?.copyWith(
-                        color: AppColors.accentDeep,
-                      ),
-                    ),
-                  ],
-                ),
               ),
               if (job.supplies.isNotEmpty || job.emptyBoxes.isNotEmpty) ...[
                 const SizedBox(height: 20),
@@ -211,7 +233,7 @@ class _JobDetailBody extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'MANIFEST ITEMS (${job.expectedUnitIds.length})',
+                        'ITEMS (${job.expectedUnitIds.length})',
                         style: tt.bodySmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
@@ -271,7 +293,7 @@ class _JobDetailBody extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () =>
-                        context.go('/driver/report-issue?jobId=${job.id}'),
+                        context.push('/driver/report-issue?jobId=${job.id}'),
                     icon: const Icon(Icons.report_problem_outlined, size: 18),
                     label: const Text('Report a problem with this job'),
                   ),
@@ -298,6 +320,9 @@ class _ManifestTile extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final done = step?.doneOn(job).contains(box.id) ?? false;
     final (label, ok) = _progress();
+    final needsPhoto = job.type == JobType.pickup &&
+        job.status == JobStatus.inProgress &&
+        job.unphotographedUnitIds.contains(box.id);
     // At the door a booked item may simply not be there.
     final canSkip = step == ScanStep.collect && !done;
     final gone = job.notCollectedUnitIds.contains(box.id);
@@ -307,10 +332,6 @@ class _ManifestTile extends ConsumerWidget {
     // Loose items (listed or the client's own) can be measured at the door.
     final measurable = box.type == UnitType.open &&
         ref.watch(priceCatalogProvider).offersMeasured;
-    // Photos are taken where the client can see them: at collection
-    // (condition baseline) and at handover.
-    final canPhoto =
-        job.arrivedAt != null && job.status == JobStatus.inProgress;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -352,7 +373,10 @@ class _ManifestTile extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    _ManifestStatusChip(label: label, ok: ok),
+                    _ManifestStatusChip(
+                        label: needsPhoto ? 'Needs photo' : label,
+                        ok: ok && !needsPhoto,
+                        warn: needsPhoto),
                   ],
                 ),
               ),
@@ -384,50 +408,39 @@ class _ManifestTile extends ConsumerWidget {
                 ),
             ],
           ),
-          if ((step != null && !done) || canPhoto) ...[
+          // Scanning (and the photo that follows it) is the main button's
+          // job; per item only "not here" — and a photo for an item added
+          // at the door, which has no label to scan until the facility
+          // prints one.
+          if (needsPhoto && box.labelPending) ...[
             const SizedBox(height: 10),
             Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (step != null && !done)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                        side: const BorderSide(color: AppColors.navy),
-                      ),
-                      onPressed: () =>
-                          context.go('/driver/scan?jobId=${job.id}'),
-                      icon: const Icon(Icons.qr_code_scanner, size: 18),
-                      label: const Text('Scan QR'),
-                    ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                  onPressed: () => context.push(
+                      '/driver/capture?jobId=${job.id}&boxId=${box.id}'
+                      '&afterScan=1'),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('Take photo'),
+                ),
+              ],
+            ),
+          ],
+          if (canSkip) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: AppColors.textSecondary,
                   ),
-                if (canSkip) ...[
-                  const SizedBox(width: 8),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      foregroundColor: AppColors.textSecondary,
-                    ),
-                    onPressed: () => _notCollected(context, ref),
-                    child: const Text('Not here'),
-                  ),
-                ],
-                if (step != null && !done && canPhoto) const SizedBox(width: 8),
-                if (canPhoto)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                        side: const BorderSide(color: AppColors.border),
-                        foregroundColor: AppColors.textPrimary,
-                      ),
-                      onPressed: () => context.go(
-                        '/driver/capture?jobId=${job.id}&boxId=${box.id}',
-                      ),
-                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                      label: const Text('Photo'),
-                    ),
-                  ),
+                  onPressed: () => _notCollected(context, ref),
+                  child: const Text('Not here'),
+                ),
               ],
             ),
           ],
@@ -481,27 +494,43 @@ class _ManifestTile extends ConsumerWidget {
 }
 
 class _ManifestStatusChip extends StatelessWidget {
-  const _ManifestStatusChip({required this.label, required this.ok});
+  const _ManifestStatusChip(
+      {required this.label, required this.ok, this.warn = false});
 
   final String label;
   final bool ok;
 
+  /// Amber: something to do on this item now (its photo).
+  final bool warn;
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final color = ok ? AppColors.statusSuccess : AppColors.textSecondary;
+    final color = warn
+        ? AppColors.statusPastDue
+        : ok
+            ? AppColors.statusSuccess
+            : AppColors.textSecondary;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: ok ? AppColors.statusSuccessBg : AppColors.statusPendingBg,
+        color: warn
+            ? AppColors.statusPastDueBg
+            : ok
+                ? AppColors.statusSuccessBg
+                : AppColors.statusPendingBg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            ok ? Icons.check_circle_outline : Icons.schedule,
+            warn
+                ? Icons.photo_camera_outlined
+                : ok
+                    ? Icons.check_circle_outline
+                    : Icons.schedule,
             size: 13,
             color: color,
           ),
@@ -656,9 +685,10 @@ class _BottomBar extends ConsumerWidget {
       JobStatus.collected => button(
         'Receive at facility (${job.receivedUnitIds.length}/$total)',
         Icons.warehouse_outlined,
-        () => context.go('/driver/scan?jobId=${job.id}'),
+        () => context.push('/driver/scan?jobId=${job.id}'),
       ),
-      JobStatus.inProgress => _inProgress(context, actions, button, run),
+      JobStatus.inProgress => _inProgress(context, actions, button, run,
+          ref.watch(jobManifestProvider(job.id)).valueOrNull ?? const []),
     };
 
     return Container(
@@ -673,7 +703,24 @@ class _BottomBar extends ConsumerWidget {
           ),
         ],
       ),
-      child: SafeArea(top: false, child: child),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (driverStepHint(job) case final hint?) ...[
+              Text(
+                hint,
+                textAlign: TextAlign.center,
+                style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+            ],
+            child,
+          ],
+        ),
+      ),
     );
   }
 
@@ -682,10 +729,11 @@ class _BottomBar extends ConsumerWidget {
     DriverJobActions actions,
     Widget Function(String, IconData, VoidCallback?) button,
     void Function(String, Future<void> Function()) run,
+    List<StorageUnit> manifest,
   ) {
     final total = job.storageUnitIds.length;
-    void scan() => context.go('/driver/scan?jobId=${job.id}');
-    void signOff() => context.go('/driver/signoff/${job.id}');
+    void scan() => context.push('/driver/scan?jobId=${job.id}');
+    void signOff() => context.push('/driver/signoff/${job.id}');
 
     if (step == ScanStep.load) {
       return button(
@@ -710,9 +758,33 @@ class _BottomBar extends ConsumerWidget {
     }
     if (step == ScanStep.collect) {
       return button(
-        'Scan to collect (${job.scannedUnitIds.length}/'
+        'Scan & photograph (${job.scannedUnitIds.length}/'
             '${job.expectedUnitIds.length})',
         Icons.qr_code_scanner,
+        scan,
+      );
+    }
+    // Every collected box gets its photo — taken by scanning it first.
+    // Items added at the door have no label yet: photographed from their
+    // row instead.
+    if (job.type == JobType.pickup && !job.allCollectedPhotographed) {
+      final unlabelled = {
+        for (final unit in manifest)
+          if (unit.labelPending) unit.id: unit,
+      };
+      final left = job.unphotographedUnitIds;
+      if (left.every(unlabelled.containsKey)) {
+        final unit = unlabelled[left.first]!;
+        return button(
+          'Photograph ${unit.label.isEmpty ? 'the item you added' : unit.label}',
+          Icons.photo_camera_outlined,
+          () => context.push('/driver/capture?jobId=${job.id}'
+              '&boxId=${unit.id}&afterScan=1'),
+        );
+      }
+      return button(
+        'Scan to photograph (${job.unphotographedUnitIds.length} left)',
+        Icons.photo_camera_outlined,
         scan,
       );
     }
@@ -726,15 +798,13 @@ class _BottomBar extends ConsumerWidget {
     if (job.type == JobType.supplyDrop) {
       return button('Client signs for supplies', Icons.draw_outlined, signOff);
     }
-    // doc 02: at least one photo before the client signs.
+    // doc 02: a delivery needs at least one photo before the client
+    // signs — of an item scanned first.
     if (job.photoIds.isEmpty) {
       return button(
-        'Take at least one photo',
+        'Scan an item to photograph it',
         Icons.photo_camera_outlined,
-        () => context.go(
-          '/driver/capture?jobId=${job.id}'
-          '&boxId=${job.storageUnitIds.first}',
-        ),
+        () => context.push('/driver/scan?jobId=${job.id}&photo=1'),
       );
     }
     return button('Get Client Sign-Off', Icons.draw_outlined, signOff);

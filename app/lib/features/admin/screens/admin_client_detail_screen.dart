@@ -16,6 +16,8 @@ import '../../../core/models/client.dart';
 import '../../../core/models/invoice.dart';
 import '../../../core/models/job.dart';
 import '../../billing/providers/billing_providers.dart';
+import '../../billing/utils/invoice_status.dart';
+import '../../billing/widgets/invoice_documents.dart';
 import '../../billing/widgets/invoice_table.dart';
 import '../providers/clients_providers.dart';
 import '../widgets/account_closure_card.dart';
@@ -720,15 +722,18 @@ class _JobHistoryCard extends ConsumerWidget {
                         style: textTheme.bodyMedium
                             ?.copyWith(color: AppColors.textSecondary)),
                   )
-                : _buildTable(context, list, textTheme),
+                : _buildTable(context, ref, list, textTheme),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTable(
-      BuildContext context, List<Job> jobs, TextTheme textTheme) {
+  Widget _buildTable(BuildContext context, WidgetRef ref, List<Job> jobs,
+      TextTheme textTheme) {
+    final invoices =
+        ref.watch(clientInvoicesProvider(clientId)).valueOrNull ?? const [];
+    final now = DateTime.now();
     Widget headerCell(String label, {required int flex}) => Expanded(
           flex: flex,
           child: Text(label,
@@ -737,7 +742,7 @@ class _JobHistoryCard extends ConsumerWidget {
         );
 
     return TableScroll(
-  minWidth: 640,
+  minWidth: 880,
   child: Column(
           children: [
             Container(
@@ -751,6 +756,8 @@ class _JobHistoryCard extends ConsumerWidget {
                   headerCell('STATUS', flex: 2),
                   headerCell('DATE', flex: 2),
                   headerCell('BOXES', flex: 1),
+                  headerCell('INVOICE', flex: 2),
+                  headerCell('CONTRACT', flex: 2),
                 ],
               ),
             ),
@@ -808,6 +815,27 @@ class _JobHistoryCard extends ConsumerWidget {
                       child: Text('${job.storageUnitIds.length}',
                           style: textTheme.bodyMedium),
                     ),
+                    Expanded(
+                      flex: 2,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: switch (invoiceForOrder(job, invoices)) {
+                          final invoice? => Builder(builder: (context) {
+                              final status = invoiceStatus(invoice, now);
+                              return StatusChip(
+                                  status: status.chip, label: status.label);
+                            }),
+                          null => Text('—', style: textTheme.bodyMedium),
+                        },
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _ContractCell(job: job),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -815,5 +843,38 @@ class _JobHistoryCard extends ConsumerWidget {
           ],
         ),
 );
+  }
+}
+
+/// A pickup's contract on the client's job history: signed (the PDF once
+/// filed), sent and waiting, or nothing.
+class _ContractCell extends ConsumerWidget {
+  const _ContractCell({required this.job});
+
+  final Job job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tt = Theme.of(context).textTheme;
+    if (job.type != JobType.pickup) return Text('—', style: tt.bodyMedium);
+    final path = job.contractPath;
+    if (path != null && path.isNotEmpty) {
+      return TextButton.icon(
+        style: TextButton.styleFrom(
+            padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+        onPressed: () => openDocument(context, ref, path),
+        icon: const Icon(Icons.description_outlined, size: 16),
+        label: const Text('Signed · PDF'),
+      );
+    }
+    if (job.clientSignedAt != null) {
+      return StatusChip(
+          status: job.driverSignedAt != null ? 'completed' : 'inProgress',
+          label: job.driverSignedAt != null ? 'Signed' : 'Client signed');
+    }
+    if (job.contractAwaitingClient) {
+      return const StatusChip(status: 'pending', label: 'Sent');
+    }
+    return Text('—', style: tt.bodyMedium);
   }
 }

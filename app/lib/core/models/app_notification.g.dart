@@ -14,6 +14,10 @@ _$AppNotificationImpl _$$AppNotificationImplFromJson(
       type: $enumDecodeNullable(_$NotificationTypeEnumMap, json['type'],
               unknownValue: NotificationType.systemAlert) ??
           NotificationType.systemAlert,
+      priority: $enumDecodeNullable(
+              _$NotificationPriorityEnumMap, json['priority'],
+              unknownValue: NotificationPriority.normal) ??
+          NotificationPriority.normal,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
       entityType: json['entityType'] as String?,
@@ -31,6 +35,7 @@ Map<String, dynamic> _$$AppNotificationImplToJson(
       'id': instance.id,
       'tenantId': instance.tenantId,
       'type': _$NotificationTypeEnumMap[instance.type]!,
+      'priority': _$NotificationPriorityEnumMap[instance.priority]!,
       'title': instance.title,
       'body': instance.body,
       'entityType': instance.entityType,
@@ -66,4 +71,17 @@ const _$NotificationTypeEnumMap = {
   NotificationType.issueReported: 'issueReported',
   NotificationType.directMessage: 'directMessage',
   NotificationType.systemAlert: 'systemAlert',
+  NotificationType.contractToSign: 'contractToSign',
+  NotificationType.contractSigned: 'contractSigned',
+  NotificationType.jobRescheduled: 'jobRescheduled',
+  NotificationType.jobReassigned: 'jobReassigned',
+  NotificationType.pickupChanged: 'pickupChanged',
+  NotificationType.jobReminder: 'jobReminder',
+  NotificationType.invoiceOverdue: 'invoiceOverdue',
+  NotificationType.paymentReceived: 'paymentReceived',
+};
+
+const _$NotificationPriorityEnumMap = {
+  NotificationPriority.normal: 'normal',
+  NotificationPriority.high: 'high',
 };

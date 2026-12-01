@@ -18,14 +18,19 @@ import '../../../core/utils/currency.dart';
 import '../../../core/widgets/contact_us_card.dart';
 import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../../core/models/client.dart';
+import '../../../core/models/invoice.dart';
+import '../../billing/utils/invoice_status.dart';
+import '../../billing/widgets/invoice_documents.dart';
 import '../../billing/widgets/invoice_table.dart';
 import '../../billing/widgets/pay_online.dart';
 import '../providers/client_providers.dart';
 import '../widgets/client_shell.dart';
+import '../widgets/latest_order_card.dart';
 
 /// Billing (ZAR). Storage is charged per box or loose item per month at the
 /// shared price list — the same numbers as strongbox.co.za — with no
-/// contract or term discounts. Transport is priced per trip; a pickup pays
+/// minimum term or term discounts. Transport is priced per trip; a pickup pays
 /// for the collection and the return delivery, as two invoice lines.
 class ClientSubscriptionScreen extends ConsumerWidget {
   const ClientSubscriptionScreen({super.key});
@@ -58,7 +63,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
                 style: tt.displaySmall?.copyWith(color: Colors.white)),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'No contract, no minimum term — cancel any time.',
+              'No minimum term — cancel any time.',
               style: tt.bodyMedium?.copyWith(color: AppColors.onNavyVariant),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -78,6 +83,8 @@ class ClientSubscriptionScreen extends ConsumerWidget {
         const _PriceListCard(),
         const SizedBox(height: AppSpacing.lg),
       ];
+      final receipts =
+          receiptsFrom(ref.watch(myInvoicesProvider).valueOrNull ?? const []);
       final invoices = [
         Text('Invoices', style: tt.headlineSmall),
         const SizedBox(height: AppSpacing.sm + 4),
@@ -89,7 +96,17 @@ class ClientSubscriptionScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(myInvoicesProvider),
           ),
         const SizedBox(height: AppSpacing.lg),
+        if (client != null && receipts.isNotEmpty) ...[
+          Text('Receipts', style: tt.headlineSmall),
+          const SizedBox(height: AppSpacing.sm + 4),
+          _Receipts(receipts: receipts, client: client),
+          const SizedBox(height: AppSpacing.lg),
+        ],
       ];
+      // The order a client most often comes here about.
+      final latest = ref.watch(myJobsProvider).valueOrNull?.isNotEmpty == true
+          ? const [LatestOrderCard(), SizedBox(height: AppSpacing.lg)]
+          : const <Widget>[];
 
       if (!desktop) {
         // Phone: what's owed and the invoices first; the rate card last.
@@ -104,6 +121,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               termCard,
               const SizedBox(height: AppSpacing.lg),
+              ...latest,
               ...invoices,
               ...priceList,
               const ContactUsCard(dense: true),
@@ -136,13 +154,94 @@ class ClientSubscriptionScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            ...priceList,
+            ...latest,
             ...invoices,
+            ...priceList,
             const ContactUsCard(dense: true),
           ],
         ),
       );
     });
+  }
+}
+
+// --------------------------------------------------------------- receipts
+
+/// Paid invoices, newest first: receipt number, when and how it was paid,
+/// the amount, and the receipt (or, before receipts were filed, the
+/// invoice) as a PDF.
+class _Receipts extends ConsumerWidget {
+  const _Receipts({required this.receipts, required this.client});
+
+  final List<Invoice> receipts;
+  final Client client;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tt = Theme.of(context).textTheme;
+    final day = DateFormat('d MMM y');
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.md,
+        boxShadow: AppShadow.card,
+      ),
+      child: Column(
+        children: [
+          for (final (index, invoice) in receipts.indexed) ...[
+            if (index > 0) const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md,
+                  AppSpacing.sm + 4, AppSpacing.xs, AppSpacing.sm + 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.receipt_long_outlined,
+                      color: AppColors.statusSuccess),
+                  const SizedBox(width: AppSpacing.sm + 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // The number on its own line: it doesn't break
+                        // mid-code on a phone.
+                        Text(invoice.receiptNumber ?? invoice.reference,
+                            style: tt.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            formatZarExact(invoice.amount),
+                            if (invoice.paidAt != null)
+                              day.format(invoice.paidAt!),
+                            paymentMethodLabel(invoice),
+                          ].join(' · '),
+                          style: tt.bodySmall,
+                        ),
+                        if (invoice.receiptNumber != null)
+                          Text('For ${invoice.reference}',
+                              style: tt.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: invoice.receiptPath == null
+                        ? 'Invoice PDF'
+                        : 'Receipt PDF',
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    color: AppColors.accentDeep,
+                    onPressed: () => invoice.receiptPath == null
+                        ? openInvoicePdf(context, ref, invoice, client)
+                        : openDocument(context, ref, invoice.receiptPath!),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

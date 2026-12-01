@@ -41,6 +41,16 @@ class Invoice with _$Invoice {
     /// Billable units with no size — not on this invoice.
     @Default(0) int unpricedUnitCount,
     String? pdfUrl,
+
+    /// The invoice PDF in Storage, built by the onInvoiceCreated Cloud
+    /// Function (null on invoices issued before it existed — the app builds
+    /// those itself).
+    String? pdfPath,
+
+    /// Once paid: the receipt's number (`RCT-…`) and its PDF in Storage,
+    /// built by onInvoiceUpdated.
+    String? receiptNumber,
+    String? receiptPath,
     @NullableTimestampConverter() DateTime? periodStart,
     @NullableTimestampConverter() DateTime? periodEnd,
     @NullableTimestampConverter() DateTime? dueAt,

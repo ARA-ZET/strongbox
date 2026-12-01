@@ -21,6 +21,8 @@ import '../providers/notifications_providers.dart';
 import '../../../core/widgets/table_scroll.dart';
 import '../../../core/utils/public_ref.dart';
 import '../../../core/widgets/stat_grid.dart';
+import '../../notifications/widgets/important_alerts.dart';
+import '../../notifications/widgets/push_permission_banner.dart';
 
 /// Admin landing page: alert banner, summary counts, today's jobs table and
 /// the recent activity feed. Design: admin_portal_dashboard/screen.png.
@@ -40,6 +42,8 @@ class AdminDashboardScreen extends ConsumerWidget {
           children: [
             // Banners carry their own bottom gap, so an empty queue leaves
             // no blank band above the stats.
+            const ImportantAlerts(inboxRoute: '/admin/notifications'),
+            const PushPermissionBanner(onHome: true),
             const _UnlinkedQrBanner(),
             const _ActionQueue(),
             _SummaryRow(desktop: desktop),

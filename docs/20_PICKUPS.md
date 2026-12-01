@@ -125,20 +125,63 @@ pendingPickup → inTransit → inStorage
 4. Unit check-mark appears on job detail
 5. Repeat for all units
 
-### Photo Capture
-- After all units scanned → "Add Photos" button activates
-- Driver photographs all units at client's address
-- Min 1 photo required
-- Photos stored at `jobs/{jobId}/driver-photos/{timestamp}.jpg`
+### Photo Capture — scan first, then photograph (as built)
+- **Every collected box gets its own photo, taken straight after its scan**, so the photo is
+  filed against the box that was actually scanned.
+- A collect scan pushes `/driver/capture?jobId=…&boxId=…&afterScan=1`: the box's code and
+  label are shown large ("Photographing SBX-4127-A2 · Books"); **Save & scan next** goes back
+  to the scanner (or to the job when nothing is left to scan).
+- `JobRepository.addDriverPhoto(jobId, photoId, unitId:)` adds the box to
+  `Job.photographedUnitIds`; `Job.allCollectedPhotographed` = every scanned box has one.
+- Scanning a box that's collected but has no photo opens its camera again (retakes).
+- Items added at the door have no label yet (`StorageUnit.labelPending`, printed at the
+  facility): the manifest gives them a **Take photo** button instead of a scan.
+- Job detail: "Needs photo" on scanned boxes without one; the main button reads **Scan to
+  photograph (n left)** until all have one. No per-item Photo button otherwise.
+- Photos stored at `{tenantId}/jobs/{jobId}/driver-photos/{timestamp}-{8charUUID}.jpg`.
+- Deliveries keep "at least one photo".
 
-### Client Sign-Off
-- After photos added → "Complete Pickup" button → `/driver/jobs/:jobId/signoff`
-- Client signs on device
-- Signature stored at `jobs/{jobId}/signature.png`
-- `jobRepository.completeSignOff(jobId, signatureUrl)` transaction:
-  - job status → `completed`
-  - all units → `inStorage` (they physically go to facility)
-  - AuditEvent: `jobCompleted`
+### Client Sign-Off — the storage contract (as built)
+`/driver/signoff/:jobId`, one screen in three steps (`driver_signoff_screen.dart`):
+
+1. **Go through the contract together** — `ContractSummary`
+   (`lib/features/contract/widgets/contract_summary.dart`): both parties, order ref, date and
+   address, each collected item (code, size, monthly price), the monthly total, once-off
+   lines, the first invoice amount, the key terms and the full-terms link. Terms come from
+   `packages/legal/contract_terms.json` → `node packages/legal/build.mjs` →
+   `app/lib/core/constants/contract_terms.g.dart` + `functions/src/contract-terms.g.json`
+   (drift test: `app/test/core/contract_terms_test.dart`).
+2. **The client signs** — either:
+   - **on this phone**: their name (pre-filled) + `SignaturePad`; or
+   - **Send to {client}'s phone** (`JobRepository.sendContractToClient` → `contractSentAt`,
+     only once every box is scanned and photographed). The client gets "Please sign your
+     storage contract" (high priority) and a dashboard To do, and signs at
+     `/client/orders/:jobId/contract` through the **`signContract`** callable
+     (`functions/src/contract.js`: own pickup, in progress, driver arrived, contract sent, not
+     signed yet, everything scanned and photographed; PNG ≤ 200 KB to
+     `{tenantId}/jobs/{jobId}/client-signature.png`; sets `clientSignatureUrl`,
+     `clientSignedAt`, `clientSignedOn: clientPhone`, `recipientName`; audit
+     `contractSigned`). The driver's screen shows "Waiting for … to sign" live, with "Sign on
+     this phone instead", then the client's signature and time; the driver is notified.
+3. **The driver countersigns for StrongBox** — name + pad, E-ID (`staffRef`) shown.
+
+**Complete sign-off** → `JobRepository.signOff` (one transaction, re-reading the job):
+refuses unless every box is scanned **and** photographed and the list hasn't changed; uploads
+the driver's PNG (`StoragePaths.driverSignature`); sets `driverSignatureUrl`,
+`driverSignedAt`, `driverSignerName`; when the client signed on this phone also their
+signature, `clientSignedAt` and `clientSignedOn: driverPhone`; job → `collected`; audit.
+
+Then `onJobUpdated` raises the first invoice and **files the contract**
+(`functions/src/filing.js` → `fileContract`): the PDF with both signature images, both names
+and the date and time of each (SAST), which phone the client used and the driver's E-ID, at
+`{tenantId}/documents/{clientId}/contracts/{jobId}.pdf` (`Job.contractPath`); the client is
+notified and it's **always** emailed with the PDF attached. The order page and the admin job
+sheet / client page open it.
+
+If the list changes after the contract was sent or signed, `amendPickup` clears every
+signature field (`CONTRACT_RESET`) and the client is told it has to be signed again.
+
+Deliveries and supply drop-offs keep a single client signature.
 
 ---
 
@@ -157,13 +200,11 @@ assignableDriversProvider(date)     → FutureProvider<List<AppUser>>
 
 ## Notifications Triggered
 
-| Trigger | Recipient | Channel |
-|---|---|---|
-| Job created + driver assigned | Driver | Push (FCM) + in-app |
-| Job starts (`inProgress`) | Client | Push + email |
-| All units scanned | Admin | In-app alert |
-| Job completed | Client | Push + email with summary |
-| Job cancelled | Driver + Client | Push + email |
+The full who-gets-what table (with priorities) is in `22_NOTIFICATIONS.md` → Who gets what.
+For a pickup: booking received / confirmed or declined, driver assigned / reassigned,
+rescheduled, the evening-before reminder, on the way, arrived, items changed, contract to sign
+(client) / client signed (driver), collected (client + admins), signed contract (client, with
+the PDF by email), in storage, first invoice (with the PDF by email).
 
 ---
 
@@ -174,8 +215,9 @@ assignableDriversProvider(date)     → FutureProvider<List<AppUser>>
 - Units cannot be added to a job after it reaches `inProgress`
 - Cancelling a job when `inProgress` requires admin override + reason
 - All unit status changes within a job are written in a single Firestore transaction
-- Driver photos are required before sign-off can be collected
-- Sign-off signature must be a drawn image (not an empty canvas)
+- Every collected box needs its own photo, taken after its scan, before sign-off
+- The client signs the contract (on either phone) and the driver countersigns; both drawn, not empty
+- The contract is filed as a PDF and emailed; the app never writes `contractPath`
 
 ---
 

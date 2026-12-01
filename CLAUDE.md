@@ -13,11 +13,12 @@ This repo (`ARA-ZET/strongbox`) holds **two apps and shared packages**. Open
 strongbox/
 ├─ app/         Flutter app — everything below in this file refers to app/ unless stated
 ├─ web/         Next.js marketing site (strongbox.co.za) — separate stack, separate deploy
-├─ functions/   Cloud Functions (Node 22): monthly invoices, notifications → push + email
+├─ functions/   Cloud Functions (Node 22): invoices, notifications → push + email, PDFs (invoice, receipt, contract)
 ├─ packages/
 │  ├─ tokens/   design tokens: packages/tokens/tokens.json → app/lib/core/theme/tokens.g.dart + web/lib/tokens.g.ts
 │  ├─ pricing/  price list: packages/pricing/pricing.json → app/lib/core/constants/price_list.g.dart + web/lib/pricing.g.ts + functions/src/default-rates.g.json
-│  ├─ brand/    logo notes + build.mjs: web/app/icon.svg (site favicon) → Flutter app icons
+│  ├─ brand/    logo notes + build.mjs: web/app/icon.svg (site favicon) → Flutter app icons; notification-icon.svg → status-bar icon + web badge
+│  ├─ legal/    pickup contract terms: packages/legal/contract_terms.json → app/lib/core/constants/contract_terms.g.dart + functions/src/contract-terms.g.json
 │  └─ schema/   shared domain-model contract (not built yet)
 ├─ docs/        the 25 spec docs — shared
 ├─ firestore.rules · firebase.json · .firebaserc   at repo root
@@ -100,15 +101,44 @@ functions. See `docs/02_BUSINESS_RULES.md` → Account Closure.
 **Notifications:** the app never sends push or email itself. It (or a function) writes a
 `notifications` doc; `onNotificationCreated` pushes it via FCM to `users/{uid}.fcmTokens` and
 emails opted-in clients through the `mail` collection, which `onMailCreated` sends over SMTP
-(secret `SMTP_URL`; see `functions/README.md`).
+(secret `SMTP_URL`; see `functions/README.md`). Every step of an order notifies whoever it
+affects — the table is in `docs/22_NOTIFICATIONS.md` → Who gets what. Each notification has a
+`priority` (`messages.priorityFor()`): **high** ones ("Action needed": contract to sign, driver
+arrived, job assigned / moved / cancelled, invoice overdue…) show as `ImportantAlerts` cards atop
+the client dashboard, driver Jobs and admin dashboard, an amber inbox row and a red bell badge. A
+notification with `emailSeparately: true` is pushed but not emailed — a document email goes
+instead. **Pushes land in the phone's notification bar whether the app is open or not** (website
++ Android app): the push itself (`functions/src/push.js`) names the Android channel
+(`action_needed` / `updates`, `NotificationChannels`) and the icons; while the app is open,
+`PushListener` shows it via `SystemNotificationRepository` (Android: flutter_local_notifications;
+web: the push service worker, `web/firebase-messaging-sw.js`, which also handles the tap). The
+status-bar icon / web badge come from `packages/brand/notification-icon.svg`. The iOS app isn't
+set up for push (Push capability + APNs key).
+
+**Contract and documents:** every pickup is signed as a **storage contract**. Drivers scan each
+box and photograph it straight after (`Job.photographedUnitIds`; sign-off needs
+`allCollectedPhotographed`). At `/driver/signoff/:jobId` the client signs on the driver's phone,
+or on their own after "Send to client's phone" (`contractSentAt` → `/client/orders/:jobId/contract`
+→ the `signContract` callable, `functions/src/contract.js`); the driver then countersigns
+(`driverSignature*`). `ContractSummary` (`lib/features/contract/widgets/`) is what both see; terms
+come from `packages/legal`. Changing the list after it was sent or signed clears the signatures
+(`CONTRACT_RESET`, `amend.js`). Functions file PDFs (`functions/src/documents.js` + `filing.js`,
+pdfkit) under `{tenantId}/documents/{clientId}/` — the **invoice** when issued
+(`onInvoiceCreated` → `pdfPath`), the **receipt** when paid (`receiptPath`, `receiptNumber`
+`RCT-…`), the **signed contract** at `collected` (`Job.contractPath`, both signatures, names and
+times) — and email each with the PDF attached (the contract always). The app opens them through
+`DocumentRepository.link()`; it never writes them. Orders show their invoice's status
+(`invoiceStatus()`, `invoiceForOrder()` in `lib/features/billing/utils/invoice_status.dart`);
+Billing shows the latest order (`LatestOrderCard`), invoices and receipts.
 
 **The journey (as built):** `docs/journey/JOURNEY.md` has the step-by-step client / admin /
 driver flow and the status model; `docs/journey/strongbox-journey-v5.drawio` is the same as a
 swimlane diagram. In short: client bookings (`bookPickup`) and delivery requests
 (`requestDelivery`) arrive `pendingConfirmation` → admin confirms (or declines) and dispatches →
 driver starts, checks in "on my way" / "arrived", scans units (pickup: `pendingPickup →
-inTransit`), client signs (pickup job → `collected`) → driver scans units **in at the facility**
-(`inStorage` + bay; last one → `completed`). Deliveries: scan out → on my way → arrived →
+inTransit`, each photographed after its scan), client signs the contract and the driver
+countersigns (pickup job → `collected`) → driver scans units **in at the facility**
+(`inStorage`; last one → `completed`). Deliveries: scan out → on my way → arrived →
 handover scan → sign → `delivered`. Path A bookings add a linked `supplyDrop` job that brings
 empty boxes + packing supplies first. **A booking is an estimate; what the client signs for is what is stored and billed.** Until the
 signature a pickup's items can be added, removed or re-sized through the `amendPickup` callable
@@ -179,8 +209,9 @@ All 25 specification documents live at `docs/` in this project folder.
 | Firebase Auth | Authentication (email + Google SSO) |
 | Cloud Firestore | All app data (real-time) |
 | Firebase Storage | Photos (units, items, driver captures, signatures) |
-| Cloud Functions (Node.js, `functions/`) | Monthly invoices, Paystack payments, job/billing notifications, push + email fan-out |
+| Cloud Functions (Node.js, `functions/`) | Monthly invoices, Paystack payments, job/billing notifications, push + email fan-out, PDF documents (pdfkit) |
 | firebase_messaging | FCM push (web needs `--dart-define=FCM_VAPID_KEY`) |
+| flutter_local_notifications | Android: pushes in the notification bar while the app is open (needs compileSdk 37, AGP 9.1+, core library desugaring) |
 | qr_flutter | QR code rendering |
 | mobile_scanner | Camera-based QR scanning |
 | pdf + printing | Printable QR label sheets |
@@ -389,6 +420,12 @@ Always use these — do not rebuild them inline. See `docs/11_COMPONENT_LIBRARY.
 | `SegmentedTabs<T>` | `segments: [(value, label)], selected, onChanged` | iOS-style segmented control (Today / Upcoming, Active / Past) — not `SegmentedButton` |
 | `AppNavigationBar` | `destinations: [AppNavDestination], selectedIndex, onSelected` | Phone bottom tabs: hairline top, filled selected icon, selection haptic |
 | `GroupedSection` / `GroupedTile` | `title?, footer?, children` / `title, icon?, subtitle?, trailing?, onTap?, destructive?` | Settings-style grouped rows (Account screens). Chevron when it opens something; destructive rows red, no chevron |
+| `SignaturePad` | `controller, title` | Every signature (driver sign-off, client contract) |
+
+Feature widgets to reuse: `ContractSummary` (`lib/features/contract/widgets/`), `ImportantAlerts`
+(`lib/features/notifications/widgets/`, `shownElsewhere` to skip what a screen already shows),
+`LatestOrderCard` (`lib/features/client/widgets/`), `InvoiceDocumentButtons` / `openDocument` /
+`openInvoicePdf` (`lib/features/billing/widgets/invoice_documents.dart`).
 
 ---
 
@@ -412,6 +449,7 @@ photoIds: List<String> (Photo doc IDs, not Storage URLs)
 label, notes?
 status: StorageStatus (pendingPickup|inTransit|inStorage|pendingDelivery|delivered)
 warehouseLocationId? (bay, set at receiving), condition?: UnitCondition, receivedAt?
+labelPending (added at the door — photographed without a scan, label printed at the facility)
 jobId?, createdAt, updatedAt, isDeleted, deletedAt?
 ```
 
@@ -424,15 +462,26 @@ photoIds: List<String>, description, status, createdAt, isDeleted
 ### Job
 ```dart
 id, tenantId, type: JobType (pickup|delivery|supplyDrop)
-clientId, driverId?, driverName?, fleetVehicleId?
+clientId, driverId?, driverName?, clientName?, clientPhone? (saved at dispatch for the driver), fleetVehicleId?
 status: JobStatus (pendingConfirmation|scheduled|assigned|inProgress|collected|completed|cancelled)
 scheduledDate, timeWindow: TimeWindow, address, accessNotes?, notes?
 storageUnitIds, scannedUnitIds, notCollectedUnitIds, receivedUnitIds, handedOverUnitIds
 supplies: List<SupplyLine>, emptyBoxes, helperHours, suppliesFirst, linkedJobId?
 onceOffZar, onceOffLines (invoice lines: each trip, supply, helper), invoicedIn?
 confirmedAt?, departedAt?, arrivedAt?, collectedAt?, completedAt?
-photoIds, clientSignatureUrl?, recipientName?, source? (quote|request)
+photoIds, photographedUnitIds (pickup: a photo per scanned box), source? (quote|request)
+clientSignatureUrl?, recipientName?, clientSignedAt?, clientSignedOn?: SignedOn (driverPhone|clientPhone)
+contractSentAt? (sent to the client's phone), driverSignatureUrl?, driverSignedAt?, driverSignerName?
+contractPath? (the signed contract PDF — functions only)
 createdAt, updatedAt, isDeleted
+```
+
+### Invoice
+```dart
+id ({clientId}_{YYYY-MM-DD}[_{jobId}]), tenantId, clientId, reference (INV-…), description
+amount, currency, status: PaymentStatus (open|paid|voided|uncollectible), lines, charges, dueAt
+paidAt?, paidBy? ('paystack' or admin uid), paymentNote?, voidReason?
+pdfPath?, receiptNumber? (RCT-…), receiptPath?   ← written by functions only
 ```
 
 ### QRCode
@@ -488,8 +537,8 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 
 /driver/jobs             ← redirect here if role == driver
 /driver/jobs/:jobId
-/driver/jobs/:jobId/capture
-/driver/jobs/:jobId/signoff
+/driver/capture           ← ?jobId=&boxId=&afterScan=1 — a box's photo, straight after its scan
+/driver/signoff/:jobId    ← pickup: the storage contract (client signs here or on their phone, driver countersigns)
 /driver/scan
 /driver/shift
 /driver/account
@@ -497,14 +546,16 @@ mail/{id}                  ← outbound email queue; onMailCreated sends + recor
 /driver/notifications
 
 /client/dashboard        ← redirect here if role == client: To do, stats, active orders, storage by status
-/client/storage           ← ?status=inStorage etc. (filter lives in the URL so screens can link to it)
+/client/storage           ← only what is with us (`isInMyStorage`: inTransit / inStorage / pendingDelivery); ?status=inStorage etc.
 /client/storage/:unitId   ← was :boxId; links to the unit's order
+/client/orders/:jobId/items/:unitId ← an order's item (awaiting pickup, delivered…); back returns to the order
 /client/orders            ← pickups, deliveries, supply drop-offs; ?view=past (old /client/deliveries redirects)
-/client/orders/:jobId     ← one order: timeline, items (→ unit), packing progress, driver E-ID, charges
+/client/orders/:jobId     ← one order: timeline, items (→ unit), packing progress, driver E-ID, contract, invoice (status, Pay now, PDFs)
+/client/orders/:jobId/contract ← the client signs the pickup contract on their phone (pushed; back → the order)
 /client/requests/new      ← "Get items back" (request a delivery)
 /client/order             ← build a quote (boxes, loose items, own items by size, pickup vehicle) — "New order"
 /client/order/book        ← book the pickup for that quote
-/client/subscription      ← billing: invoices + how to pay
+/client/subscription      ← billing: latest order, invoices (status, PDFs), receipts + how to pay
 /client/account
 /client/notifications
 ```
@@ -624,8 +675,11 @@ one line at ~78px (5 tabs on a phone): give long ones a short mobile label.
 {tenantId}/storageUnits/{unitId}/exterior/{timestamp}-{8charUUID}.jpg
 {tenantId}/storageUnits/{unitId}/client/{timestamp}.jpg   ← client packing photos (pendingPickup only)
 {tenantId}/jobs/{jobId}/driver-photos/{timestamp}-{8charUUID}.jpg
-{tenantId}/jobs/{jobId}/signature.png
+{tenantId}/jobs/{jobId}/signature.png          ← client, signed on the driver's phone
+{tenantId}/jobs/{jobId}/client-signature.png   ← client, signed on their own phone (signContract)
+{tenantId}/jobs/{jobId}/driver-signature.png   ← the driver's countersignature
 {tenantId}/drivers/{uid}/profile.jpg
+{tenantId}/documents/{clientId}/invoices|receipts|contracts/{id}.pdf  ← functions write; the client + admins read
 ```
 
 ---

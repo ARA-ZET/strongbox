@@ -13,6 +13,7 @@ const {
   purgedClientPatch,
   purgedUnitPatch,
   purgedJobPatch,
+  purgedInvoicePatch,
 } = require("../src/closure");
 const { clientRef } = require("../src/references");
 
@@ -102,7 +103,11 @@ test("purging leaves only the account number and QR codes", () => {
   { label: "SBX-1234-A1", description: null, tags: [], photoIds: [] });
   assert.equal(purgedUnitPatch({}).label, "Unit");
   assert.deepEqual(purgedJobPatch(), { recipientName: null,
-    clientSignatureUrl: null, photoIds: [], driverNotes: null });
+    clientSignatureUrl: null, photoIds: [], driverNotes: null,
+    contractPath: null });
+  // Invoice records stay; the PDFs naming the client go.
+  assert.deepEqual(purgedInvoicePatch(), { pdfPath: null,
+    receiptPath: null });
 });
 
 test("closure notifications open the client's account settings", () => {

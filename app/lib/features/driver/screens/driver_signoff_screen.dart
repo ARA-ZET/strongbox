@@ -1,22 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:signature/signature.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/job.dart';
 import '../../../core/models/storage_unit.dart';
-import '../../admin/providers/clients_providers.dart';
-import '../providers/driver_jobs_providers.dart';
-import '../../../core/utils/currency.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadow.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/public_ref.dart';
+import '../../../core/widgets/mobile_page.dart';
+import '../../../core/widgets/signature_pad.dart';
+import '../../../core/widgets/storage_image.dart';
+import '../../admin/providers/clients_providers.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../contract/widgets/contract_summary.dart';
+import '../providers/driver_jobs_providers.dart';
+import '../utils/job_address.dart';
 
-/// Client sign-off on the driver's device: the client reviews the item
-/// list, gives their name and signs. A pickup becomes collected (the driver
-/// then scans the units into storage); a delivery or supply drop-off is
-/// completed. Design: driver_client_sign_off/screen.png.
+/// Sign-off on the driver's device. Design: driver_client_sign_off.
+///
+/// A pickup is the storage contract, in three parts on one page: the
+/// client goes through it ([ContractSummary]); the client signs — here, or
+/// on their own phone after "Send to …'s phone" (the page follows the job
+/// live and shows their signature when it arrives); then the driver
+/// countersigns for StrongBox. Completing makes it collected; the client
+/// gets the signed contract and their first invoice.
+///
+/// A delivery or supply drop-off: the client checks the list and signs
+/// here, and it is completed.
 class DriverSignOffScreen extends ConsumerStatefulWidget {
   const DriverSignOffScreen({super.key, required this.jobId});
 
@@ -28,89 +42,123 @@ class DriverSignOffScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
-  final _controller = SignatureController(
-    penStrokeWidth: 3,
-    penColor: AppColors.navy,
-    exportBackgroundColor: Colors.white,
-  );
+  final _client = signatureController();
+  final _driver = signatureController();
   final _recipient = TextEditingController();
+  final _driverName = TextEditingController();
   bool _submitting = false;
+  bool _sending = false;
 
-  @override
-  void initState() {
-    super.initState();
-    // Rebuild so the "Signature required here" hint clears on first stroke.
-    _controller.addListener(_onSignatureChanged);
-  }
+  /// The names start as the client's and the driver's own; set once.
+  bool _prefilled = false;
 
-  void _onSignatureChanged() {
-    if (mounted) setState(() {});
-  }
+  /// Sent to the client's phone, but they'd rather sign here after all.
+  bool _signHere = false;
 
   @override
   void dispose() {
-    _controller.removeListener(_onSignatureChanged);
-    _controller.dispose();
+    _client.dispose();
+    _driver.dispose();
     _recipient.dispose();
+    _driverName.dispose();
     super.dispose();
   }
 
+  void _say(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
+
   Future<void> _confirm(Job job) async {
-    if (_controller.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please capture a signature first')),
-      );
+    final pickup = job.type == JobType.pickup;
+    final onTheirPhone = pickup && job.clientSignedOnTheirPhone;
+    if (!onTheirPhone && _client.isEmpty) {
+      _say(pickup && job.contractAwaitingClient && !_signHere
+          ? 'Waiting for the client to sign on their phone.'
+          : 'The client needs to sign first.');
+      return;
+    }
+    if (pickup && _driver.isEmpty) {
+      _say('Countersign for StrongBox first.');
       return;
     }
     setState(() => _submitting = true);
     try {
-      final png = await _controller.toPngBytes();
-      if (png == null) throw Exception('Could not render signature');
-      await ref
-          .read(driverJobActionsProvider.notifier)
-          .completeJob(job, png, recipientName: _recipient.text);
+      final clientPng = onTheirPhone ? null : await _client.toPngBytes();
+      if (!onTheirPhone && clientPng == null) {
+        throw Exception('Could not read the signature');
+      }
+      final driverPng = pickup ? await _driver.toPngBytes() : null;
+      await ref.read(driverJobActionsProvider.notifier).completeJob(
+            job,
+            clientPng,
+            recipientName: onTheirPhone ? null : _recipient.text,
+            driverPng: driverPng,
+            driverName: _driverName.text,
+          );
       if (mounted) await _showSuccess(job);
     } catch (error) {
       if (mounted) {
         setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not complete job: $error')),
-        );
+        _say('Could not complete the job: $error');
       }
+    }
+  }
+
+  Future<void> _send(Job job, String clientName) async {
+    setState(() => _sending = true);
+    try {
+      await ref.read(driverJobActionsProvider.notifier).sendContract(job);
+      if (!mounted) return;
+      setState(() => _signHere = false);
+      _say("Sent. It's on ${_first(clientName)}'s phone to sign.");
+    } catch (error) {
+      if (mounted) _say('Could not send it: $error');
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
   Future<void> _showSuccess(Job job) async {
     final pickup = job.type == JobType.pickup;
+    final tt = Theme.of(context).textTheme;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: AppColors.surface,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.check_circle,
-                  color: AppColors.statusSuccess, size: 64),
-              const SizedBox(height: 16),
-              Text(pickup ? 'Collected' : 'Job Completed',
-                  style: Theme.of(dialogContext).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                  pickup
-                      ? 'Signature captured. Scan every unit into storage '
-                          'when you reach the facility.'
-                      : 'Signature captured.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(dialogContext)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary)),
-            ],
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: Dialog(
+          backgroundColor: AppColors.surface,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle,
+                    color: AppColors.statusSuccess, size: 64),
+                const SizedBox(height: AppSpacing.md),
+                Text(pickup ? 'Contract signed — collected' : 'Job completed',
+                    textAlign: TextAlign.center, style: tt.headlineSmall),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                    pickup
+                        ? 'The client gets their signed contract and first '
+                            'invoice. At the facility, open this job and '
+                            'scan each item into storage.'
+                        : 'Signature captured.',
+                    textAlign: TextAlign.center,
+                    style: tt.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary)),
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Back to my jobs'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -122,16 +170,41 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
   Widget build(BuildContext context) {
     final job = ref.watch(driverJobProvider(widget.jobId));
     final tt = Theme.of(context).textTheme;
+    final pickup = job.valueOrNull?.type == JobType.pickup;
 
     return Scaffold(
       backgroundColor: AppColors.scaffold,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/driver/jobs/${widget.jobId}'),
+        leading: PageBackButton(
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go('/driver/jobs/${widget.jobId}'),
         ),
-        title: const Text('Client Sign-Off'),
+        title: Text(pickup ? 'Storage contract' : 'Client sign-off'),
       ),
+      // Pinned: after signing, nobody should have to scroll for it.
+      bottomNavigationBar: switch (job.valueOrNull) {
+        final model? => PageBottomBar(
+            child: SizedBox(
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: _submitting ? null : () => _confirm(model),
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.accentDeep),
+                      )
+                    : const Icon(Icons.check_circle_outline),
+                label: Text(model.type == JobType.pickup
+                    ? 'Complete sign-off'
+                    : 'Confirm signature'),
+              ),
+            ),
+          ),
+        null => null,
+      },
       body: job.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -140,59 +213,214 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
         ),
         data: (model) {
           if (model == null) {
-            return Center(
-                child: Text('Job not found.', style: tt.titleMedium));
+            return Center(child: Text('Job not found.', style: tt.titleMedium));
           }
-          return _buildBody(model);
+          final clientName =
+              jobClientName(model, ref.watch(clientNamesProvider));
+          if (!_prefilled) {
+            _prefilled = true;
+            if (clientName != 'Client') _recipient.text = clientName;
+            _driverName.text = model.driverName ??
+                ref.read(currentUserProvider).valueOrNull?.name ??
+                '';
+          }
+          final manifest = ref.watch(jobManifestProvider(model.id)).valueOrNull ??
+              const <StorageUnit>[];
+          return model.type == JobType.pickup
+              ? _contract(model, manifest, clientName)
+              : _handover(model, manifest, clientName);
         },
       ),
     );
   }
 
-  Widget _buildBody(Job job) {
+  // ------------------------------------------------------------- pickup
+
+  Widget _contract(Job job, List<StorageUnit> manifest, String clientName) {
     final tt = Theme.of(context).textTheme;
-    final clientName =
-        ref.watch(clientNamesProvider)[job.clientId] ?? 'Client';
-    // What is actually being signed for: not what was marked not collected.
+    final driverId = job.driverId;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        const _Step(number: 1, title: 'Go through the contract together'),
+        ContractSummary(
+          job: job,
+          units: ContractSummary.collected(job, manifest),
+          clientName: clientName,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const _Step(number: 2, title: 'The client signs'),
+        _clientSignature(job, clientName),
+        const SizedBox(height: AppSpacing.lg),
+        const _Step(number: 3, title: 'You countersign for StrongBox'),
+        TextField(
+          controller: _driverName,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Your name'),
+        ),
+        const SizedBox(height: AppSpacing.sm + 4),
+        SignaturePad(controller: _driver, title: 'Driver signature'),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          [
+            'Signed for StrongBox Logistics',
+            if (driverId != null) 'E-ID ${staffRef(driverId)}',
+          ].join(' · '),
+          style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+    );
+  }
+
+  /// Part 2: signed on their phone (shown), waiting for it, or the pad here
+  /// with the option to send it to their phone instead.
+  Widget _clientSignature(Job job, String clientName) {
+    final tt = Theme.of(context).textTheme;
+    final first = _first(clientName);
+
+    if (job.clientSignedOnTheirPhone) {
+      final at = job.clientSignedAt;
+      return _Panel(
+        color: AppColors.statusSuccessBg,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.verified_outlined,
+                    color: AppColors.statusSuccess),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Signed by ${job.recipientName ?? clientName} on their '
+                    'phone${at == null ? '' : ' at ${DateFormat.Hm().format(at)}'}',
+                    style: tt.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            if (job.clientSignatureUrl != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                height: 96,
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.sm,
+                ),
+                child: StorageImage(job.clientSignatureUrl!,
+                    fit: BoxFit.contain),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (job.contractAwaitingClient && !_signHere) {
+      return _Panel(
+        color: AppColors.skyTint,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: AppSpacing.sm + 4),
+                Expanded(
+                  child: Text('Waiting for $first to sign on their phone…',
+                      style: tt.titleSmall),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              "It's in their StrongBox app with a notification. This "
+              'updates by itself the moment they sign.',
+              style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero, minimumSize: const Size(0, 44)),
+              onPressed: () => setState(() => _signHere = true),
+              child: const Text('Sign on this phone instead'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _recipient,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Name of person signing',
+            helperText: 'Change it if someone else is signing.',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm + 4),
+        SignaturePad(controller: _client, title: 'Client signature'),
+        const SizedBox(height: AppSpacing.sm + 4),
+        if (!job.contractAwaitingClient)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _sending ? null : () => _send(job, clientName),
+            icon: _sending
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.send_to_mobile_outlined, size: 18),
+            label: Text("Send to $first's phone instead"),
+          ),
+        if (!job.contractAwaitingClient)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'They read and sign it in their StrongBox app.',
+              textAlign: TextAlign.center,
+              style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ------------------------------------------ delivery / supply drop-off
+
+  Widget _handover(Job job, List<StorageUnit> manifest, String clientName) {
+    final tt = Theme.of(context).textTheme;
+    final supplyRun = job.type == JobType.supplyDrop;
     final expected = job.expectedUnitIds.toSet();
     final units = [
-      for (final unit
-          in ref.watch(jobManifestProvider(job.id)).valueOrNull ??
-              const <StorageUnit>[])
+      for (final unit in manifest)
         if (expected.contains(unit.id)) unit,
     ];
-    final supplyRun = job.type == JobType.supplyDrop;
-    final pickup = job.type == JobType.pickup;
-    final monthly =
-        units.fold<int>(0, (sum, unit) => sum + unit.monthlyRateZar);
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         Text(
-            switch (job.type) {
-              JobType.pickup => 'Client confirms the collection',
-              JobType.delivery => 'Client confirms the delivery',
-              JobType.supplyDrop => 'Client signs for the supplies',
-            },
-            style: tt.headlineSmall?.copyWith(fontSize: 24)),
-        const SizedBox(height: 8),
+            supplyRun
+                ? 'Client signs for the supplies'
+                : 'Client confirms the delivery',
+            style: tt.headlineSmall),
+        const SizedBox(height: AppSpacing.sm),
         Text(
             supplyRun
-                ? 'Hand the device to the client to check the quantities '
-                    'and sign.'
-                : 'Hand the device to the client to check every item below '
+                ? 'Hand the phone to the client to check the quantities and '
+                    'sign.'
+                : 'Hand the phone to the client to check every item below '
                     'and sign.',
             style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
         if (!supplyRun) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [AppTheme.cardShadow],
-            ),
+          const SizedBox(height: AppSpacing.md),
+          _Panel(
             child: Column(
               children: [
                 for (final unit in units)
@@ -202,182 +430,108 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                       children: [
                         const Icon(Icons.check_circle_outline,
                             size: 18, color: AppColors.statusSuccess),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                            child: Text(
-                                unit.label.isEmpty ? 'Box' : unit.label,
+                            child: Text(unit.label.isEmpty ? 'Box' : unit.label,
                                 style: tt.bodyMedium)),
-                        Text(
-                            [
-                              // The price being agreed to, per item.
-                              if (pickup && unit.monthlyRateZar > 0)
-                                formatZarMonthly(unit.monthlyRateZar),
-                              unit.displayCode,
-                              if (unit.condition != null)
-                                unit.condition!.label,
-                            ].join(' · '),
-                            style: tt.bodySmall?.copyWith(
-                                color: unit.condition ==
-                                        UnitCondition.damaged
-                                    ? AppColors.statusError
-                                    : null)),
+                        Text(unit.displayCode, style: tt.bodySmall),
                       ],
                     ),
                   ),
-                if (pickup) ...[
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                            '${units.length} '
-                            '${units.length == 1 ? 'item' : 'items'} to store',
-                            style: tt.titleSmall),
-                      ),
-                      Text(formatZarMonthly(monthly), style: tt.titleSmall),
-                    ],
-                  ),
-                  if (job.onceOffZar > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text('Pickup and extras, once-off',
-                                style: tt.bodyMedium),
-                          ),
-                          Text(formatZar(job.onceOffZar),
-                              style: tt.bodyMedium),
-                        ],
-                      ),
-                    ),
-                ],
               ],
             ),
           ),
-          if (pickup) ...[
-            const SizedBox(height: 8),
-            Text(
-              'By signing you agree to this list and its monthly price. '
-              'Your first invoice — ${formatZar(monthly + job.onceOffZar)} — '
-              'is issued today and storage renews monthly from today.',
-              style: tt.bodySmall,
-            ),
-          ],
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _recipient,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Name of person signing'),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: const [AppTheme.cardShadow],
+          decoration: const InputDecoration(
+            labelText: 'Name of person signing',
+            helperText: 'Change it if someone else is signing.',
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SignaturePad(controller: _client, title: 'Client signature'),
+        const SizedBox(height: AppSpacing.md),
+        _Panel(
+          color: AppColors.surfaceContainer,
+          child: Row(
             children: [
-              Container(
-                color: AppColors.surfaceContainer,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
-                child: Row(
+              const Icon(Icons.inventory_2_outlined,
+                  color: AppColors.accentDeep),
+              const SizedBox(width: AppSpacing.sm + 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Client Signature', style: tt.titleMedium),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => setState(_controller.clear),
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Clear'),
-                    ),
+                    Text('Job ${jobRef(job)}', style: tt.bodySmall),
+                    Text(
+                        supplyRun
+                            ? '$clientName · ${job.supplyItemCount} supplies'
+                            : '$clientName · ${units.length} items',
+                        style: tt.titleMedium),
                   ],
                 ),
               ),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Signature(
-                    controller: _controller,
-                    height: 200,
-                    backgroundColor: Colors.white,
-                  ),
-                  if (_controller.isEmpty)
-                    IgnorePointer(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.edit_outlined,
-                              color: AppColors.border, size: 28),
-                          const SizedBox(height: 8),
-                          Text('Signature required here',
-                              style: tt.bodyMedium
-                                  ?.copyWith(color: AppColors.border)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
             ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.inventory_2_outlined,
-                    color: AppColors.accentDeep),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Job ${jobRef(job)}',
-                    style: tt.bodySmall,
-                  ),
-                  Text(
-                      supplyRun
-                          ? '$clientName · ${job.supplyItemCount} supplies'
-                          : '$clientName · ${job.expectedUnitIds.length} items',
-                      style: tt.titleMedium),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 56,
-          child: ElevatedButton.icon(
-            onPressed: _submitting ? null : () => _confirm(job),
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: AppColors.accentDeep),
-                  )
-                : const Icon(Icons.check_circle_outline),
-            label: const Text('Confirm Signature'),
           ),
         ),
       ],
     );
   }
+}
+
+String _first(String name) {
+  final first = name.trim().split(' ').first;
+  return first.isEmpty || first == 'Client' ? 'the client' : first;
+}
+
+/// "1  Go through the contract together".
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.title});
+
+  final int number;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 4),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: AppColors.navyDeep, shape: BoxShape.circle),
+            child: Text('$number',
+                style: tt.labelLarge?.copyWith(color: AppColors.onNavy)),
+          ),
+          const SizedBox(width: AppSpacing.sm + 4),
+          Expanded(child: Text(title, style: tt.headlineSmall)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.color = AppColors.surface});
+
+  final Widget child;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + 4),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: AppRadius.md,
+          boxShadow: color == AppColors.surface ? AppShadow.card : null,
+        ),
+        child: child,
+      );
 }

@@ -7,7 +7,7 @@
  * recorded on the job as `onceOffZar` when booked). From then on each unit
  * renews monthly on the day it was collected: `billedThrough` on the unit
  * is the end of the period already invoiced, `billingStart` the day its
- * cycle began. Billing is in advance, with no contract, minimum term or
+ * cycle began. Billing is in advance, with no minimum term or
  * discounts. Rates are the ones recorded on the unit when it was
  * registered (units registered before rates were recorded fall back to the
  * current price list) — the same rates as StorageBill in

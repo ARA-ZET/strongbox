@@ -19,6 +19,10 @@ class StoragePaths {
   static String jobSignature(String tenantId, String jobId) =>
       '$tenantId/jobs/$jobId/signature.png';
 
+  /// The driver's countersignature on a pickup's storage contract.
+  static String driverSignature(String tenantId, String jobId) =>
+      '$tenantId/jobs/$jobId/driver-signature.png';
+
   static String driverProfile(String tenantId, String uid) =>
       '$tenantId/drivers/$uid/profile.jpg';
 

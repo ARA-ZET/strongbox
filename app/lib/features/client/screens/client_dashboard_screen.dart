@@ -16,8 +16,11 @@ import '../../auth/providers/auth_provider.dart';
 import '../../quote/providers/quote_providers.dart';
 import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
+import '../../notifications/widgets/important_alerts.dart';
+import '../../notifications/widgets/push_permission_banner.dart';
 import '../widgets/client_shell.dart';
 import '../widgets/new_order_button.dart';
+import '../widgets/latest_order_card.dart';
 import '../widgets/order_tile.dart';
 import 'client_storage_screen.dart';
 import '../../../core/widgets/stat_grid.dart';
@@ -93,9 +96,11 @@ class ClientDashboardScreen extends ConsumerWidget {
 
       if (firstOrder) {
         return page(
-          'Welcome, $name 👋',
+          'Welcome, $name',
           'Let\'s get your first pickup booked.',
           [
+            const ImportantAlerts(inboxRoute: '/client/notifications'),
+            const PushPermissionBanner(onHome: true),
             _StartOrderCard(desktop: desktop),
             const SizedBox(height: AppSpacing.lg),
             const ContactUsCard(dense: true),
@@ -105,12 +110,21 @@ class ClientDashboardScreen extends ConsumerWidget {
 
       final inStorage = (units ?? const [])
           .any((unit) => unit.status == StorageStatus.inStorage);
+      // The To do card says it already; the alert would say it twice.
+      final todoRoutes = {
+        for (final todo in ref.watch(myTodosProvider)) todo.route,
+      };
 
       return page(
-        'Hello, $name 👋',
+        'Hello, $name',
         'Here\'s what\'s happening with your storage.',
         trailing: OrderActions(canReturn: inStorage),
         [
+            ImportantAlerts(
+              inboxRoute: '/client/notifications',
+              shownElsewhere: todoRoutes,
+            ),
+            const PushPermissionBanner(onHome: true),
             if (!desktop) ...[
               OrderActions(canReturn: inStorage, expand: true),
               const SizedBox(height: AppSpacing.md),
@@ -226,7 +240,7 @@ class _StartOrderCard extends ConsumerWidget {
         children: [
           Text('Start your first order', style: tt.headlineSmall),
           const SizedBox(height: AppSpacing.xs),
-          Text('Pay per item, per month. No contract, no minimum term.',
+          Text('Pay per item, per month. No minimum term.',
               style:
                   tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: AppSpacing.lg),
@@ -370,6 +384,7 @@ class _TodoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final icon = switch (todo.kind) {
+      TodoKind.signContract => Icons.draw_outlined,
       TodoKind.live => Icons.local_shipping_outlined,
       TodoKind.invoice => Icons.receipt_long_outlined,
       TodoKind.packing => Icons.inventory_2_outlined,
@@ -380,7 +395,10 @@ class _TodoRow extends StatelessWidget {
 
     return InkWell(
       borderRadius: AppRadius.sm,
-      onTap: () => context.go(todo.route),
+      // The contract covers the tabs: push it so back returns here.
+      onTap: () => todo.kind == TodoKind.signContract
+          ? context.push(todo.route)
+          : context.go(todo.route),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
@@ -561,7 +579,7 @@ class _ActiveOrders extends ConsumerWidget {
               : 'All orders',
           route: '/client/orders',
         ),
-        if (active.isEmpty)
+        if (active.isEmpty) ...[
           Container(
             width: double.infinity,
             padding: EdgeInsets.all(context.cardPadding),
@@ -575,8 +593,11 @@ class _ActiveOrders extends ConsumerWidget {
               'something back with the buttons above.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
-          )
-        else
+          ),
+          // Nothing active: the last one, with its invoice.
+          const SizedBox(height: AppSpacing.sm + 4),
+          const LatestOrderCard(),
+        ] else
           for (final job in active.take(_shown)) OrderTile(job: job),
       ],
     );

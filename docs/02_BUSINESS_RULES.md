@@ -89,8 +89,22 @@ Implemented in `functions/src/closure.js`; the patch functions there list every 
 - Photos are stored in Firebase Storage — URLs are stored in Firestore, not binary data.
 - Every photo is associated with a storage unit, job, or user.
 - Photos are soft-deleted only — the Storage file is retained for 90 days after deletion.
-- A minimum of 1 photo is required at pickup and 1 at delivery for each storage unit.
+- **Pickups: every collected box gets its own photo, taken straight after its scan** (the scan opens the camera for that box), so each photo is filed against the box actually scanned. The client can't sign until every collected box has one (`Job.allCollectedPhotographed`). Items added at the door, which have no label yet, are photographed from the manifest. Deliveries: at least one photo.
 - Driver capture photos are watermarked with timestamp and job ID (via Cloud Function).
+
+## The Storage Contract (pickups)
+- Every pickup is signed as a **storage contract**: the collected items with their codes and monthly prices, the monthly total, the once-off charges, the first invoice amount and the key terms (`packages/legal/contract_terms.json`, summarised from the website's Terms of Service, with its version).
+- **The client signs on the driver's phone or on their own** (the driver taps "Send to client's phone"; the client signs at `/client/orders/:jobId/contract` via `signContract`). **The driver then countersigns for StrongBox.** Sign-off needs both.
+- The contract PDF carries both signatures, both names, the date and time of each (SAST), which phone the client used and the driver's E-ID. It is filed on the order and **always emailed** to the client — it is the record of what was agreed.
+- If the item list changes after the contract was sent or signed, every signature is cleared and it is signed again — the contract always matches what is stored and billed.
+- The app never writes the contract PDF or its path; Cloud Functions file it (`functions/src/filing.js`).
+
+## Documents
+- **Invoice** — a PDF is filed when each invoice is issued and emailed with it attached (if the client's *Invoices* email is on).
+- **Receipt** — when an invoice is paid (online or marked paid), a receipt `RCT-…` (from the invoice reference) is filed and emailed with the PDF attached.
+- **Contract** — see above.
+- Clients see their latest order, invoices (with status) and receipts on Billing, and each order's invoice status on Orders and on the order page. Admins see the same on the job sheet and the client page.
+- Filed under `{tenantId}/documents/{clientId}/`: readable by that client and admins, written only by Cloud Functions. No Firebase ids appear in any document.
 
 ## Billing (as built — see `23_BILLING.md`)
 - There are no plans and no Stripe. Storage is charged per unit per month at the rate recorded when the unit was registered.

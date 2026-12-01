@@ -5,19 +5,18 @@ import 'package:intl/intl.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/client.dart';
 import '../../../core/models/invoice.dart';
-import '../../../core/providers/business_settings_provider.dart';
-import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/currency.dart';
-import '../../../core/utils/invoice_pdf.dart';
 import '../../../core/widgets/app_data_table.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../providers/billing_providers.dart';
+import '../utils/invoice_status.dart';
+import 'invoice_documents.dart';
 import 'pay_online.dart';
 
 final _date = DateFormat('d MMM y');
@@ -127,10 +126,7 @@ class InvoiceTable extends ConsumerWidget {
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: StatusChip(
-                      status: invoice.isOverdue(now)
-                          ? 'pastDue'
-                          : invoice.status.name),
+                  child: _StatusChip(invoice: invoice, now: now),
                 ),
                 Align(
                   alignment: Alignment.centerRight,
@@ -185,8 +181,7 @@ class _CompactInvoiceRow extends StatelessWidget {
                           style: tt.titleSmall, maxLines: 1),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    StatusChip(
-                        status: overdue ? 'pastDue' : invoice.status.name),
+                    _StatusChip(invoice: invoice, now: DateTime.now()),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -209,7 +204,20 @@ class _CompactInvoiceRow extends StatelessWidget {
   }
 }
 
-enum _Action { download, pay, markPaid, voidInvoice }
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.invoice, required this.now});
+
+  final Invoice invoice;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = invoiceStatus(invoice, now);
+    return StatusChip(status: status.chip, label: status.label);
+  }
+}
+
+enum _Action { download, receipt, pay, markPaid, voidInvoice }
 
 class _InvoiceMenu extends ConsumerWidget {
   const _InvoiceMenu({
@@ -232,7 +240,8 @@ class _InvoiceMenu extends ConsumerWidget {
       tooltip: 'Invoice actions',
       icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
       onSelected: (action) => switch (action) {
-        _Action.download => _download(context, ref),
+        _Action.download => openInvoicePdf(context, ref, invoice, client),
+        _Action.receipt => openDocument(context, ref, invoice.receiptPath!),
         _Action.pay => payInvoiceOnline(context, ref, invoice),
         _Action.markPaid => showDialog<void>(
             context: context,
@@ -245,7 +254,10 @@ class _InvoiceMenu extends ConsumerWidget {
         if (pay)
           const PopupMenuItem(value: _Action.pay, child: Text('Pay online')),
         const PopupMenuItem(
-            value: _Action.download, child: Text('Download PDF')),
+            value: _Action.download, child: Text('Invoice PDF')),
+        if (invoice.receiptPath?.isNotEmpty == true)
+          const PopupMenuItem(
+              value: _Action.receipt, child: Text('Receipt PDF')),
         if (settle) ...[
           const PopupMenuItem(
               value: _Action.markPaid, child: Text('Mark paid…')),
@@ -254,22 +266,6 @@ class _InvoiceMenu extends ConsumerWidget {
         ],
       ],
     );
-  }
-
-  Future<void> _download(BuildContext context, WidgetRef ref) async {
-    try {
-      await printInvoice(
-        invoice,
-        client: client,
-        business: ref.read(businessSettingsProvider),
-        prices: ref.read(priceCatalogProvider),
-      );
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not create the PDF: $error')));
-      }
-    }
   }
 }
 

@@ -122,6 +122,9 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
           );
     if (!(_useSaved && saved != null) &&
         !(_formKey.currentState?.validate() ?? false)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add the address we collect from.')),
+      );
       return;
     }
     setState(() => _saving = true);
@@ -141,6 +144,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
           );
       if (!mounted) return;
       final settings = ref.read(businessSettingsProvider);
+      final tt = Theme.of(context).textTheme;
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -152,20 +156,44 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
             size: 40,
           ),
           title: const Text('Booking received'),
-          content: Text(
-            'You asked us to collect ${booked.unitCount} '
-            '${booked.unitCount == 1 ? 'item' : 'items'} on '
-            '${_day.format(_date)}, ${settings.windowLabel(_window)}. '
-            'We\'ll confirm the booking shortly and let you know.\n\n'
-            '${booked.supplyJobId != null ? 'Your empty boxes and supplies '
-                'arrive on ${_day.format(_supplyDate)}, '
-                '${settings.windowLabel(_supplyWindow)}.\n\n' : ''}'
-            'Your order lists each item with its own QR label — print '
-            'them from the order and stick one on each box or item as you '
-            'pack, then photograph what\'s inside. Storage of '
-            '${formatZar(booked.monthlyZar)}/month starts once we\'ve '
-            'collected them; ${formatZar(booked.onceOffZar)} once-off is '
-            'on your first invoice.',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${booked.unitCount} '
+                  '${booked.unitCount == 1 ? 'item' : 'items'} · '
+                  '${_day.format(_date)}, ${settings.windowLabel(_window)}',
+                  style: tt.titleSmall,
+                ),
+                if (booked.supplyJobId != null)
+                  Text(
+                    'Supplies arrive ${_day.format(_supplyDate)}, '
+                    '${settings.windowLabel(_supplyWindow)}',
+                    style: tt.bodyMedium,
+                  ),
+                const SizedBox(height: AppSpacing.md),
+                Text('What happens next', style: tt.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
+                const _NextStep(
+                  number: 1,
+                  text: 'We confirm your booking and let you know.',
+                ),
+                const _NextStep(
+                  number: 2,
+                  text: 'Print the labels from your order and stick one on '
+                      'each item. No printer? Your driver brings them.',
+                ),
+                _NextStep(
+                  number: 3,
+                  text: 'On the day, check the list on the driver\'s phone '
+                      'and sign. Billing starts then: '
+                      '${formatZar(booked.monthlyZar)}/month, plus '
+                      '${formatZar(booked.onceOffZar)} once-off.',
+                ),
+              ],
+            ),
           ),
           actions: [
             ElevatedButton(
@@ -554,12 +582,26 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
             title: 'Book your pickup',
             leading: PageLeading.back,
             onLeading: _editQuote,
+            bottomBar: _ConfirmBar(
+              monthlyZar: totals.monthlyZar,
+              onceOffZar: totals.onceOffZar,
+              itemCount: totals.itemCount,
+              saving: _saving,
+              onConfirm: totals.helperTooShort
+                  ? null
+                  : () => _book(hasSaved ? saved : null),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 form,
-                const SizedBox(height: AppSpacing.md),
-                confirm,
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Nothing is charged now. We confirm your booking first; '
+                  'you\'re invoiced monthly once your items are collected.',
+                  textAlign: TextAlign.center,
+                  style: tt.bodySmall,
+                ),
               ],
             ),
           );
@@ -595,6 +637,120 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// One numbered line of "What happens next".
+class _NextStep extends StatelessWidget {
+  const _NextStep({required this.number, required this.text});
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.skyTint,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$number',
+              style: tt.labelSmall?.copyWith(color: AppColors.accentDeep),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Text(text, style: tt.bodyMedium)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Phone: the running total and "Confirm booking", pinned under the form
+/// so the client never has to scroll to the end to book.
+class _ConfirmBar extends StatelessWidget {
+  const _ConfirmBar({
+    required this.monthlyZar,
+    required this.onceOffZar,
+    required this.itemCount,
+    required this.saving,
+    required this.onConfirm,
+  });
+
+  final int monthlyZar;
+  final int onceOffZar;
+  final int itemCount;
+  final bool saving;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Material(
+      color: AppColors.navyDeep,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm + 4,
+            AppSpacing.md,
+            AppSpacing.sm + 4,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${formatZar(monthlyZar)}/month',
+                      style: tt.titleMedium?.copyWith(color: Colors.white),
+                    ),
+                    Text(
+                      '$itemCount ${itemCount == 1 ? 'item' : 'items'}'
+                      ' · once-off ${formatZar(onceOffZar)}',
+                      style: tt.bodySmall?.copyWith(
+                        color: AppColors.onNavyVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                // The theme's disabled colours vanish on navy.
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  disabledBackgroundColor: AppColors.navySoft,
+                  disabledForegroundColor: AppColors.onNavyVariant,
+                ),
+                onPressed: saving ? null : onConfirm,
+                child: saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onNavyVariant,
+                        ),
+                      )
+                    : const Text('Confirm booking'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

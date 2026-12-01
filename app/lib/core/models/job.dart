@@ -23,6 +23,12 @@ class Job with _$Job {
     /// The driver's name, saved at dispatch so the client can see who is
     /// coming (clients can't read staff profiles).
     String? driverName,
+
+    /// The client's name and phone, saved when ops dispatches the job so the
+    /// driver knows who to ask for and can call ahead (drivers can't read
+    /// client records). Null on jobs dispatched before it existed.
+    String? clientName,
+    String? clientPhone,
     @Default(JobStatus.scheduled) JobStatus status,
     @NullableTimestampConverter() DateTime? scheduledDate,
     @Default(TimeWindow.morning) TimeWindow timeWindow,
@@ -38,8 +44,34 @@ class Job with _$Job {
     String? notes,
     String? driverNotes,
     @Default([]) List<String> photoIds,
+
+    /// Pickup units the driver photographed on this job — each scanned
+    /// first, so the photo is filed against the right box. Every collected
+    /// unit needs one before the client signs.
+    @Default([]) List<String> photographedUnitIds,
+
+    /// The client's signature: on a pickup, their acceptance of the storage
+    /// contract (signed on the driver's phone, or on their own —
+    /// [clientSignedOn]).
     String? clientSignatureUrl,
     String? clientConfirmMethod,
+
+    /// When the client signed, and on whose phone.
+    @NullableTimestampConverter() DateTime? clientSignedAt,
+    SignedOn? clientSignedOn,
+
+    /// The driver sent the contract to the client's phone to sign there
+    /// (the client is notified; the order page asks them to sign).
+    @NullableTimestampConverter() DateTime? contractSentAt,
+
+    /// The driver's countersignature for StrongBox on a pickup contract.
+    String? driverSignatureUrl,
+    @NullableTimestampConverter() DateTime? driverSignedAt,
+    String? driverSignerName,
+
+    /// The signed contract PDF in Storage — written by the
+    /// onJobUpdated Cloud Function once the pickup is signed for.
+    String? contractPath,
     /// Pickup fee (once-off, by vehicle) quoted when booked.
     double? estimatedFee,
 
@@ -82,7 +114,8 @@ class Job with _$Job {
     /// jobs booked before it existed; see [itemisedCharges].
     @Default([]) List<ChargeLine> onceOffLines,
 
-    /// Invoice id (`{clientId}_{YYYY-MM}`) that billed [onceOffZar].
+    /// Invoice id that billed [onceOffZar] — on a pickup, the invoice its
+    /// sign-off raised (see `invoiceForOrder`).
     String? invoicedIn,
     @NullableTimestampConverter() DateTime? confirmedAt,
     String? confirmedBy,
@@ -131,6 +164,29 @@ class Job with _$Job {
   bool get allUnitsScanned =>
       expectedUnitIds.isNotEmpty &&
       scannedUnitIds.toSet().containsAll(expectedUnitIds);
+
+  /// Collected units still without a photo, in manifest order.
+  List<String> get unphotographedUnitIds => [
+        for (final id in storageUnitIds)
+          if (scannedUnitIds.contains(id) &&
+              !photographedUnitIds.contains(id))
+            id,
+      ];
+
+  /// Every unit collected so far has its photo.
+  bool get allCollectedPhotographed => unphotographedUnitIds.isEmpty;
+
+  /// A pickup at the door whose contract was sent to the client's phone and
+  /// isn't signed yet.
+  bool get contractAwaitingClient =>
+      type == JobType.pickup &&
+      status == JobStatus.inProgress &&
+      contractSentAt != null &&
+      clientSignedAt == null;
+
+  /// The client has signed the contract on their own phone.
+  bool get clientSignedOnTheirPhone =>
+      clientSignedAt != null && clientSignedOn == SignedOn.clientPhone;
 
   bool get allUnitsReceived =>
       expectedUnitIds.isNotEmpty &&

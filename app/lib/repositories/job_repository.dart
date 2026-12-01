@@ -77,13 +77,27 @@ abstract class JobRepository {
   Future<void> handOverUnit(Job job, String unitId,
       {required String actorId});
   Future<void> setUnitCondition(String unitId, UnitCondition condition);
-  Future<void> addDriverPhoto(String jobId, String photoUrl);
+  /// Adds a driver's photo to the job — and, for a pickup box scanned
+  /// first ([unitId]), marks that box photographed.
+  Future<void> addDriverPhoto(String jobId, String photoUrl, {String? unitId});
 
-  /// Client signs on the driver's device: a pickup becomes `collected`
-  /// (its units stay in transit until received); a delivery or supply
-  /// drop-off is `completed`.
-  Future<void> signOff(Job job, String signatureUrl,
-      {required String actorId, String? recipientName});
+  /// The driver sends a pickup's storage contract to the client's phone to
+  /// sign there (the signContract function records their signature).
+  Future<void> sendContractToClient(Job job, {required String actorId});
+
+  /// Signed off: a pickup becomes `collected` (its units stay in transit
+  /// until received); a delivery or supply drop-off is `completed`.
+  ///
+  /// [signatureUrl] is the client's signature taken on the driver's device.
+  /// A pickup is the storage contract: it also needs every collected box
+  /// photographed and the driver's countersignature ([driverSignatureUrl]);
+  /// the client's signature may instead already be on the job, signed on
+  /// their own phone — that one is kept, never replaced.
+  Future<void> signOff(Job job, String? signatureUrl,
+      {required String actorId,
+      String? recipientName,
+      String? driverSignatureUrl,
+      String? driverSignerName});
   Future<void> addNote(String jobId, String note);
 }
 
@@ -102,6 +116,21 @@ class FirestoreJobRepository
       col(Collections.storageUnits).doc(id);
 
   static final _now = FieldValue.serverTimestamp;
+
+  /// The client's name and phone, saved on a job when it is dispatched so
+  /// the driver knows who to ask for and can call ahead — drivers can't
+  /// read client records. Read inside [txn] when given.
+  Future<Map<String, dynamic>> _clientContact(String clientId,
+      [Transaction? txn]) async {
+    final ref = col(Collections.clients).doc(clientId);
+    final data = (txn == null ? await ref.get() : await txn.get(ref)).data();
+    String? text(Object? value) =>
+        value is String && value.trim().isNotEmpty ? value.trim() : null;
+    return {
+      'clientName': text(data?['displayName']),
+      'clientPhone': text(data?['phone']),
+    };
+  }
 
   @override
   Stream<List<Job>> watchAll({
@@ -148,6 +177,7 @@ class FirestoreJobRepository
           ..remove('id')
           ..['createdAt'] = _now()
           ..['updatedAt'] = _now();
+        if (job.driverId != null) data.addAll(await _clientContact(job.clientId));
 
         final batch = db.batch();
         batch.set(doc, data);
@@ -200,6 +230,9 @@ class FirestoreJobRepository
                 code: 'failed-precondition',
                 message: 'This booking was already confirmed or closed.');
           }
+          final contact = driverId == null
+              ? const <String, dynamic>{}
+              : await _clientContact(job.clientId, txn);
           final dispatched =
               driverId != null ? JobStatus.assigned : JobStatus.scheduled;
           final fields = {
@@ -208,6 +241,7 @@ class FirestoreJobRepository
             'confirmedBy': actorId,
             if (driverId != null) 'driverId': driverId,
             if (driverId != null) 'driverName': driverName,
+            ...contact,
             if (fleetVehicleId != null) 'fleetVehicleId': fleetVehicleId,
             'updatedAt': _now(),
           };
@@ -296,9 +330,11 @@ class FirestoreJobRepository
                     : 'This job is already completed.');
           }
           final notStarted = status.index <= JobStatus.assigned.index;
+          final contact = await _clientContact(job.clientId, txn);
           txn.update(_jobs.doc(job.id), {
             'driverId': driverId,
             'driverName': driverName,
+            ...contact,
             if (fleetVehicleId != null) 'fleetVehicleId': fleetVehicleId,
             // Assigning a booking nobody confirmed yet confirms it.
             if (status == JobStatus.pendingConfirmation) ...{
@@ -599,16 +635,40 @@ class FirestoreJobRepository
           }));
 
   @override
-  Future<void> addDriverPhoto(String jobId, String photoUrl) =>
+  Future<void> addDriverPhoto(String jobId, String photoUrl,
+          {String? unitId}) =>
       guardRepo(() => _jobs.doc(jobId).update({
             'photoIds': FieldValue.arrayUnion([photoUrl]),
+            if (unitId != null && unitId.isNotEmpty)
+              'photographedUnitIds': FieldValue.arrayUnion([unitId]),
             'updatedAt': _now(),
           }));
 
   @override
-  Future<void> signOff(Job job, String signatureUrl,
-          {required String actorId, String? recipientName}) =>
+  Future<void> sendContractToClient(Job job, {required String actorId}) =>
       guardRepo(() async {
+        if (job.type != JobType.pickup ||
+            job.status != JobStatus.inProgress ||
+            job.arrivedAt == null ||
+            !job.allUnitsScanned ||
+            !job.allCollectedPhotographed) {
+          throw const AppException(
+              code: 'failed-precondition',
+              message: 'The contract is signed at the door, once every '
+                  'box is scanned and photographed.');
+        }
+        await _update(job, actorId, AuditAction.contractSent,
+            {'contractSentAt': _now()});
+      });
+
+  @override
+  Future<void> signOff(Job job, String? signatureUrl,
+          {required String actorId,
+          String? recipientName,
+          String? driverSignatureUrl,
+          String? driverSignerName}) =>
+      guardRepo(() async {
+        final pickup = job.type == JobType.pickup;
         final ready = switch (job.type) {
           JobType.pickup => job.allUnitsScanned,
           JobType.delivery => job.allUnitsHandedOver,
@@ -619,22 +679,63 @@ class FirestoreJobRepository
               code: 'failed-precondition',
               message: 'Scan every unit before the client signs.');
         }
+        if (pickup && !job.allCollectedPhotographed) {
+          throw const AppException(
+              code: 'failed-precondition',
+              message: 'Photograph every box before the client signs — '
+                  'scan each one marked "Needs photo".');
+        }
+        if (pickup && (driverSignatureUrl == null || driverSignatureUrl.isEmpty)) {
+          throw const AppException(
+              code: 'failed-precondition',
+              message: 'Countersign the contract for StrongBox.');
+        }
         await db.runTransaction((txn) async {
-          // Re-read: ops may have cancelled it while the client was signing.
-          if (await _freshStatus(txn, job) != JobStatus.inProgress) {
+          // Re-read: ops may have cancelled it while the client was signing,
+          // or the client may have signed on their own phone meanwhile.
+          final snap = await txn.get(_jobs.doc(job.id));
+          if (!snap.exists) {
+            throw const AppException(
+                code: 'not-found', message: 'That job no longer exists.');
+          }
+          final fresh = Job.fromFirestore(snap);
+          if (fresh.status != JobStatus.inProgress) {
             throw const AppException(
                 code: 'failed-precondition',
                 message: 'This job is no longer in progress — check your '
                     'job list.');
           }
-          final pickup = job.type == JobType.pickup;
+          // The list may have changed at the door since this screen loaded.
+          if (pickup &&
+              (!fresh.allUnitsScanned || !fresh.allCollectedPhotographed)) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'The item list changed — scan and photograph every '
+                    'box, then sign again.');
+          }
+          final onTheirPhone = pickup && fresh.clientSignedOnTheirPhone;
+          if (!onTheirPhone && (signatureUrl == null || signatureUrl.isEmpty)) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'The client needs to sign first.');
+          }
           txn.update(_jobs.doc(job.id), {
             'status':
                 (pickup ? JobStatus.collected : JobStatus.completed).name,
-            'clientSignatureUrl': signatureUrl,
-            'clientConfirmMethod': 'signature',
-            if (recipientName != null && recipientName.trim().isNotEmpty)
-              'recipientName': recipientName.trim(),
+            if (!onTheirPhone) ...{
+              'clientSignatureUrl': signatureUrl,
+              'clientConfirmMethod': 'signature',
+              'clientSignedAt': _now(),
+              'clientSignedOn': SignedOn.driverPhone.name,
+              if (recipientName != null && recipientName.trim().isNotEmpty)
+                'recipientName': recipientName.trim(),
+            },
+            if (pickup) ...{
+              'driverSignatureUrl': driverSignatureUrl,
+              'driverSignedAt': _now(),
+              if (driverSignerName != null && driverSignerName.trim().isNotEmpty)
+                'driverSignerName': driverSignerName.trim(),
+            },
             if (pickup) 'collectedAt': _now() else 'completedAt': _now(),
             'updatedAt': _now(),
           });
@@ -656,6 +757,11 @@ class FirestoreJobRepository
               action: pickup ? AuditAction.jobCollected : AuditAction.clientSignOff,
               entityType: 'job',
               entityId: job.id,
+              metadata: {
+                if (pickup) 'signedOn':
+                    (onTheirPhone ? SignedOn.clientPhone : SignedOn.driverPhone)
+                        .name,
+              },
             ),
           );
         });

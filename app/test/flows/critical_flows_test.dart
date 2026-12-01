@@ -54,6 +54,24 @@ class _FakePhotoRepository implements PhotoRepository {
     return 'photo-${unitPhotos.length}';
   }
 
+  /// Driver captures, as `entityId storagePath`.
+  final captures = <String>[];
+
+  @override
+  Future<String> upload({
+    required String tenantId,
+    required Uint8List bytes,
+    required PhotoType type,
+    required String entityType,
+    required String entityId,
+    required String storagePath,
+    String? jobId,
+    required String uploadedBy,
+  }) async {
+    captures.add('$entityId $storagePath');
+    return 'capture-${captures.length}';
+  }
+
   @override
   Future<String> uploadSignature(
       {required Uint8List png, required String storagePath}) async {
@@ -79,6 +97,7 @@ void main() {
       'tenantId': _tenant,
       'primaryUserId': 'client-user',
       'displayName': 'Thandi Nkosi',
+      'phone': '071 909 0839',
       'address': {'line1': '12 Long St', 'city': 'Cape Town'},
       'isDeleted': false,
     });
@@ -152,6 +171,9 @@ void main() {
     expect(job.type, JobType.delivery);
     expect(job.status, JobStatus.assigned); // driver chosen in the wizard
     expect(job.driverId, 'driver-1');
+    // Drivers can't read client records: who to ask for travels on the job.
+    expect(job.clientName, 'Thandi Nkosi');
+    expect(job.clientPhone, '071 909 0839');
     expect(job.storageUnitIds, unorderedEquals(['u1', 'u2']));
     expect(await unitStatuses(),
         {'u1': 'pendingDelivery', 'u2': 'pendingDelivery'});
@@ -193,6 +215,8 @@ void main() {
         .confirm(await job(), driverId: 'driver-1');
     expect((await job()).status, JobStatus.assigned);
     expect((await job()).confirmedBy, 'admin-1');
+    expect((await job()).clientName, 'Thandi Nkosi');
+    expect((await job()).clientPhone, '071 909 0839');
 
     // Starting a pickup means leaving for the client; units stay put.
     await actions.startJob(await job());
@@ -203,22 +227,51 @@ void main() {
     expect(scanStepFor(await job()), ScanStep.collect);
     expect(await unitStatuses(), {'u1': 'pendingPickup', 'u2': 'pendingPickup'});
 
-    // Scan each label as the scanner screen does.
-    for (final code in ['SBX-0001-A1', 'SBX-0002-A1']) {
+    expect(ScanStep.collect.total(await job()), 2);
+
+    // Scan each label as the scanner screen does — the job comes back as it
+    // was just before the scan, which the scanner counts what's left from —
+    // then photograph that box: the camera opens on the box just scanned.
+    for (final (code, left) in [('SBX-0001-A1', 1), ('SBX-0002-A1', 0)]) {
       final unit = await driver.read(unitByScanProvider(code).future);
       expect(unit, isNotNull, reason: code);
-      await actions.confirmUnit('job-1', unit!.id, step: ScanStep.collect);
+      final before = await actions.confirmUnit('job-1', unit!.id,
+          step: ScanStep.collect);
+      expect(ScanStep.collect.remaining(before), contains(unit.id));
+      expect(ScanStep.collect.remaining(await job()), hasLength(left));
+      expect((await job()).unphotographedUnitIds, [unit.id]);
+      await actions.uploadCapturePhoto('job-1', unit.id, Uint8List(1));
+      expect((await job()).photographedUnitIds, contains(unit.id));
     }
     expect((await job()).allUnitsScanned, isTrue);
+    expect((await job()).allCollectedPhotographed, isTrue);
+    expect(photos.captures, [
+      startsWith('u1 $_tenant/jobs/job-1/driver-photos/'),
+      startsWith('u2 $_tenant/jobs/job-1/driver-photos/'),
+    ]);
     expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'inTransit'});
 
+    // The client signs on the driver's phone; the driver countersigns.
+    // Without the countersignature the contract isn't complete.
+    await expectLater(
+        actions.completeJob(await job(), Uint8List.fromList([1, 2, 3])),
+        throwsA(isA<AppException>()
+            .having((e) => e.message, 'message', contains('Countersign'))));
     await actions.completeJob(await job(), Uint8List.fromList([1, 2, 3]),
-        recipientName: 'Thandi');
+        recipientName: 'Thandi',
+        driverPng: Uint8List.fromList([4, 5]),
+        driverName: 'Sipho Dlamini');
     final collected = await job();
     expect(collected.status, JobStatus.collected); // not stored yet
     expect(collected.recipientName, 'Thandi');
     expect(collected.clientSignatureUrl,
         'https://storage.test/$_tenant/jobs/job-1/signature.png');
+    expect(collected.clientSignedOn, SignedOn.driverPhone);
+    expect(collected.clientSignedAt, isNotNull);
+    expect(collected.driverSignatureUrl,
+        'https://storage.test/$_tenant/jobs/job-1/driver-signature.png');
+    expect(collected.driverSignerName, 'Sipho Dlamini');
+    expect(collected.driverSignedAt, isNotNull);
     expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'inTransit'});
     expect(scanStepFor(collected), ScanStep.receive);
 
@@ -464,6 +517,27 @@ void main() {
     expect(admin.read(jobsToConfirmProvider).map((j) => j.id), ['pending-1']);
   });
 
+  test("assigning a driver later saves the client's name and phone on the "
+      'job, and reassigning refreshes them', () async {
+    await seedJob('job-1', {'type': 'pickup', 'source': 'quote'});
+    await seedUnits(StorageStatus.pendingPickup, jobId: 'job-1');
+    final mutations = containerFor('admin-1').read(jobMutationsProvider.notifier);
+    final jobs = containerFor('admin-1').read(jobRepositoryProvider);
+    Future<Job> job() async => (await jobs.getJob('job-1'))!;
+
+    // Confirmed with no driver yet: nothing to pass on.
+    await mutations.confirm(await job());
+    expect((await job()).clientName, isNull);
+
+    await mutations.assignDriver(await job(), 'driver-1');
+    expect((await job()).clientName, 'Thandi Nkosi');
+    expect((await job()).clientPhone, '071 909 0839');
+
+    await db.collection('clients').doc('client-1').update({'phone': '082 555 0101'});
+    await mutations.assignDriver(await job(), 'driver-2');
+    expect((await job()).clientPhone, '082 555 0101');
+  });
+
   test('a client photographs and describes a box while packing it',
       () async {
     await seedUnits(StorageStatus.pendingPickup);
@@ -545,12 +619,124 @@ void main() {
     await expectLater(actions.markNotCollected(await job(), 'u1'),
         throwsA(isA<AppException>()));
 
-    await actions.completeJob(await job(), Uint8List.fromList([1]));
+    await actions.uploadCapturePhoto('job-1', 'u1', Uint8List(1));
+    await actions.completeJob(await job(), Uint8List.fromList([1]),
+        driverPng: Uint8List.fromList([2]));
     expect((await job()).status, JobStatus.collected);
     // Receiving the one unit that came back completes the job.
     await actions.confirmUnit('job-1', 'u1', step: ScanStep.receive);
     expect((await job()).status, JobStatus.completed);
     expect(await unitStatuses(), {'u1': 'inStorage', 'u2': 'cancelled'});
+  });
+
+  /// A pickup at the door with both boxes scanned and photographed.
+  Future<ProviderContainer> pickupReadyToSign() async {
+    await seedJob('job-1', {
+      'type': 'pickup',
+      'source': 'quote',
+      'status': 'inProgress',
+      'driverId': 'driver-1',
+      'clientName': 'Thandi Nkosi',
+      'departedAt': DateTime(2026, 12, 1, 8),
+      'arrivedAt': DateTime(2026, 12, 1, 9),
+      'scannedUnitIds': ['u1', 'u2'],
+      'photographedUnitIds': ['u1', 'u2'],
+    });
+    await seedUnits(StorageStatus.inTransit, jobId: 'job-1');
+    return containerFor('driver-1');
+  }
+
+  test('the client signs the contract on their own phone and the driver '
+      'countersigns', () async {
+    final driver = await pickupReadyToSign();
+    final actions = driver.read(driverJobActionsProvider.notifier);
+    final jobs = driver.read(jobRepositoryProvider);
+    Future<Job> job() async => (await jobs.getJob('job-1'))!;
+
+    await actions.sendContract(await job());
+    expect((await job()).contractSentAt, isNotNull);
+    expect((await job()).contractAwaitingClient, isTrue);
+    expect(await auditActions(), ['contractSent']);
+    // The driver can't finish while the client is still signing.
+    await expectLater(
+        actions.completeJob(await job(), null,
+            driverPng: Uint8List.fromList([2])),
+        throwsA(isA<AppException>()
+            .having((e) => e.message, 'message', contains('sign first'))));
+
+    // The client signs in their app: the signContract function records it
+    // (src/contract.js) — here, what it writes.
+    final booking = _FakeBooking()
+      ..onSign = (jobId, png, name) => db.collection('jobs').doc(jobId).update({
+            'clientSignatureUrl': 'https://storage.test/client-signature.png',
+            'clientConfirmMethod': 'signature',
+            'clientSignedAt': DateTime(2026, 12, 1, 9, 30),
+            'clientSignedOn': 'clientPhone',
+            'recipientName': name,
+          });
+    final client = containerFor('client-user',
+        extra: [bookingRepositoryProvider.overrideWithValue(booking)]);
+    await client
+        .read(contractSigningProvider.notifier)
+        .sign(await job(), Uint8List.fromList([9]), name: 'Thandi Nkosi');
+    expect((await job()).clientSignedOnTheirPhone, isTrue);
+    expect((await job()).contractAwaitingClient, isFalse);
+
+    await actions.completeJob(await job(), null,
+        driverPng: Uint8List.fromList([2]), driverName: 'Sipho');
+    final collected = await job();
+    expect(collected.status, JobStatus.collected);
+    // The client's own signature is kept as they gave it.
+    expect(collected.clientSignatureUrl,
+        'https://storage.test/client-signature.png');
+    expect(collected.clientSignedOn, SignedOn.clientPhone);
+    expect(collected.clientSignedAt, DateTime(2026, 12, 1, 9, 30));
+    expect(collected.recipientName, 'Thandi Nkosi');
+    expect(collected.driverSignatureUrl,
+        'https://storage.test/$_tenant/jobs/job-1/driver-signature.png');
+    // Nothing was signed for the client on the driver's phone.
+    expect(photos.signatures,
+        everyElement('$_tenant/jobs/job-1/driver-signature.png'));
+    final audit = await db.collection('auditEvents')
+        .where('action', isEqualTo: 'jobCollected').get();
+    expect(audit.docs.single['metadata'], {'signedOn': 'clientPhone'});
+  });
+
+  test('no sign-off while a collected box has no photo', () async {
+    final driver = await pickupReadyToSign();
+    await db.collection('jobs').doc('job-1')
+        .update({'photographedUnitIds': ['u1']});
+    final actions = driver.read(driverJobActionsProvider.notifier);
+    final jobs = driver.read(jobRepositoryProvider);
+    final job = (await jobs.getJob('job-1'))!;
+    expect(job.unphotographedUnitIds, ['u2']);
+
+    await expectLater(
+        actions.completeJob(job, Uint8List.fromList([1]),
+            driverPng: Uint8List.fromList([2])),
+        throwsA(isA<AppException>()
+            .having((e) => e.message, 'message', contains('Photograph'))));
+    expect((await jobs.getJob('job-1'))!.status, JobStatus.inProgress);
+  });
+
+  test('a sign-off on a stale list is refused: the item list changed at the '
+      'door', () async {
+    final driver = await pickupReadyToSign();
+    final jobs = driver.read(jobRepositoryProvider);
+    final onScreen = (await jobs.getJob('job-1'))!;
+    // What amendPickup writes when an item is added at the door.
+    await db.collection('jobs').doc('job-1').update({
+      'storageUnitIds': ['u1', 'u2', 'u3'],
+      'scannedUnitIds': ['u1', 'u2', 'u3'],
+    });
+
+    await expectLater(
+        driver.read(driverJobActionsProvider.notifier).completeJob(
+            onScreen, Uint8List.fromList([1]),
+            driverPng: Uint8List.fromList([2])),
+        throwsA(isA<AppException>()
+            .having((e) => e.message, 'message', contains('list changed'))));
+    expect((await jobs.getJob('job-1'))!.status, JobStatus.inProgress);
   });
 
   test("an admin can't dispatch a job the client cancelled moments ago",
@@ -639,6 +825,14 @@ class _FakeBooking implements BookingRepository {
   @override
   Future<void> cancelOrder(String jobId, {String? reason}) async =>
       cancelled[jobId] = reason;
+
+  /// Called with what the signContract function receives.
+  void Function(String jobId, Uint8List png, String? name)? onSign;
+
+  @override
+  Future<void> signContract(String jobId, Uint8List png,
+          {String? name}) async =>
+      onSign?.call(jobId, png, name);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

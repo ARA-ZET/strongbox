@@ -394,8 +394,21 @@ test("rules: a driver works a job in order and never skips the signature",
           { status: "collected", ...stamp })); // no signature
       await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
           { status: "completed", ...sign, ...stamp })); // not received
-      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+      // The contract: the client's signature and the driver's
+      // countersignature, and a photo of every box collected.
+      const contract = { ...sign, clientSignedAt: serverTimestamp(),
+        clientSignedOn: "driverPhone", driverSignatureUrl: "https://drv",
+        driverSignedAt: serverTimestamp(), driverSignerName: "Sipho" };
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
           { status: "collected", collectedAt: serverTimestamp(), ...sign,
+            photographedUnitIds: ["a"], ...stamp })); // not countersigned
+      await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "collected", collectedAt: serverTimestamp(), ...contract,
+            ...stamp })); // box "a" has no photo
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { photographedUnitIds: ["a"], ...stamp }));
+      await assertSucceeds(updateDoc(doc(driver, "jobs", "pickup"),
+          { status: "collected", collectedAt: serverTimestamp(), ...contract,
             ...stamp }));
       // Completed once what was collected is received at the facility.
       await assertFails(updateDoc(doc(driver, "jobs", "pickup"),
@@ -415,6 +428,38 @@ test("rules: a driver works a job in order and never skips the signature",
           { status: "completed", handedOverUnitIds: ["a", "b"], ...sign,
             completedAt: serverTimestamp(), ...stamp }));
     });
+
+test("rules: a client's own-phone signature can't be forged or replaced " +
+    "by the driver", async () => {
+  const atDoor = { tenantId: TENANT, type: "pickup", clientId: "client-1",
+    driverId: "driver", status: "inProgress", storageUnitIds: ["a"],
+    scannedUnitIds: ["a"], photographedUnitIds: ["a"], receivedUnitIds: [],
+    handedOverUnitIds: [], isDeleted: false };
+  await seed(async (db) => {
+    await setDoc(doc(db, "jobs", "open"), atDoor);
+    await setDoc(doc(db, "jobs", "signed"), { ...atDoor,
+      contractSentAt: new Date(), clientSignatureUrl: "https://client",
+      clientSignedAt: new Date("2026-12-01T09:00:00Z"),
+      clientSignedOn: "clientPhone", recipientName: "Thandi" });
+  });
+  const driver = env.authenticatedContext("driver").firestore();
+  const stamp = { updatedAt: serverTimestamp() };
+  // Sending the contract to the client's phone is the driver's to do...
+  await assertSucceeds(updateDoc(doc(driver, "jobs", "open"),
+      { contractSentAt: serverTimestamp(), ...stamp }));
+  // ...but saying the client signed it there is not.
+  await assertFails(updateDoc(doc(driver, "jobs", "open"),
+      { clientSignatureUrl: "https://fake", clientSignedAt: serverTimestamp(),
+        clientSignedOn: "clientPhone", ...stamp }));
+  const finish = { status: "collected", collectedAt: serverTimestamp(),
+    driverSignatureUrl: "https://drv", driverSignedAt: serverTimestamp(),
+    driverSignerName: "Sipho", ...stamp };
+  // Signed on the client's phone: the driver countersigns around it...
+  await assertFails(updateDoc(doc(driver, "jobs", "signed"),
+      { ...finish, clientSignatureUrl: "https://other",
+        clientSignedOn: "driverPhone" }));
+  await assertSucceeds(updateDoc(doc(driver, "jobs", "signed"), finish));
+});
 
 test("rules: audit events are written only in the writer's own name",
     async () => {

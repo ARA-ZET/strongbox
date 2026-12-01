@@ -101,6 +101,9 @@ enum AuditAction {
   accountClosureCancelled,
   accountClosed,
   accountRecordsPurged,
+  // The pickup contract: sent to the client's phone; signed there.
+  contractSent,
+  contractSigned,
 }
 
 enum PaymentStatus { paid, open, voided, uncollectible }
@@ -130,7 +133,23 @@ enum NotificationType {
   issueReported,
   directMessage,
   systemAlert,
+  contractToSign,
+  contractSigned,
+  jobRescheduled,
+  jobReassigned,
+  pickupChanged,
+  jobReminder,
+  invoiceOverdue,
+  paymentReceived,
 }
+
+/// Where the client signed a pickup's storage contract.
+enum SignedOn { driverPhone, clientPhone }
+
+/// How loudly a notification is shown (set by Cloud Functions —
+/// `priorityFor` in functions/src/messages.js). [high] = action needed:
+/// pinned on the home screen, red bell, a banner that stays.
+enum NotificationPriority { normal, high }
 
 enum IssueType {
   vehicleBreakdown,
@@ -197,10 +216,11 @@ extension StorageStatusX on StorageStatus {
         _ => false,
       };
 
-  /// Shown in the client's My Storage — not items from a cancelled
-  /// booking (they never reached us) or archived ones.
-  bool get isListedForClient =>
-      this != StorageStatus.archived && this != StorageStatus.cancelled;
+  /// Listed in the client's My Storage: what is with us — on its way in,
+  /// stored, or booked to come back (the same units that are billed).
+  /// Items still at home awaiting pickup, and ones delivered back, live on
+  /// their orders.
+  bool get isInMyStorage => isBillable;
 
   Color get chipBgColour => switch (this) {
         StorageStatus.inStorage ||

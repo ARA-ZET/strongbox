@@ -28,6 +28,9 @@ _$InvoiceImpl _$$InvoiceImplFromJson(Map<String, dynamic> json) =>
       unitCount: (json['unitCount'] as num?)?.toInt() ?? 0,
       unpricedUnitCount: (json['unpricedUnitCount'] as num?)?.toInt() ?? 0,
       pdfUrl: json['pdfUrl'] as String?,
+      pdfPath: json['pdfPath'] as String?,
+      receiptNumber: json['receiptNumber'] as String?,
+      receiptPath: json['receiptPath'] as String?,
       periodStart:
           const NullableTimestampConverter().fromJson(json['periodStart']),
       periodEnd: const NullableTimestampConverter().fromJson(json['periodEnd']),
@@ -56,6 +59,9 @@ Map<String, dynamic> _$$InvoiceImplToJson(_$InvoiceImpl instance) =>
       'unitCount': instance.unitCount,
       'unpricedUnitCount': instance.unpricedUnitCount,
       'pdfUrl': instance.pdfUrl,
+      'pdfPath': instance.pdfPath,
+      'receiptNumber': instance.receiptNumber,
+      'receiptPath': instance.receiptPath,
       'periodStart':
           const NullableTimestampConverter().toJson(instance.periodStart),
       'periodEnd':

@@ -25,6 +25,10 @@ import '../providers/inventory_providers.dart';
 import '../providers/jobs_providers.dart';
 import '../../../core/widgets/table_scroll.dart';
 import '../../../core/utils/public_ref.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../billing/providers/billing_providers.dart';
+import '../../billing/utils/invoice_status.dart';
+import '../../billing/widgets/invoice_documents.dart';
 
 const _pageSize = 10;
 
@@ -563,6 +567,15 @@ class _JobSheet extends ConsumerWidget {
     final day = DateFormat('EEE d MMM y');
     final total = job.storageUnitIds.length;
     final time = DateFormat('HH:mm');
+    // What's being moved, so a booking can be confirmed and a vehicle
+    // matched to it without leaving the sheet.
+    final expected = job.expectedUnitIds.toSet();
+    final units = (ref.watch(allUnitsProvider).valueOrNull ?? const [])
+        .where((u) => expected.contains(u.id))
+        .toList();
+    final bookedVehicle = catalog.vehicles
+        .where((v) => v.id == job.pickupVehicleId)
+        .firstOrNull;
 
     Widget line(String label, String value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -624,7 +637,20 @@ class _JobSheet extends ConsumerWidget {
             ].join(' · ')),
           line('Driver', driverName ?? 'Unassigned'),
           if (vehicle != null) line('Vehicle', vehicle.displayName),
-          if (job.type != JobType.supplyDrop) line('Units', '$total'),
+          if (bookedVehicle != null && vehicle == null)
+            line('Client booked', bookedVehicle.label),
+          if (job.type != JobType.supplyDrop)
+            line(
+                'Items (${expected.length})',
+                units.isEmpty
+                    ? '${expected.length}'
+                    : [
+                        for (final u in units)
+                          [
+                            u.label.isEmpty ? 'Box' : u.label,
+                            if (u.sizeLabel.isNotEmpty) u.sizeLabel,
+                          ].join(' · '),
+                      ].join('\n')),
           if (supplies.isNotEmpty) line('Supplies', supplies.join(', ')),
           if (job.helperHours > 0)
             line('Packing helper', '${job.helperHours} hours'),
@@ -658,7 +684,36 @@ class _JobSheet extends ConsumerWidget {
               line('Handed over', '${job.handedOverUnitIds.length}/$total'),
             if (job.recipientName?.isNotEmpty == true)
               line('Signed by', job.recipientName!),
+            // The pickup's contract: both signatures and when.
+            if (job.type == JobType.pickup && job.contractAwaitingClient)
+              line('Contract', 'Sent to the client\'s phone — waiting for '
+                  'them to sign'),
+            if (job.type == JobType.pickup && job.clientSignedAt != null)
+              line('Contract', [
+                'Client signed ${day.format(job.clientSignedAt!)} '
+                    '${time.format(job.clientSignedAt!)}',
+                job.clientSignedOn == SignedOn.clientPhone
+                    ? 'on their phone'
+                    : 'on the driver\'s phone',
+              ].join(' · ')),
+            if (job.type == JobType.pickup && job.driverSignedAt != null)
+              line('Countersigned', [
+                job.driverSignerName ?? driverName ?? 'Driver',
+                '${day.format(job.driverSignedAt!)} '
+                    '${time.format(job.driverSignedAt!)}',
+              ].join(' · ')),
+            if (job.contractPath?.isNotEmpty == true)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      openDocument(context, ref, job.contractPath!),
+                  icon: const Icon(Icons.description_outlined, size: 18),
+                  label: const Text('Signed contract (PDF)'),
+                ),
+              ),
           ],
+          if (job.type == JobType.pickup) _JobInvoice(job: job),
           const SizedBox(height: 16),
           _JobLabelsButton(job: job),
           const SizedBox(height: 8),
@@ -668,6 +723,60 @@ class _JobSheet extends ConsumerWidget {
             JobStatus.collected => _ReceivePanel(job: job),
             _ => const SizedBox.shrink(),
           },
+        ],
+      ),
+    );
+  }
+}
+
+/// The invoice a pickup's sign-off raised: reference, amount, status and
+/// its PDFs. Nothing until it's signed for.
+class _JobInvoice extends ConsumerWidget {
+  const _JobInvoice({required this.job});
+
+  final Job job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invoices =
+        ref.watch(clientInvoicesProvider(job.clientId)).valueOrNull;
+    final invoice =
+        invoices == null ? null : invoiceForOrder(job, invoices);
+    if (invoice == null) return const SizedBox.shrink();
+    final client = ref.watch(clientByIdProvider(job.clientId)).valueOrNull;
+    final tt = Theme.of(context).textTheme;
+    final status = invoiceStatus(invoice, DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm + 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('INVOICE',
+              style: tt.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                    '${invoice.reference} · '
+                    '${formatZarExact(invoice.amount)}',
+                    style: tt.bodyMedium),
+              ),
+              StatusChip(status: status.chip, label: status.label),
+            ],
+          ),
+          if (invoice.status == PaymentStatus.paid)
+            Text(
+                [
+                  paymentMethodLabel(invoice),
+                  if (invoice.receiptNumber != null) invoice.receiptNumber!,
+                ].join(' · '),
+                style: tt.bodySmall),
+          if (client != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            InvoiceDocumentButtons(invoice: invoice, client: client),
+          ],
         ],
       ),
     );
@@ -840,8 +949,8 @@ class _ConfirmPanelState extends ConsumerState<_ConfirmPanel> {
   }
 }
 
-/// Fallback receiving at the facility: tick the units that arrived and
-/// record a bay, when the driver couldn't scan them in.
+/// Fallback receiving at the facility: tick the units that arrived, when
+/// the driver couldn't scan them in.
 class _ReceivePanel extends ConsumerStatefulWidget {
   const _ReceivePanel({required this.job});
 
@@ -852,15 +961,8 @@ class _ReceivePanel extends ConsumerStatefulWidget {
 }
 
 class _ReceivePanelState extends ConsumerState<_ReceivePanel> {
-  final _bay = TextEditingController();
   final _picked = <String>{};
   bool _busy = false;
-
-  @override
-  void dispose() {
-    _bay.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -892,12 +994,6 @@ class _ReceivePanelState extends ConsumerState<_ReceivePanel> {
             title: Text(unit.label.isEmpty ? 'Box' : unit.label),
             subtitle: Text(unit.displayCode),
           ),
-        TextField(
-          controller: _bay,
-          textCapitalization: TextCapitalization.characters,
-          decoration:
-              const InputDecoration(labelText: 'Storage bay / shelf (optional)'),
-        ),
         const SizedBox(height: 12),
         PrimaryButton(
           label: 'Mark ${_picked.length} in storage',
@@ -910,8 +1006,7 @@ class _ReceivePanelState extends ConsumerState<_ReceivePanel> {
                   setState(() => _busy = true);
                   try {
                     await ref.read(jobMutationsProvider.notifier).receiveUnits(
-                        job, _picked.toList(),
-                        bay: _bay.text);
+                        job, _picked.toList());
                     if (mounted) setState(() => _picked.clear());
                   } catch (error) {
                     messenger.showSnackBar(SnackBar(

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../core/enums/app_enums.dart';
@@ -83,6 +86,11 @@ abstract class BookingRepository {
   /// Cancels the client's own order before the driver starts it. A
   /// supplies-first pickup's drop-off is cancelled with it.
   Future<void> cancelOrder(String jobId, {String? reason});
+
+  /// The client signs their pickup's storage contract on their own phone,
+  /// after the driver sent it there (`signContract` function). [png] is the
+  /// signature; [name] who signed.
+  Future<void> signContract(String jobId, Uint8List png, {String? name});
 }
 
 class FunctionsBookingRepository implements BookingRepository {
@@ -251,6 +259,26 @@ class FunctionsBookingRepository implements BookingRepository {
       );
     } catch (error) {
       throw AppException.from(error, 'Could not cancel the order. Try again.');
+    }
+  }
+
+  @override
+  Future<void> signContract(String jobId, Uint8List png,
+      {String? name}) async {
+    try {
+      await functions.httpsCallable('signContract').call({
+        'jobId': jobId,
+        'signaturePng': base64Encode(png),
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      });
+    } on FirebaseFunctionsException catch (error) {
+      throw AppException(
+        code: error.code,
+        message: error.message ?? 'Could not sign the contract. Try again.',
+        original: error,
+      );
+    } catch (error) {
+      throw AppException.from(error, 'Could not sign the contract. Try again.');
     }
   }
 

@@ -51,7 +51,25 @@ const NOTIFY = {
   storageThreshold: "storageThreshold",
   issueReported: "issueReported",
   systemAlert: "systemAlert",
+  // The client is asked to sign the pickup contract on their own phone /
+  // the contract is signed (to the driver: the client signed; to the
+  // client: their signed copy).
+  contractToSign: "contractToSign",
+  contractSigned: "contractSigned",
+  jobRescheduled: "jobRescheduled",
+  // A driver taken off a job (given to someone else, or unassigned).
+  jobReassigned: "jobReassigned",
+  // A pickup's items changed (amendPickup).
+  pickupChanged: "pickupChanged",
+  // The evening before: the client's visit, the driver's run.
+  jobReminder: "jobReminder",
+  invoiceOverdue: "invoiceOverdue",
+  // To admins: a client paid online.
+  paymentReceived: "paymentReceived",
 };
+
+/** How loudly the app shows a notification (NotificationPriority). */
+const PRIORITY = { normal: "normal", high: "high" };
 
 /** AuditAction values written by these functions. */
 const AUDIT = {
@@ -63,6 +81,7 @@ const AUDIT = {
   accountClosureCancelled: "accountClosureCancelled",
   accountClosed: "accountClosed",
   accountRecordsPurged: "accountRecordsPurged",
+  contractSigned: "contractSigned",
 };
 
 /** actorId on audit events written by these functions. */
@@ -80,10 +99,22 @@ const QR_UNLINKED_DAYS = 30;
 
 const APP_URL = "https://app.strongbox.co.za";
 
+/**
+ * Android notification channels a push is shown in. The app creates both
+ * at start-up (app/lib/core/constants/notification_channels.dart — keep the
+ * ids in step): "Action needed" pops up with sound, "Updates" sits in the
+ * notification bar.
+ */
+const ANDROID_CHANNEL = { important: "action_needed", normal: "updates" };
+
+/** The accent colour (packages/tokens/tokens.json `accent`) for the icon. */
+const ACCENT = "#1D6FE0";
+
 module.exports = {
   COL,
   BILLABLE_STATUSES,
   NOTIFY,
+  PRIORITY,
   AUDIT,
   SYSTEM_ACTOR,
   TIME_ZONE,
@@ -91,4 +122,6 @@ module.exports = {
   INVOICE_DUE_DAYS,
   QR_UNLINKED_DAYS,
   APP_URL,
+  ANDROID_CHANNEL,
+  ACCENT,
 };

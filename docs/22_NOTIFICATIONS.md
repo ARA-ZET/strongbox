@@ -22,6 +22,70 @@ Deliver timely, role-appropriate notifications to admin, drivers, and clients vi
 
 ---
 
+## Who gets what (as built)
+
+Every step of an order tells the people it affects. The messages are pure functions
+(`functions/src/messages.js` → `jobCreatedMessages` / `jobUpdatedMessages`,
+`src/reminders.js`), run by `onJobCreated` / `onJobUpdated` and the schedules, and tested
+in `functions/test/messages.test.js` / `reminders.test.js`. **Bold** = high priority.
+
+| Step | Client | Driver | Admins |
+|---|---|---|---|
+| Client books a pickup / delivery | `bookingReceived` | — | `bookingReceived` "to confirm" |
+| Admin confirms / declines | `bookingConfirmed` / **`bookingDeclined`** | — | — |
+| Driver assigned (or reassigned to B) | — | **`jobAssigned`** (B) | — |
+| Driver taken off a job (A) | — | **`jobReassigned`** (A) | — |
+| Date or time window moved | `jobRescheduled` | **`jobRescheduled`** | — |
+| Evening before (17:00 SAST, `dailyReminders`) | `jobReminder` (what to have ready) | `jobReminder` (tomorrow's run) | — |
+| Driver on the way / arrived | `driverEnRoute` / **`driverArrived`** | — | — |
+| Pickup items changed (`amendPickup`) | **`pickupChanged`** if it was already sent / signed | **`pickupChanged`** when the client changed it | — |
+| Driver sends the contract to the client's phone | **`contractToSign`** → `/client/orders/:jobId/contract` | — | — |
+| Client signs on their phone | — | **`contractSigned`** (countersign now) | — |
+| Pickup signed for (`collected`) | `pickupConfirmed`, then `contractSigned` with their copy | — | `pickupConfirmed` "N collected (M not there)" |
+| Units received / delivery done / supplies dropped | `unitsReceived` / `deliveryCompleted` / `suppliesDelivered` | — | `jobCompleted` |
+| Cancelled by us / by the client | **`jobCancelled`** / `jobCancelled` | **`jobCancelled`** | `jobCancelled` (client cancelled) |
+| Invoice issued | `invoiceReady` (email: the invoice PDF) | — | — |
+| Invoice due in 2 days (`dailyBillingSweep`) | `invoiceReady` reminder | — | — |
+| Invoice overdue | **`invoiceOverdue`** (once) | — | **`invoiceOverdue`** daily count |
+| Invoice paid | `invoicePaid` (email: the receipt PDF) | — | `paymentReceived` (online payments) |
+| Driver reports an issue | — | — | `issueReported` |
+
+Reminders and overdue notices use fixed notification ids (`createOnce`), so a re-run never
+repeats them.
+
+### Priority — "Action needed"
+
+`AppNotification.priority` (`NotificationPriority.normal | high`) is set by
+`messages.priorityFor()` and written on every notification (`store.notificationData()`);
+push carries it in the FCM data payload. High = something the person has to act on now:
+
+- **Client:** contract to sign, driver arrived, booking declined, cancelled by us, invoice
+  overdue, pickup list changed after sending.
+- **Driver:** job assigned, cancelled, rescheduled, reassigned, items changed, the client
+  signed (countersign).
+- **Admins:** overdue invoices.
+
+How the app shows it:
+
+- `ImportantAlerts` (`lib/features/notifications/widgets/important_alerts.dart`): up to three
+  amber cards (Open / Dismiss) at the top of the client dashboard, the driver's Jobs and the
+  admin dashboard — unread high-priority only (`importantNotificationsProvider`). The client
+  dashboard skips one whose route its **To do** card already shows (`shownElsewhere`).
+- Inbox rows: amber edge + "Action needed" pill; unread action-needed first.
+- Bells: the badge turns red while an action-needed notification is unread.
+- A high-priority push that arrives with the app open shows as a `MaterialBanner` that
+  stays until View or Dismiss; normal ones are snackbars (`push_listener.dart`).
+
+### Documents by email
+
+Invoices, receipts and the signed contract go out **as PDF attachments** (`src/filing.js`,
+see `23_BILLING.md` → Documents). Their notifications carry `emailSeparately: true`, so
+`onNotificationCreated` pushes them but doesn't send a second, attachment-less email.
+Invoice and receipt emails follow the client's *Invoices* email setting; the contract is
+always emailed.
+
+---
+
 ## Designs
 
 | Screen | Route | Design File |
@@ -123,43 +187,73 @@ notificationPrefs/{uid}
 
 ---
 
-## Push Notifications (FCM)
+## Push Notifications (FCM) — in the notification bar (as built)
 
-### Setup
-- `firebase_messaging` package
-- Driver + client apps request push permission on first run
-- FCM token stored per user: `userRepository.updateFCMToken(uid, token)`
-- Token refreshed on app foreground via `FirebaseMessaging.onTokenRefresh`
+Every notification is pushed to each of the recipient's devices
+(`users/{uid}.fcmTokens`) and **lands in the phone's notification bar whether the app is open
+or not**. Supported: the website on a phone or computer (Chrome / Edge / Firefox; iPhone only
+once the site is added to the Home Screen — Safari's rule for web push) and the Android app.
+iOS app: not set up (needs the Push capability and an APNs key — see below).
 
-### Cloud Function: `sendPushNotification`
-- Triggered by Firestore `onCreate` on `notifications/{notificationId}`
-- Reads recipient's FCM token from `users/{uid}.fcmToken`
-- Checks `notificationPrefs/{uid}.push.{type}` — if false, skip push
-- Sends via `admin.messaging().send({token, notification, data})`
-- `data` includes `entityType` and `entityId` for deep link on tap
+### The push (`functions/src/push.js` → `pushMessage()`, tested)
+- `notification` {title, body} — so with the app closed or in the background the phone shows
+  it by itself.
+- `data` {route, notificationId, entityType, entityId, priority} — where a tap goes.
+- `android.notification`: channel **`action_needed`** (high priority: pops up with sound) or
+  **`updates`**, the StrongBox status-bar icon `ic_notification`, the accent colour, `tag`.
+- `webpush`: `Urgency` header, the app icon, the monochrome **badge** (`/icons/badge-96.png`,
+  Android Chrome's status bar), `requireInteraction` for action-needed (stays until dismissed),
+  `fcmOptions.link` = the page to open.
 
-### Push Payload
-```json
-{
-  "notification": {
-    "title": "Delivery on its way!",
-    "body": "Your driver has left the facility with 3 items."
-  },
-  "data": {
-    "entityType": "job",
-    "entityId": "job-uuid",
-    "route": "/client/storage"
-  }
-}
-```
+### Android channels
+`NotificationChannels` (`lib/core/constants/notification_channels.dart`, ids mirrored in
+`ANDROID_CHANNEL`, `functions/src/constants.js`; `test/core/notification_channels_test.dart`
+keeps them in step). The app creates both at start-up; users can tune each in Android
+Settings → Notifications → StrongBox:
 
-### On Tap (Flutter)
-```dart
-FirebaseMessaging.onMessageOpenedApp.listen((message) {
-  final route = message.data['route'];
-  if (route != null) context.go(route);
-});
-```
+| Channel | Importance | Gets |
+|---|---|---|
+| Action needed (`action_needed`) | High — heads-up + sound | `priority: high` notifications |
+| Updates (`updates`) | Default — notification bar + sound | everything else (also the manifest's fallback channel) |
+
+### Turning them on (`PushPermissionBanner`)
+- **Android app:** asks at sign-in (Android 13+: `POST_NOTIFICATIONS`).
+- **Website:** browsers only prompt from a tap, so a "Turn on notifications" card sits atop the
+  client dashboard, the driver's Jobs and the admin dashboard (with **Not now** — hidden until
+  the app is next opened, `pushPromptDismissedProvider`) and on each Notifications page.
+- **Website on an iPhone:** Safari allows notifications only from a Home Screen app, so the
+  card explains *Share → Add to Home Screen* and opening StrongBox from there
+  (`SystemNotificationRepository.needsHomeScreenInstall`).
+- **Blocked:** the Notifications page says where to turn them back on.
+
+### While the app is open
+FCM hands the push to the app instead of showing it (`onForegroundMessage`). `PushListener`
+puts it in the notification bar itself through `SystemNotificationRepository`
+(`lib/repositories/system_notification_repository.dart`):
+- **Android** — `flutter_local_notifications`, same channel, icon and colour.
+- **Web** — `ServiceWorkerRegistration.showNotification` on the push service worker
+  (`web_notifications.dart`); `web/firebase-messaging-sw.js` handles the tap: focuses the
+  open app and posts the route, or opens the app at that page.
+- Action-needed pushes **also** get the in-app `MaterialBanner` (View / Dismiss). Where the
+  notification bar isn't available (permission off, iOS app, desktop app) a routine push
+  falls back to a snackbar.
+
+### On tap
+- Shown by FCM (app closed / background): `onMessageOpenedApp` / `getInitialMessage` → route;
+  on the web the service worker opens `fcmOptions.link`.
+- Shown by the app: `SystemNotificationRepository.onTap` / `launchRoute` → route.
+
+### Icons
+`packages/brand/notification-icon.svg` (the favicon's carton as a white silhouette) →
+`node packages/brand/build.mjs` → `res/drawable/ic_notification.xml` (Android status bar) and
+`app/web/icons/badge-96.png` (web badge). The OS tints them; only the shape counts.
+
+### iOS app (not set up)
+Needs, in Xcode: Push Notifications capability + Background Modes → Remote notifications; an
+APNs auth key uploaded in Firebase Console → Cloud Messaging; and
+`FirebaseMessaging.setForegroundNotificationPresentationOptions(alert: true, ...)` so pushes
+show while the app is open. Until then the iOS app gets no push (the website on an iPhone
+does, once added to the Home Screen).
 
 ---
 
@@ -233,6 +327,8 @@ markNotificationReadNotifier        → AsyncNotifier
 - [ ] Bell badge updates in real time when new notifications arrive
 - [ ] Tapping a notification navigates to the related entity
 - [ ] "Mark all read" clears the badge and marks all as read in Firestore
+- [x] Every push shows in the phone's notification bar — app closed, in the background or open (website + Android app)
+- [x] Action-needed pushes use the high-importance Android channel / stay on screen on the web
 - [ ] Driver receives push notification within 5 seconds of job assignment
 - [ ] Client receives push when driver starts transit to their address
 - [ ] Email is sent for `jobCompleted` and `paymentFailed` events

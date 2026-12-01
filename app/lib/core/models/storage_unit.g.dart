@@ -33,6 +33,7 @@ _$StorageUnitImpl _$$StorageUnitImplFromJson(Map<String, dynamic> json) =>
       jobId: json['jobId'] as String?,
       warehouseLocationId: json['warehouseLocationId'] as String?,
       condition: $enumDecodeNullable(_$UnitConditionEnumMap, json['condition']),
+      labelPending: json['labelPending'] as bool? ?? false,
       dimensionsCm: (json['dimensionsCm'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, (e as num).toInt()),
       ),
@@ -65,6 +66,7 @@ Map<String, dynamic> _$$StorageUnitImplToJson(_$StorageUnitImpl instance) =>
       'jobId': instance.jobId,
       'warehouseLocationId': instance.warehouseLocationId,
       'condition': _$UnitConditionEnumMap[instance.condition],
+      'labelPending': instance.labelPending,
       'dimensionsCm': instance.dimensionsCm,
       'volumeM3': instance.volumeM3,
       'receivedAt':

@@ -12,6 +12,8 @@ import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/public_ref.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../billing/utils/invoice_status.dart';
+import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
 
 /// Icon + tint for an order type.
@@ -45,6 +47,11 @@ class OrderTile extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final settings = ref.watch(businessSettingsProvider);
     final (icon, bg, fg) = orderTypeStyle(job.type);
+    // Signed for: how its invoice stands.
+    final invoice = invoiceForOrder(
+        job, ref.watch(myInvoicesProvider).valueOrNull ?? const []);
+    final billed =
+        invoice == null ? null : invoiceStatus(invoice, DateTime.now());
     final when = job.scheduledDate == null
         ? jobRef(job)
         : '${jobRef(job)} · '
@@ -109,9 +116,20 @@ class OrderTile extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      StatusChip(
-                        status: job.status.name,
-                        label: orderStatusLabel(job),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          StatusChip(
+                            status: job.status.name,
+                            label: orderStatusLabel(job),
+                          ),
+                          if (billed != null)
+                            StatusChip(
+                              status: billed.chip,
+                              label: 'Invoice ${billed.label.toLowerCase()}',
+                            ),
+                        ],
                       ),
                     ],
                   ),

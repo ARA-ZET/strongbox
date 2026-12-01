@@ -1,15 +1,22 @@
 /**
  * StrongBox Cloud Functions (Stage 7).
  *
- *   onJobCreated / onJobUpdated  job events → notifications
+ *   onJobCreated / onJobUpdated  job events → notifications; a pickup
+ *                                signed for → its first invoice and the
+ *                                signed contract (PDF, emailed)
  *   onIssueReported              driver issue report → admin notification
  *   onNotificationCreated        notification → FCM push (+ email for clients)
  *   onClientCreated              welcome email
- *   onInvoiceUpdated             paid/voided → client status + receipt
+ *   onInvoiceCreated             files the invoice PDF and emails it
+ *   onInvoiceUpdated             paid/voided → client status; paid → the
+ *                                receipt PDF, emailed
  *   dailyInvoices                06:00 daily: renews units whose paid month
  *                                has run out (the first invoice is raised by
  *                                onJobUpdated when a pickup is signed for)
- *   dailyBillingSweep            overdue invoices → client pastDue
+ *   dailyBillingSweep            overdue invoices → client pastDue; due-soon
+ *                                and overdue notices
+ *   dailyReminders               17:00: tomorrow's visit to each client, and
+ *                                each driver's run
  *   createInvoicePayment         client callable: Paystack checkout for an
  *                                open invoice
  *   paystackWebhook              Paystack → confirmed charge settles the
@@ -27,6 +34,8 @@
  *   amendPickup                  client / driver / admin callable: add,
  *                                remove or re-size a pickup's items before
  *                                the client signs
+ *   signContract                 client callable: sign a pickup's storage
+ *                                contract on their own phone
  *   requestAccountClosure /      client or admin callables: close an
  *   cancelAccountClosure /       account in 30 days, cancel it, or (admin)
  *   closeAccountNow              close a pending one now
@@ -42,7 +51,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { getAuth } = require("firebase-admin/auth");
-const { getStorage } = require("firebase-admin/storage");
+const { getStorage, getDownloadURL } = require("firebase-admin/storage");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const {
   onDocumentCreated,
@@ -60,7 +69,6 @@ const {
   NOTIFY,
   TIME_ZONE,
   QR_UNLINKED_DAYS,
-  APP_URL,
 } = require("./src/constants");
 const billing = require("./src/billing");
 const messages = require("./src/messages");
@@ -72,6 +80,9 @@ const { createOrders } = require("./src/orders");
 const { createClosure } = require("./src/closure");
 const { createPayments } = require("./src/payments");
 const { createAmend } = require("./src/amend");
+const { createContract } = require("./src/contract");
+const { createFiling } = require("./src/filing");
+const { pushMessage } = require("./src/push");
 // const mailer = require("./src/mailer");
 
 initializeApp();
@@ -85,11 +96,25 @@ const booking = createBooking(db);
 const delivery = createDelivery(db);
 const orders = createOrders(db);
 const amend = createAmend(db);
+const contract = createContract(db, {
+  upload: async (path, bytes) => {
+    const file = getStorage().bucket().file(path);
+    await file.save(bytes, { contentType: "image/png", resumable: false });
+    return getDownloadURL(file);
+  },
+});
 // The bucket is resolved when a purge runs, not at load.
 const closure = createClosure(db, getAuth(),
     { deleteFiles: (options) => getStorage().bucket().deleteFiles(options) },
     store);
 const { notificationData, createOnce, deliver, recomputeBillingStatus } = store;
+// Invoices, receipts and contracts as PDFs in Storage (src/filing.js).
+const filing = createFiling(db, {
+  save: (path, bytes, contentType) => getStorage().bucket().file(path)
+      .save(bytes, { contentType, resumable: false }),
+  download: async (path) => (await getStorage().bucket().file(path)
+      .download())[0],
+}, store);
 
 /** Paystack secret key (sk_test_… / sk_live_…) — see functions/README.md. */
 const PAYSTACK_SECRET_KEY = defineSecret("PAYSTACK_SECRET_KEY");
@@ -141,6 +166,13 @@ exports.onJobUpdated = onDocumentUpdated(`${COL.jobs}/{jobId}`,
           after.status === "collected") {
         await store.issueCollectionInvoice(event.params.jobId, after,
             new Date());
+        // The signed contract: both signatures and when, filed and emailed.
+        try {
+          await filing.fileContract(event.params.jobId, after);
+        } catch (error) {
+          logger.error("Contract not filed", { jobId: event.params.jobId,
+            error: String(error) });
+        }
       }
     });
 
@@ -153,6 +185,7 @@ exports.onIssueReported = onDocumentCreated(`${COL.issueReports}/{reportId}`,
       await deliver(report.tenantId, [{
         to: "admins",
         type: NOTIFY.issueReported,
+        priority: report.isUrgent ? "high" : "normal",
         title: `${report.isUrgent ? "Urgent: " : ""}Driver reported ${type}`,
         body: description || "Open the alert centre for details.",
         entityType: report.jobId ? "job" : "issue",
@@ -166,19 +199,8 @@ exports.onIssueReported = onDocumentCreated(`${COL.issueReports}/{reportId}`,
 async function push(userRef, user, n, notificationId, route) {
   const tokens = [...new Set(user.fcmTokens || [])];
   if (tokens.length === 0) return;
-  const result = await getMessaging().sendEachForMulticast({
-    tokens,
-    notification: { title: n.title, body: n.body },
-    data: {
-      route,
-      notificationId,
-      entityType: n.entityType || "",
-      entityId: n.entityId || "",
-    },
-    android: { priority: "high" },
-    apns: { payload: { aps: { sound: "default" } } },
-    webpush: { fcmOptions: { link: `${APP_URL}${route}` } },
-  });
+  const result = await getMessaging().sendEachForMulticast(
+      pushMessage(n, { tokens, notificationId, route }));
   const dead = tokens.filter((_, i) => {
     const error = result.responses[i].error;
     return error && DEAD_TOKEN_CODES.has(error.code);
@@ -233,7 +255,7 @@ exports.onNotificationCreated = onDocumentCreated(
         const route = messages.routeFor(user.role, n);
 
         const work = [push(snap.ref, user, n, notificationId, route)];
-        if (messages.wantsEmail(user, n.type)) {
+        if (!n.emailSeparately && messages.wantsEmail(user, n.type)) {
           work.push(createOnce(
               db.collection(COL.mail).doc(`notification-${notificationId}`),
               {
@@ -271,6 +293,11 @@ exports.onClientCreated = onDocumentCreated(`${COL.clients}/{clientId}`,
 
 // ------------------------------------------------------------- billing
 
+exports.onInvoiceCreated = onDocumentCreated(`${COL.invoices}/{invoiceId}`,
+    async (event) => {
+      await filing.fileInvoice(event.params.invoiceId, event.data.data());
+    });
+
 exports.onInvoiceUpdated = onDocumentUpdated(`${COL.invoices}/{invoiceId}`,
     async (event) => {
       const before = event.data.before.data();
@@ -279,7 +306,7 @@ exports.onInvoiceUpdated = onDocumentUpdated(`${COL.invoices}/{invoiceId}`,
 
       await recomputeBillingStatus(after.clientId);
       if (after.status === "paid") {
-        await deliver(after.tenantId, [{
+        const drafts = [{
           to: "client",
           type: NOTIFY.invoicePaid,
           title: "Payment received — thank you",
@@ -287,7 +314,25 @@ exports.onInvoiceUpdated = onDocumentUpdated(`${COL.invoices}/{invoiceId}`,
             `${after.description} (${after.reference}).`,
           entityType: "invoice",
           entityId: event.params.invoiceId,
-        }], after.clientId);
+          emailSeparately: true, // the receipt email, below
+        }];
+        // Paid online: ops didn't record it themselves, so tell them.
+        if (after.paidBy === "paystack") {
+          const client = await db.collection(COL.clients)
+              .doc(after.clientId).get();
+          const name = client.exists ? client.get("displayName") || "" : "";
+          drafts.push({
+            to: "admins",
+            type: NOTIFY.paymentReceived,
+            title: `${billing.formatZar(after.amount)} paid online`,
+            body: [name, after.reference, after.paymentNote]
+                .filter(Boolean).join(" · "),
+            entityType: "client",
+            entityId: after.clientId,
+          });
+        }
+        await deliver(after.tenantId, drafts, after.clientId);
+        await filing.fileReceipt(event.params.invoiceId, after);
       }
     });
 
@@ -298,6 +343,14 @@ exports.dailyInvoices = onSchedule({
   memory: "512MiB",
 }, async () => {
   await store.runDailyInvoices(new Date());
+});
+
+exports.dailyReminders = onSchedule({
+  schedule: "0 17 * * *",
+  timeZone: TIME_ZONE,
+  timeoutSeconds: 300,
+}, async () => {
+  await store.runReminders(new Date());
 });
 
 exports.dailyBillingSweep = onSchedule({
@@ -366,6 +419,7 @@ exports.requestDelivery = onCall((request) =>
   delivery.requestDelivery(request));
 exports.cancelOrder = onCall((request) => orders.cancelOrder(request));
 exports.amendPickup = onCall((request) => amend.amendPickup(request));
+exports.signContract = onCall((request) => contract.signContract(request));
 
 // ------------------------------------------------------ account closure
 // See src/closure.js: what is cleared at closing, what is kept and for how
@@ -423,6 +477,9 @@ exports.dailyClosureSweep = onSchedule({
 //     transport,
 //     from: MAIL_FROM.value(),
 //     replyTo: MAIL_REPLY_TO.value(),
+//     // PDFs attached by src/filing.js, read from Storage.
+//     download: async (path) =>
+//       (await getStorage().bucket().file(path).download())[0],
 //   });
 //   if (result.state === "ERROR") {
 //     logger.error("Email not sent", { mailId: event.params.mailId,

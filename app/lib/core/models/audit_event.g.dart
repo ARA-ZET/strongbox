@@ -83,4 +83,6 @@ const _$AuditActionEnumMap = {
   AuditAction.accountClosureCancelled: 'accountClosureCancelled',
   AuditAction.accountClosed: 'accountClosed',
   AuditAction.accountRecordsPurged: 'accountRecordsPurged',
+  AuditAction.contractSent: 'contractSent',
+  AuditAction.contractSigned: 'contractSigned',
 };

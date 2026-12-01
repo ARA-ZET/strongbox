@@ -63,7 +63,9 @@ client signs at pickup     onJobUpdated (pickup → collected) → issueCollecti
                              one line per unit scanned, for its first month
                              + the job's once-off charges
                            each unit: billingStart = today, billedThrough = +1 month
-                           + notification invoiceReady to the client (push + email)
+                           + notification invoiceReady to the client (push)
+onInvoiceCreated           filing.fileInvoice: invoice PDF → Storage, pdfPath, email with the
+                           PDF attached (mail/invoice-{id})
 06:00 SAST daily           dailyInvoices: per client, units whose billedThrough has passed
                            → invoices/{clientId}_{YYYY-MM-DD}, each unit +1 month
                            (also sweeps up units in storage that were never billed, and
@@ -72,8 +74,11 @@ client pays online         Pay now → Paystack checkout → paystackWebhook →
   or by EFT                quoting the reference, e.g. INV-20261214-7K3QX9
 admin (EFT only)           Mark paid (optional note)  → status: paid
                            or Void (reason required)  → status: voided
-onInvoiceUpdated           recomputes Client.subscriptionStatus; "payment received" to client
-07:00 SAST daily           dailyBillingSweep: open + past dueAt → client pastDue
+onInvoiceUpdated           recomputes Client.subscriptionStatus; "payment received" to client;
+                           paid → filing.fileReceipt: receipt PDF (RCT-…) → Storage,
+                           receiptPath + receiptNumber, email with the PDF (mail/receipt-{id})
+07:00 SAST daily           dailyBillingSweep: open + past dueAt → client pastDue;
+                           due in 2 days → reminder; overdue → notice (once) + admin count
 ```
 
 - **The booking is an estimate.** Until the client signs, the pickup's items can be added,
@@ -111,6 +116,8 @@ jobId?: String             // the pickup whose sign-off raised it
 unitCount, unpricedUnitCount
 periodStart, periodEnd (earliest / latest across lines), dueAt (issued + 7 days)
 paidAt?, paidBy? (admin uid, or 'paystack'), paymentNote?, voidReason?
+pdfPath?                   // the filed invoice PDF (functions only)
+receiptNumber?, receiptPath? // RCT-… and the filed receipt, once paid (functions only)
 isDeleted, createdAt, updatedAt
 ```
 
@@ -146,15 +153,28 @@ Written only by the functions (rule 25), never by the app:
 - **Billing card** — status chip and the **how-to-pay panel**: amount due across open invoices,
   due date, **Pay now** for the oldest open invoice (`PayNowButton`), then the EFT reference
   (copyable) and the tenant's payment instructions; "all paid up" when nothing is open.
-- **Invoices** menu — *Pay online* on each open invoice (`InvoiceTable(canPay: true)`).
+- **Latest order** — `LatestOrderCard`: the newest order (not a supply drop-off), its status,
+  monthly and once-off totals and its invoice's status; opens the order.
+- **Invoices** — `InvoiceTable`: reference, amount, due, status chip (`invoiceStatus()`:
+  Unpaid / Overdue / Paid / Void / Written off), *Pay online* on open ones, *Invoice PDF* (the
+  filed `pdfPath`, or `printInvoice` for invoices filed before PDFs were stored) and *Receipt
+  PDF* once paid.
+- **Receipts** — paid invoices, newest first (`receiptsFrom()`): receipt number, amount, date,
+  how it was paid (`paymentMethodLabel()`), and the PDF.
 - **Price List** — live prices.
-- **Invoices** — `InvoiceTable`: period, reference, amount, due, status (overdue shows *Past
-  Due*), and *Download PDF* (`printInvoice`, `lib/core/utils/invoice_pdf.dart`).
+
+The order page (`/client/orders/:jobId`) has an **Invoice** card for the order's invoice
+(`invoiceForOrder()`: by `job.invoicedIn`, or an id ending `_{jobId}`) with its status, Pay now
+and the PDFs; the Orders list shows an *Invoice paid / unpaid / overdue* chip. Helpers:
+`lib/features/billing/utils/invoice_status.dart`; buttons: `InvoiceDocumentButtons`.
 
 ## Admin
 
 - Client detail: *Billing* card shows monthly storage and the outstanding amount; the
-  *Invoices* table adds *Mark paid…* and *Void…* on open invoices (`InvoiceActions`).
+  *Invoices* table adds *Mark paid…* and *Void…* on open invoices (`InvoiceActions`). The job
+  history shows each order's invoice status and contract (signed PDF).
+- Job sheet (`/admin/jobs`): the order's invoice — reference, amount, status, how it was paid,
+  PDFs — and the contract's signatures with the signed PDF.
 - Settings → Business details: *EFT payment details* (`BusinessSettings.paymentInstructions`).
 - Reports: *Monthly Storage Revenue* = every billable unit at its rate.
 
@@ -180,6 +200,28 @@ invoiceActionsProvider             startPayment / markPaid / voidInvoice
 ```
 
 ---
+
+## Documents: invoice, receipt, contract (PDF)
+
+`functions/src/documents.js` renders them (pdfkit, built-in Helvetica — no fonts to bundle;
+colours from the design tokens, tested); `functions/src/filing.js` files and sends them.
+
+| Document | When | Filed at | Recorded on | Email |
+|---|---|---|---|---|
+| Invoice | `onInvoiceCreated` | `{tenantId}/documents/{clientId}/invoices/{invoiceId}.pdf` | `invoice.pdfPath` | `mail/invoice-{id}`, if *Invoices* email is on |
+| Receipt | invoice → paid | `…/receipts/{invoiceId}.pdf` | `receiptPath`, `receiptNumber` (`RCT-` + the invoice reference) | `mail/receipt-{id}`, if *Invoices* email is on |
+| Storage contract | pickup → `collected` | `…/contracts/{jobId}.pdf` | `job.contractPath` | `mail/contract-{jobId}`, always |
+
+- Each step is idempotent: a document whose path is set isn't filed again, and the mail ids are
+  fixed, so a retried trigger never sends twice.
+- Mail docs carry `attachments: [{filename, storagePath, contentType}]`; `onMailCreated`
+  (`src/mailer.js`) downloads each from the bucket and attaches it (max 5). Email is off until
+  SMTP is set up — the mail docs queue, and everything is in the app meanwhile.
+- No Firebase ids in the PDFs: account `SB-…`, order `PU-…`, driver E-ID `DRV-…`.
+- `storage.rules`: no app writes under `documents/`; the client reads their own folder,
+  admins read all, drivers none. The app opens them through `DocumentRepository.link()`.
+- Account closure purges the folder with the rest after the 5-year retention
+  (`purgedJobPatch` / `purgedInvoicePatch`, `src/closure.js`).
 
 ## Online payments (Paystack)
 
@@ -222,5 +264,7 @@ onInvoiceUpdated           as for an EFT: "payment received" + billing status
 - [x] Admin marks paid / voids; settled invoices cannot change again
 - [x] Overdue invoices turn the account `pastDue`; settling returns it to `active`
 - [x] Client is notified when an invoice is issued and when payment is received
+- [x] Invoice and receipt PDFs are filed and emailed as attachments; the client opens both in the app
+- [x] Orders show their invoice's status; Billing shows the latest order, invoices and receipts
 - [x] Client pays an open invoice online; it is settled only on a charge Paystack confirms
 - [x] A repeated webhook never settles twice; a charge that can't be applied alerts admins

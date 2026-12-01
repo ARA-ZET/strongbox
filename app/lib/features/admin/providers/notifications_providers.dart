@@ -56,6 +56,8 @@ String auditTitle(AuditEvent event) => switch (event.action) {
       AuditAction.vehicleAdded => 'Vehicle added to fleet',
       AuditAction.vehicleUpdated => 'Vehicle updated',
       AuditAction.vehicleRetired => 'Vehicle retired',
+      AuditAction.contractSent => 'Contract sent to the client\'s phone',
+      AuditAction.contractSigned => 'Contract signed by the client',
       _ => 'System event',
     };
 

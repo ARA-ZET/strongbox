@@ -110,7 +110,7 @@ enum ScanStep {
   /// Pickup at the client: unit onto the truck.
   collect,
 
-  /// Pickup at the facility: unit into storage at a bay.
+  /// Pickup at the facility: unit into storage.
   receive,
 
   /// Delivery at the facility: unit out of storage onto the truck.
@@ -139,6 +139,30 @@ enum ScanStep {
             ...job.notCollectedUnitIds,
           ],
         ScanStep.handOver => job.handedOverUnitIds,
+      };
+
+  /// How many units this step moves: what's being collected or received
+  /// (less anything not collected), or the whole delivery.
+  int total(Job job) => switch (this) {
+        ScanStep.collect || ScanStep.receive => job.expectedUnitIds.length,
+        ScanStep.load || ScanStep.handOver => job.storageUnitIds.length,
+      };
+
+  /// Units still to scan at this step, in manifest order.
+  List<String> remaining(Job job) {
+    final done = doneOn(job).toSet();
+    return [
+      for (final id in job.storageUnitIds)
+        if (!done.contains(id)) id,
+    ];
+  }
+
+  /// What a scan just did, for the confirmation banner.
+  String get doneVerb => switch (this) {
+        ScanStep.collect => 'Collected',
+        ScanStep.receive => 'In storage',
+        ScanStep.load => 'Loaded',
+        ScanStep.handOver => 'Handed over',
       };
 }
 
@@ -185,9 +209,15 @@ class DriverJobActions extends _$DriverJobActions {
       .read(jobRepositoryProvider)
       .markNotCollected(job, unitId, actorId: _actorId));
 
+  /// [jobId] as it is now — fresher than the live stream, which may lag a
+  /// write behind (the scanner decides what's next from it).
+  Future<Job?> freshJob(String jobId) =>
+      ref.read(jobRepositoryProvider).getJob(jobId);
+
   /// Records a scanned [unitId] for [step] on [job] (re-read so the
-  /// manifest and step are current).
-  Future<void> confirmUnit(String jobId, String unitId,
+  /// manifest and step are current). Returns the job as it was just before
+  /// this scan — fresher than the live stream, which may lag a scan behind.
+  Future<Job> confirmUnit(String jobId, String unitId,
       {required ScanStep step, String? bay}) async {
     final repo = ref.read(jobRepositoryProvider);
     final job = await repo.getJob(jobId);
@@ -199,6 +229,7 @@ class DriverJobActions extends _$DriverJobActions {
       ScanStep.load => repo.loadUnit(job, unitId, actorId: _actorId),
       ScanStep.handOver => repo.handOverUnit(job, unitId, actorId: _actorId),
     };
+    return job;
   }
 
   /// Uploads a capture photo for [jobId] — on the unit's record too when
@@ -218,21 +249,43 @@ class DriverJobActions extends _$DriverJobActions {
           uploadedBy: _actorId,
         );
     final jobs = ref.read(jobRepositoryProvider);
-    await jobs.addDriverPhoto(jobId, photoId);
+    await jobs.addDriverPhoto(jobId, photoId, unitId: onUnit ? unitId : null);
     if (onUnit) {
       await ref.read(storageUnitRepositoryProvider).addPhotoId(unitId, photoId);
       if (condition != null) await jobs.setUnitCondition(unitId, condition);
     }
   }
 
-  Future<void> completeJob(Job job, Uint8List signaturePng,
-          {String? recipientName}) =>
+  /// Sends a pickup's contract to the client's phone to sign there.
+  Future<void> sendContract(Job job) => _run(() => ref
+      .read(jobRepositoryProvider)
+      .sendContractToClient(job, actorId: _actorId));
+
+  /// Signs [job] off: the client's signature taken on this phone
+  /// ([signaturePng] — null when they signed on their own), and on a
+  /// pickup the driver's countersignature ([driverPng]).
+  Future<void> completeJob(Job job, Uint8List? signaturePng,
+          {String? recipientName,
+          Uint8List? driverPng,
+          String? driverName}) =>
       _run(() async {
-        final url = await ref.read(photoRepositoryProvider).uploadSignature(
-              png: signaturePng,
-              storagePath: StoragePaths.jobSignature(_tenantId, job.id),
-            );
+        final photos = ref.read(photoRepositoryProvider);
+        final url = signaturePng == null
+            ? null
+            : await photos.uploadSignature(
+                png: signaturePng,
+                storagePath: StoragePaths.jobSignature(_tenantId, job.id),
+              );
+        final driverUrl = driverPng == null
+            ? null
+            : await photos.uploadSignature(
+                png: driverPng,
+                storagePath: StoragePaths.driverSignature(_tenantId, job.id),
+              );
         await ref.read(jobRepositoryProvider).signOff(job, url,
-            actorId: _actorId, recipientName: recipientName);
+            actorId: _actorId,
+            recipientName: recipientName,
+            driverSignatureUrl: driverUrl,
+            driverSignerName: driverName);
       });
 }

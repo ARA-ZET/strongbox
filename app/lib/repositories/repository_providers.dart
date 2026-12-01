@@ -8,6 +8,7 @@ import 'account_closure_repository.dart';
 import 'audit_repository.dart';
 import 'booking_repository.dart';
 import 'client_repository.dart';
+import 'document_repository.dart';
 import 'driver_invite_repository.dart';
 import 'item_repository.dart';
 import 'issue_repository.dart';
@@ -16,6 +17,7 @@ import 'notification_repository.dart';
 import 'photo_repository.dart';
 import 'price_list_repository.dart';
 import 'push_repository.dart';
+import 'system_notification_repository.dart';
 import 'quote_draft_store.dart';
 import 'qr_repository.dart';
 import 'shift_repository.dart';
@@ -64,6 +66,11 @@ PhotoRepository photoRepository(Ref ref) => FirestorePhotoRepository(
       ref.watch(firebaseStorageProvider),
     );
 
+/// Invoice, receipt and contract PDFs filed by Cloud Functions.
+@Riverpod(keepAlive: true)
+DocumentRepository documentRepository(Ref ref) =>
+    StorageDocumentRepository(ref.watch(firebaseStorageProvider));
+
 @Riverpod(keepAlive: true)
 AuditRepository auditRepository(Ref ref) =>
     FirestoreAuditRepository(ref.watch(firestoreProvider));
@@ -101,6 +108,11 @@ TenantRepository tenantRepository(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 PushRepository pushRepository(Ref ref) => FirebasePushRepository();
+
+/// Pushes in the phone's notification bar while the app is open.
+@Riverpod(keepAlive: true)
+SystemNotificationRepository systemNotificationRepository(Ref ref) =>
+    SystemNotificationRepository.forPlatform();
 
 @Riverpod(keepAlive: true)
 DriverInviteRepository driverInviteRepository(Ref ref) =>

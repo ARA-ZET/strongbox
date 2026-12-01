@@ -144,6 +144,24 @@ final photoRepositoryProvider = Provider<PhotoRepository>.internal(
 );
 
 typedef PhotoRepositoryRef = ProviderRef<PhotoRepository>;
+String _$documentRepositoryHash() =>
+    r'f5dd24689a9101632970a3bf869813309188d43e';
+
+/// Invoice, receipt and contract PDFs filed by Cloud Functions.
+///
+/// Copied from [documentRepository].
+@ProviderFor(documentRepository)
+final documentRepositoryProvider = Provider<DocumentRepository>.internal(
+  documentRepository,
+  name: r'documentRepositoryProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$documentRepositoryHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef DocumentRepositoryRef = ProviderRef<DocumentRepository>;
 String _$auditRepositoryHash() => r'6fdb4e8f8bbeb90d7fdfddcda870f07b708d7a0b';
 
 /// See also [auditRepository].
@@ -284,6 +302,26 @@ final pushRepositoryProvider = Provider<PushRepository>.internal(
 );
 
 typedef PushRepositoryRef = ProviderRef<PushRepository>;
+String _$systemNotificationRepositoryHash() =>
+    r'63e608f7210a98149f560e0035b42ea9b9b67922';
+
+/// Pushes in the phone's notification bar while the app is open.
+///
+/// Copied from [systemNotificationRepository].
+@ProviderFor(systemNotificationRepository)
+final systemNotificationRepositoryProvider =
+    Provider<SystemNotificationRepository>.internal(
+  systemNotificationRepository,
+  name: r'systemNotificationRepositoryProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$systemNotificationRepositoryHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef SystemNotificationRepositoryRef
+    = ProviderRef<SystemNotificationRepository>;
 String _$driverInviteRepositoryHash() =>
     r'791f6d6bc891f3597460c8612669b933c37f7eb9';
 

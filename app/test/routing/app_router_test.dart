@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:strong_box/core/enums/app_enums.dart';
 import 'package:strong_box/core/models/app_user.dart';
+import 'package:strong_box/core/models/client.dart';
+import 'package:strong_box/core/models/invoice.dart';
 import 'package:strong_box/core/models/job.dart';
 import 'package:strong_box/core/models/storage_unit.dart';
 import 'package:strong_box/core/theme/app_theme.dart';
@@ -293,10 +295,22 @@ void main() {
     expect(find.text('Items in this order (1)'), findsOneWidget);
     expect(find.text('0 of 1 photographed'), findsOneWidget);
 
-    // Order → the box itself.
+    // Order → the box itself, inside Orders: it isn't stored yet, so it
+    // isn't in My Storage.
     await tester.tap(find.text('Kitchen box'));
     await tester.pumpAndSettle();
-    expect(path(), '/client/storage/unit-1');
+    expect(path(), '/client/orders/job-1/items/unit-1');
+  });
+
+  testWidgets('My Storage lists only what is with us; a booked pickup '
+      'waits on Orders', (tester) async {
+    await start(tester, '/login', overrides: portal);
+    await signInAsClient(tester);
+    container.read(appRouterProvider).go('/client/storage');
+    await tester.pumpAndSettle();
+    expect(find.text('Books'), findsOneWidget); // in storage
+    expect(find.text('Kitchen box'), findsNothing); // still at home
+    expect(find.text('Print labels'), findsNothing);
   });
 
   testWidgets("a client cancels a pickup the driver hasn't started", (
@@ -369,6 +383,131 @@ void main() {
     expect(find.text('Cancel pickup'), findsNothing);
   });
 
+  testWidgets('a contract sent to the client opens from the order and '
+      'closes back to it', (tester) async {
+    await start(
+      tester,
+      '/login',
+      overrides: [
+        portal.first,
+        myJobsProvider.overrideWith(
+          (ref) => Stream.value([
+            Job(
+              id: 'job-1',
+              tenantId: 'strongbox-default',
+              clientId: 'client-1',
+              driverName: 'Sipho',
+              status: JobStatus.inProgress,
+              storageUnitIds: const ['unit-1'],
+              scannedUnitIds: const ['unit-1'],
+              photographedUnitIds: const ['unit-1'],
+              scheduledDate: DateTime(2026, 11, 12),
+              departedAt: DateTime(2026, 11, 12, 8),
+              arrivedAt: DateTime(2026, 11, 12, 9),
+              contractSentAt: DateTime(2026, 11, 12, 9, 20),
+            ),
+          ]),
+        ),
+      ],
+    );
+    await signInAsClient(tester);
+    // The dashboard's first to-do is the contract.
+    expect(find.text('Sign your storage contract'), findsOneWidget);
+
+    container.read(appRouterProvider).go('/client/orders/job-1');
+    await tester.pumpAndSettle();
+    expect(find.text('ACTION NEEDED'), findsOneWidget);
+    await tester.tap(find.text('Review and sign'));
+    await tester.pumpAndSettle();
+    expect(path(), '/client/orders/job-1/contract');
+    expect(find.text('Check your items and sign'), findsOneWidget);
+    expect(find.text('Kitchen box'), findsOneWidget); // what is signed for
+    expect(find.text('Sign contract'), findsOneWidget);
+
+    await tester.tap(find.text('Back to the order'));
+    await tester.pumpAndSettle();
+    expect(path(), '/client/orders/job-1');
+
+    // On a phone: full screen with a back button, the sign button pinned.
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review and sign'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sign contract'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(path(), '/client/orders/job-1');
+  });
+
+  testWidgets('billing shows the latest order, its paid invoice and the '
+      'receipt', (tester) async {
+    final collected = Job(
+      id: 'job-1',
+      tenantId: 'strongbox-default',
+      clientId: 'client-1',
+      status: JobStatus.completed,
+      storageUnitIds: const ['unit-1'],
+      scannedUnitIds: const ['unit-1'],
+      scheduledDate: DateTime(2026, 11, 12),
+      createdAt: DateTime(2026, 11, 10),
+      onceOffZar: 650,
+      invoicedIn: 'client-1_2026-11-12_job-1',
+    );
+    final paid = Invoice(
+      id: 'client-1_2026-11-12_job-1',
+      tenantId: 'strongbox-default',
+      clientId: 'client-1',
+      reference: 'INV-20261112-7K3QX9-A2',
+      amount: 845,
+      status: PaymentStatus.paid,
+      paidBy: 'paystack',
+      paidAt: DateTime(2026, 11, 13),
+      receiptNumber: 'RCT-20261112-7K3QX9-A2',
+      receiptPath: 'strongbox-default/documents/client-1/receipts/x.pdf',
+    );
+    await start(
+      tester,
+      '/login',
+      overrides: [
+        portal.first,
+        myJobsProvider.overrideWith((ref) => Stream.value([collected])),
+        myInvoicesProvider.overrideWith((ref) => Stream.value([paid])),
+        currentClientProvider.overrideWith(
+          (ref) => Stream.value(const Client(
+            id: 'client-1',
+            tenantId: 'strongbox-default',
+            displayName: 'Thandi Nkosi',
+          )),
+        ),
+      ],
+    );
+    await signInAsClient(tester);
+    container.read(appRouterProvider).go('/client/subscription');
+    await tester.pumpAndSettle();
+
+    expect(find.text('LATEST ORDER'), findsOneWidget);
+    expect(find.text('Invoice paid'), findsOneWidget);
+    expect(find.text('Receipts'), findsOneWidget);
+    expect(find.text('RCT-20261112-7K3QX9-A2'), findsOneWidget);
+    expect(find.textContaining('Paid online'), findsOneWidget);
+    expect(find.byTooltip('Receipt PDF'), findsOneWidget);
+    // No Firebase ids on screen.
+    expect(find.textContaining('client-1_'), findsNothing);
+
+    // The latest order opens the order.
+    await tester.tap(find.text('LATEST ORDER'));
+    await tester.pumpAndSettle();
+    expect(path(), '/client/orders/job-1');
+
+    // On a phone it fits.
+    tester.view.physicalSize = const Size(390, 844);
+    container.read(appRouterProvider).go('/client/subscription');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('LATEST ORDER'), findsOneWidget);
+  });
+
   testWidgets('dashboard stats open a filtered view', (tester) async {
     await start(tester, '/login', overrides: portal);
     await signInAsClient(tester);
@@ -392,7 +531,8 @@ void main() {
       '/client/dashboard',
       '/client/orders',
       '/client/orders/job-1',
-      '/client/storage?status=pendingPickup',
+      '/client/storage',
+      '/client/orders/job-1/items/unit-1',
     ]) {
       container.read(appRouterProvider).go(page);
       await tester.pumpAndSettle();
@@ -400,5 +540,12 @@ void main() {
     }
     // The bottom bar names the new tab.
     expect(find.text('Orders'), findsWidgets);
+
+    // An order's item closes back to its order, not to My Storage.
+    container.read(appRouterProvider).go('/client/orders/job-1/items/unit-1');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(path(), '/client/orders/job-1');
   });
 }

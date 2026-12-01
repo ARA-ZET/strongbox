@@ -144,7 +144,7 @@ class QuoteScreen extends ConsumerWidget {
                   ? 'Add the boxes and items you want us to store, choose a '
                         'pickup vehicle, then book your collection.'
                   : 'We collect, store and bring your things back when you '
-                        'ask. No contract, no minimum term.',
+                        'ask. No minimum term.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.lg),

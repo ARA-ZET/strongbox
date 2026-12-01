@@ -41,6 +41,16 @@ mixin _$Invoice {
   /// Billable units with no size — not on this invoice.
   int get unpricedUnitCount => throw _privateConstructorUsedError;
   String? get pdfUrl => throw _privateConstructorUsedError;
+
+  /// The invoice PDF in Storage, built by the onInvoiceCreated Cloud
+  /// Function (null on invoices issued before it existed — the app builds
+  /// those itself).
+  String? get pdfPath => throw _privateConstructorUsedError;
+
+  /// Once paid: the receipt's number (`RCT-…`) and its PDF in Storage,
+  /// built by onInvoiceUpdated.
+  String? get receiptNumber => throw _privateConstructorUsedError;
+  String? get receiptPath => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get periodStart => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
@@ -84,6 +94,9 @@ abstract class $InvoiceCopyWith<$Res> {
       int unitCount,
       int unpricedUnitCount,
       String? pdfUrl,
+      String? pdfPath,
+      String? receiptNumber,
+      String? receiptPath,
       @NullableTimestampConverter() DateTime? periodStart,
       @NullableTimestampConverter() DateTime? periodEnd,
       @NullableTimestampConverter() DateTime? dueAt,
@@ -122,6 +135,9 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
     Object? unitCount = null,
     Object? unpricedUnitCount = null,
     Object? pdfUrl = freezed,
+    Object? pdfPath = freezed,
+    Object? receiptNumber = freezed,
+    Object? receiptPath = freezed,
     Object? periodStart = freezed,
     Object? periodEnd = freezed,
     Object? dueAt = freezed,
@@ -185,6 +201,18 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
       pdfUrl: freezed == pdfUrl
           ? _value.pdfUrl
           : pdfUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+      pdfPath: freezed == pdfPath
+          ? _value.pdfPath
+          : pdfPath // ignore: cast_nullable_to_non_nullable
+              as String?,
+      receiptNumber: freezed == receiptNumber
+          ? _value.receiptNumber
+          : receiptNumber // ignore: cast_nullable_to_non_nullable
+              as String?,
+      receiptPath: freezed == receiptPath
+          ? _value.receiptPath
+          : receiptPath // ignore: cast_nullable_to_non_nullable
               as String?,
       periodStart: freezed == periodStart
           ? _value.periodStart
@@ -251,6 +279,9 @@ abstract class _$$InvoiceImplCopyWith<$Res> implements $InvoiceCopyWith<$Res> {
       int unitCount,
       int unpricedUnitCount,
       String? pdfUrl,
+      String? pdfPath,
+      String? receiptNumber,
+      String? receiptPath,
       @NullableTimestampConverter() DateTime? periodStart,
       @NullableTimestampConverter() DateTime? periodEnd,
       @NullableTimestampConverter() DateTime? dueAt,
@@ -287,6 +318,9 @@ class __$$InvoiceImplCopyWithImpl<$Res>
     Object? unitCount = null,
     Object? unpricedUnitCount = null,
     Object? pdfUrl = freezed,
+    Object? pdfPath = freezed,
+    Object? receiptNumber = freezed,
+    Object? receiptPath = freezed,
     Object? periodStart = freezed,
     Object? periodEnd = freezed,
     Object? dueAt = freezed,
@@ -351,6 +385,18 @@ class __$$InvoiceImplCopyWithImpl<$Res>
           ? _value.pdfUrl
           : pdfUrl // ignore: cast_nullable_to_non_nullable
               as String?,
+      pdfPath: freezed == pdfPath
+          ? _value.pdfPath
+          : pdfPath // ignore: cast_nullable_to_non_nullable
+              as String?,
+      receiptNumber: freezed == receiptNumber
+          ? _value.receiptNumber
+          : receiptNumber // ignore: cast_nullable_to_non_nullable
+              as String?,
+      receiptPath: freezed == receiptPath
+          ? _value.receiptPath
+          : receiptPath // ignore: cast_nullable_to_non_nullable
+              as String?,
       periodStart: freezed == periodStart
           ? _value.periodStart
           : periodStart // ignore: cast_nullable_to_non_nullable
@@ -412,6 +458,9 @@ class _$InvoiceImpl extends _Invoice {
       this.unitCount = 0,
       this.unpricedUnitCount = 0,
       this.pdfUrl,
+      this.pdfPath,
+      this.receiptNumber,
+      this.receiptPath,
       @NullableTimestampConverter() this.periodStart,
       @NullableTimestampConverter() this.periodEnd,
       @NullableTimestampConverter() this.dueAt,
@@ -484,6 +533,19 @@ class _$InvoiceImpl extends _Invoice {
   final int unpricedUnitCount;
   @override
   final String? pdfUrl;
+
+  /// The invoice PDF in Storage, built by the onInvoiceCreated Cloud
+  /// Function (null on invoices issued before it existed — the app builds
+  /// those itself).
+  @override
+  final String? pdfPath;
+
+  /// Once paid: the receipt's number (`RCT-…`) and its PDF in Storage,
+  /// built by onInvoiceUpdated.
+  @override
+  final String? receiptNumber;
+  @override
+  final String? receiptPath;
   @override
   @NullableTimestampConverter()
   final DateTime? periodStart;
@@ -516,7 +578,7 @@ class _$InvoiceImpl extends _Invoice {
 
   @override
   String toString() {
-    return 'Invoice(id: $id, tenantId: $tenantId, clientId: $clientId, reference: $reference, amount: $amount, currency: $currency, status: $status, description: $description, lines: $lines, charges: $charges, unitCount: $unitCount, unpricedUnitCount: $unpricedUnitCount, pdfUrl: $pdfUrl, periodStart: $periodStart, periodEnd: $periodEnd, dueAt: $dueAt, paidAt: $paidAt, paidBy: $paidBy, paymentNote: $paymentNote, voidReason: $voidReason, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'Invoice(id: $id, tenantId: $tenantId, clientId: $clientId, reference: $reference, amount: $amount, currency: $currency, status: $status, description: $description, lines: $lines, charges: $charges, unitCount: $unitCount, unpricedUnitCount: $unpricedUnitCount, pdfUrl: $pdfUrl, pdfPath: $pdfPath, receiptNumber: $receiptNumber, receiptPath: $receiptPath, periodStart: $periodStart, periodEnd: $periodEnd, dueAt: $dueAt, paidAt: $paidAt, paidBy: $paidBy, paymentNote: $paymentNote, voidReason: $voidReason, isDeleted: $isDeleted, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -544,6 +606,11 @@ class _$InvoiceImpl extends _Invoice {
             (identical(other.unpricedUnitCount, unpricedUnitCount) ||
                 other.unpricedUnitCount == unpricedUnitCount) &&
             (identical(other.pdfUrl, pdfUrl) || other.pdfUrl == pdfUrl) &&
+            (identical(other.pdfPath, pdfPath) || other.pdfPath == pdfPath) &&
+            (identical(other.receiptNumber, receiptNumber) ||
+                other.receiptNumber == receiptNumber) &&
+            (identical(other.receiptPath, receiptPath) ||
+                other.receiptPath == receiptPath) &&
             (identical(other.periodStart, periodStart) ||
                 other.periodStart == periodStart) &&
             (identical(other.periodEnd, periodEnd) ||
@@ -580,6 +647,9 @@ class _$InvoiceImpl extends _Invoice {
         unitCount,
         unpricedUnitCount,
         pdfUrl,
+        pdfPath,
+        receiptNumber,
+        receiptPath,
         periodStart,
         periodEnd,
         dueAt,
@@ -621,6 +691,9 @@ abstract class _Invoice extends Invoice {
       final int unitCount,
       final int unpricedUnitCount,
       final String? pdfUrl,
+      final String? pdfPath,
+      final String? receiptNumber,
+      final String? receiptPath,
       @NullableTimestampConverter() final DateTime? periodStart,
       @NullableTimestampConverter() final DateTime? periodEnd,
       @NullableTimestampConverter() final DateTime? dueAt,
@@ -669,6 +742,19 @@ abstract class _Invoice extends Invoice {
   int get unpricedUnitCount;
   @override
   String? get pdfUrl;
+  @override
+
+  /// The invoice PDF in Storage, built by the onInvoiceCreated Cloud
+  /// Function (null on invoices issued before it existed — the app builds
+  /// those itself).
+  String? get pdfPath;
+  @override
+
+  /// Once paid: the receipt's number (`RCT-…`) and its PDF in Storage,
+  /// built by onInvoiceUpdated.
+  String? get receiptNumber;
+  @override
+  String? get receiptPath;
   @override
   @NullableTimestampConverter()
   DateTime? get periodStart;

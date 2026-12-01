@@ -14,6 +14,8 @@ _$JobImpl _$$JobImplFromJson(Map<String, dynamic> json) => _$JobImpl(
       clientId: json['clientId'] as String,
       driverId: json['driverId'] as String?,
       driverName: json['driverName'] as String?,
+      clientName: json['clientName'] as String?,
+      clientPhone: json['clientPhone'] as String?,
       status: $enumDecodeNullable(_$JobStatusEnumMap, json['status']) ??
           JobStatus.scheduled,
       scheduledDate:
@@ -46,8 +48,23 @@ _$JobImpl _$$JobImplFromJson(Map<String, dynamic> json) => _$JobImpl(
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      photographedUnitIds: (json['photographedUnitIds'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
       clientSignatureUrl: json['clientSignatureUrl'] as String?,
       clientConfirmMethod: json['clientConfirmMethod'] as String?,
+      clientSignedAt:
+          const NullableTimestampConverter().fromJson(json['clientSignedAt']),
+      clientSignedOn:
+          $enumDecodeNullable(_$SignedOnEnumMap, json['clientSignedOn']),
+      contractSentAt:
+          const NullableTimestampConverter().fromJson(json['contractSentAt']),
+      driverSignatureUrl: json['driverSignatureUrl'] as String?,
+      driverSignedAt:
+          const NullableTimestampConverter().fromJson(json['driverSignedAt']),
+      driverSignerName: json['driverSignerName'] as String?,
+      contractPath: json['contractPath'] as String?,
       estimatedFee: (json['estimatedFee'] as num?)?.toDouble(),
       pickupVehicleId: json['pickupVehicleId'] as String?,
       source: json['source'] as String?,
@@ -106,6 +123,8 @@ Map<String, dynamic> _$$JobImplToJson(_$JobImpl instance) => <String, dynamic>{
       'clientId': instance.clientId,
       'driverId': instance.driverId,
       'driverName': instance.driverName,
+      'clientName': instance.clientName,
+      'clientPhone': instance.clientPhone,
       'status': _$JobStatusEnumMap[instance.status]!,
       'scheduledDate':
           const NullableTimestampConverter().toJson(instance.scheduledDate),
@@ -118,8 +137,19 @@ Map<String, dynamic> _$$JobImplToJson(_$JobImpl instance) => <String, dynamic>{
       'notes': instance.notes,
       'driverNotes': instance.driverNotes,
       'photoIds': instance.photoIds,
+      'photographedUnitIds': instance.photographedUnitIds,
       'clientSignatureUrl': instance.clientSignatureUrl,
       'clientConfirmMethod': instance.clientConfirmMethod,
+      'clientSignedAt':
+          const NullableTimestampConverter().toJson(instance.clientSignedAt),
+      'clientSignedOn': _$SignedOnEnumMap[instance.clientSignedOn],
+      'contractSentAt':
+          const NullableTimestampConverter().toJson(instance.contractSentAt),
+      'driverSignatureUrl': instance.driverSignatureUrl,
+      'driverSignedAt':
+          const NullableTimestampConverter().toJson(instance.driverSignedAt),
+      'driverSignerName': instance.driverSignerName,
+      'contractPath': instance.contractPath,
       'estimatedFee': instance.estimatedFee,
       'pickupVehicleId': instance.pickupVehicleId,
       'source': instance.source,
@@ -179,6 +209,11 @@ const _$TimeWindowEnumMap = {
   TimeWindow.morning: 'morning',
   TimeWindow.afternoon: 'afternoon',
   TimeWindow.evening: 'evening',
+};
+
+const _$SignedOnEnumMap = {
+  SignedOn.driverPhone: 'driverPhone',
+  SignedOn.clientPhone: 'clientPhone',
 };
 
 _$JobEventImpl _$$JobEventImplFromJson(Map<String, dynamic> json) =>

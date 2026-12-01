@@ -38,9 +38,16 @@ import '../../../core/widgets/storage_image.dart';
 /// they pack ([_PackingCard]); after that it's read-only.
 /// Design: client_designs/unit_details_sbx_9942_a1/screen.png.
 class ClientUnitDetailScreen extends ConsumerWidget {
-  const ClientUnitDetailScreen({super.key, required this.unitId});
+  const ClientUnitDetailScreen({super.key, required this.unitId, this.orderId});
 
   final String unitId;
+
+  /// The order it was opened from (`/client/orders/:jobId/items/:unitId`):
+  /// back returns there. Null when opened from My Storage or a label.
+  final String? orderId;
+
+  String get _backRoute =>
+      orderId == null ? '/client/storage' : '/client/orders/$orderId';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,7 +60,7 @@ class ClientUnitDetailScreen extends ConsumerWidget {
         : MobilePage(
             title: 'Item',
             leading: PageLeading.back,
-            fallbackRoute: '/client/storage',
+            fallbackRoute: _backRoute,
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xxl),
               child: child,
@@ -73,7 +80,7 @@ class ClientUnitDetailScreen extends ConsumerWidget {
           return frame(
               Center(child: Text('Unit not found.', style: tt.titleMedium)));
         }
-        return _UnitDetailBody(unit: model);
+        return _UnitDetailBody(unit: model, orderId: orderId);
       },
     );
   }
@@ -102,9 +109,15 @@ class _OrderLink extends ConsumerWidget {
 }
 
 class _UnitDetailBody extends ConsumerWidget {
-  const _UnitDetailBody({required this.unit});
+  const _UnitDetailBody({required this.unit, this.orderId});
 
   final StorageUnit unit;
+
+  /// See [ClientUnitDetailScreen.orderId].
+  final String? orderId;
+
+  String get _backRoute =>
+      orderId == null ? '/client/storage' : '/client/orders/$orderId';
 
   bool get _canRequestBack => unit.status == StorageStatus.inStorage;
 
@@ -149,7 +162,7 @@ class _UnitDetailBody extends ConsumerWidget {
           return MobilePage(
             title: unit.label.isEmpty ? 'Item' : unit.label,
             leading: PageLeading.back,
-            fallbackRoute: '/client/storage',
+            fallbackRoute: _backRoute,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,7 +179,8 @@ class _UnitDetailBody extends ConsumerWidget {
                         status: unit.status.name, label: unit.status.label),
                   ],
                 ),
-                if (unit.jobId != null) _OrderLink(jobId: unit.jobId!),
+                if (unit.jobId != null && unit.jobId != orderId)
+                  _OrderLink(jobId: unit.jobId!),
                 const SizedBox(height: AppSpacing.sm),
                 left,
                 const SizedBox(height: AppSpacing.md),
@@ -186,8 +200,9 @@ class _UnitDetailBody extends ConsumerWidget {
               Row(
                 children: [
                   IconButton(
+                    tooltip: 'Back',
                     icon: const Icon(Icons.arrow_back, size: 20),
-                    onPressed: () => context.go('/client/storage'),
+                    onPressed: () => context.go(_backRoute),
                   ),
                   Flexible(
                     child: Text.rich(
@@ -196,7 +211,10 @@ class _UnitDetailBody extends ConsumerWidget {
                           color: AppColors.textSecondary,
                         ),
                         children: [
-                          const TextSpan(text: 'My Storage / '),
+                          TextSpan(
+                              text: orderId == null
+                                  ? 'My Storage / '
+                                  : 'Order / '),
                           TextSpan(
                             text: unit.qrCodeId,
                             style: tt.bodyMedium?.copyWith(
@@ -211,7 +229,8 @@ class _UnitDetailBody extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (unit.jobId != null) _OrderLink(jobId: unit.jobId!),
+              if (unit.jobId != null && unit.jobId != orderId)
+                _OrderLink(jobId: unit.jobId!),
               const SizedBox(height: AppSpacing.md),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

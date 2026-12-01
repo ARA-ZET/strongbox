@@ -10,10 +10,12 @@
  *   - the driver, at the door (arrived, not yet signed);
  *   - an admin, any time before the signature.
  *
- * The client then signs against the final list and its monthly price
- * (driver sign-off screen), and that is what the sign-off invoice bills
- * (src/billing.js). Prices never come from the request: boxes and listed
- * items take the price list's rate, and an item that is not on the list is
+ * The client then signs the contract for the final list and its monthly
+ * price (on the driver's phone or their own — src/contract.js), and that
+ * is what the sign-off invoice bills (src/billing.js). A change after the
+ * contract was sent or signed resets it, to be signed again. Prices never
+ * come from the request: boxes and listed items take the price list's
+ * rate, and an item that is not on the list is
  * priced from its size (`measuredItem`: Rand per m³ per month, no minimum —
  * src/volume.js). The client gives the size of their own items; at the
  * door the driver can re-measure any loose item (`remeasure`), which
@@ -36,6 +38,21 @@ const { measuredPrice, sizedRate, sizedLabel, sizedSides, sizedUnit,
 /** gRPC ALREADY_EXISTS — a QR code taken between check and write. */
 const ALREADY_EXISTS = 6;
 const MAX_MEASURED = 20;
+/**
+ * A pickup's contract fields, cleared when its items change (a signature
+ * applies to the list it was given for). onJobUpdated tells the client.
+ */
+const CONTRACT_RESET = Object.freeze({
+  contractSentAt: null,
+  clientSignatureUrl: null,
+  clientConfirmMethod: null,
+  clientSignedAt: null,
+  clientSignedOn: null,
+  recipientName: null,
+  driverSignatureUrl: null,
+  driverSignedAt: null,
+  driverSignerName: null,
+});
 /** Job statuses before the driver sets off. */
 const NOT_STARTED = new Set(["pendingConfirmation", "scheduled", "assigned"]);
 
@@ -357,6 +374,11 @@ function createAmend(db) {
         jobUpdate.storageUnitIds = [
           ...ids.filter((id) => !plan.remove.includes(id)), ...addedIds];
       }
+      // The contract covers exactly what was agreed: once the list
+      // changes, an unsigned or signed one is reset and signed again.
+      if (job.contractSentAt || job.clientSignedAt) {
+        Object.assign(jobUpdate, CONTRACT_RESET);
+      }
       txn.update(jobDoc, jobUpdate);
 
       // What the pickup comes to now.
@@ -394,20 +416,35 @@ function createAmend(db) {
       // Ops planned a vehicle and a slot around the booking — tell them
       // when the client changes it.
       if (role === "client") {
-        txn.create(db.collection(COL.notifications).doc(), {
-          tenantId: job.tenantId,
-          type: NOTIFY.systemAlert,
+        const items = `${unitCount} ${unitCount === 1 ? "item" : "items"}`;
+        const changed = `Now ${items} ` +
+          `(${plan.add.length} added, ${plan.remove.length} removed, ` +
+          `${plan.resize.length} re-sized).`;
+        const alert = (fields) => txn.create(
+            db.collection(COL.notifications).doc(), {
+              tenantId: job.tenantId,
+              type: NOTIFY.pickupChanged,
+              priority: "high",
+              entityType: "job",
+              entityId: jobId,
+              isRead: false,
+              isDeleted: false,
+              createdAt: now,
+              ...fields,
+            });
+        alert({
           title: `Pickup ${jobRef(jobId, "pickup")} changed by the client`,
-          body: `Now ${unitCount} ${unitCount === 1 ? "item" : "items"} ` +
-            `(${plan.add.length} added, ${plan.remove.length} removed, ` +
-            `${plan.resize.length} re-sized). Check the vehicle still fits.`,
+          body: `${changed} Check the vehicle still fits.`,
           userId: null,
-          entityType: "job",
-          entityId: jobId,
-          isRead: false,
-          isDeleted: false,
-          createdAt: now,
         });
+        // The driver already has it: they load what's on the list now.
+        if (job.driverId) {
+          alert({
+            title: `Pickup ${jobRef(jobId, "pickup")} changed`,
+            body: `${changed} The client updated their list.`,
+            userId: job.driverId,
+          });
+        }
       }
       return { jobId, unitCount, monthlyZar, addedUnitIds: addedIds };
     }
@@ -421,4 +458,4 @@ function createAmend(db) {
 }
 
 module.exports = { createAmend, planAmendment, amendRole, measuredPrice,
-  MAX_SIDE_CM };
+  MAX_SIDE_CM, CONTRACT_RESET };

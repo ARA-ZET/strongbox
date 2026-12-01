@@ -1,9 +1,16 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
-/// A push notification as the app sees it. [route] is where tapping it
-/// goes (set by the `onNotificationCreated` Cloud Function).
-typedef PushMessage = ({String title, String body, String? route});
+/// A push notification as the app sees it. [id] is its `notifications`
+/// doc, [route] where tapping it goes and [important] whether it needs
+/// acting on now (all set by the `onNotificationCreated` Cloud Function).
+typedef PushMessage = ({
+  String? id,
+  String title,
+  String body,
+  String? route,
+  bool important,
+});
 
 /// Whether this device can receive push, and whether the user allowed it.
 enum PushPermission { unsupported, notDetermined, granted, denied }
@@ -69,9 +76,11 @@ class FirebasePushRepository implements PushRepository {
       };
 
   static PushMessage _toPush(RemoteMessage message) => (
+        id: message.data['notificationId'] as String?,
         title: message.notification?.title ?? '',
         body: message.notification?.body ?? '',
         route: message.data['route'] as String?,
+        important: message.data['priority'] == 'high',
       );
 
   @override

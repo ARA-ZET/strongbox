@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { planAmendment, amendRole, measuredPrice } = require("../src/amend");
+const { planAmendment, amendRole, measuredPrice, CONTRACT_RESET } =
+  require("../src/amend");
 
 const catalog = {
   boxes: [
@@ -203,3 +204,13 @@ test("an empty change is refused", () => {
   refuses(() => planAmendment({ resize: [{ unitId: "u2", priceKey: "small" }] },
       catalog, job(), units(), "client"), "invalid-argument");
 });
+
+test("changing the list resets the contract: both signatures and the send",
+    () => {
+      assert.deepEqual(Object.keys(CONTRACT_RESET).sort(), [
+        "clientConfirmMethod", "clientSignatureUrl", "clientSignedAt",
+        "clientSignedOn", "contractSentAt", "driverSignatureUrl",
+        "driverSignedAt", "driverSignerName", "recipientName",
+      ]);
+      assert.ok(Object.values(CONTRACT_RESET).every((v) => v === null));
+    });

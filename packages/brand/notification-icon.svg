@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 8 48 48">
+  <!--
+    The notification-bar icon: the favicon's carton (web/app/icon.svg) as a
+    white silhouette — lid, side and the two halves of the taped front, with
+    gaps where the edges are. Android and Chrome tint it themselves and use
+    only its shape, so it is one colour on transparent.
+
+    packages/brand/build.mjs turns it into the Android status-bar icon
+    (res/drawable/ic_notification.xml) and the web push badge
+    (app/web/icons/badge-96.png).
+  -->
+  <path d="M14 24 L22 16 H50 L42 24 Z" fill="#ffffff"/>
+  <path d="M44 26 L52 18 V40 L44 48 Z" fill="#ffffff"/>
+  <path d="M14 26 H26.8 V48 H14 Z" fill="#ffffff"/>
+  <path d="M29.2 26 H42 V48 H29.2 Z" fill="#ffffff"/>
+</svg>

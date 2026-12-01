@@ -1,7 +1,11 @@
 /**
  * Outbound email. Everything that emails someone writes a doc to `mail`:
  *
- *   { to, message: { subject, text, html }, replyTo?, ... }
+ *   { to, message: { subject, text, html }, replyTo?,
+ *     attachments?: [{ filename, storagePath, contentType }], ... }
+ *
+ * Attachments are files in Storage (the PDFs src/filing.js files), read at
+ * send time so the doc stays small.
  *
  * and `onMailCreated` (index.js) sends it over SMTP, then records the
  * outcome on the same doc — the shape the Trigger Email extension uses:
@@ -32,14 +36,42 @@ function transportFor(smtpUrl) {
   return nodemailer.createTransport(url);
 }
 
+/** Most attachments one email carries (a document, maybe two). */
+const MAX_ATTACHMENTS = 5;
+
+/**
+ * The doc's attachments as nodemailer wants them, read from Storage.
+ * @param {Array<{filename: string, storagePath: string,
+ *   contentType?: string}>|undefined} list
+ * @param {function(string): Promise<Buffer>|undefined} download
+ * @return {Promise<object[]>}
+ */
+async function attachmentsFor(list, download) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  if (list.length > MAX_ATTACHMENTS) {
+    throw new Error(`Too many attachments (${list.length}).`);
+  }
+  if (!download) throw new Error("Attachments need Storage access.");
+  return Promise.all(list.map(async (file) => {
+    if (!file || !file.storagePath) throw new Error("Attachment has no file.");
+    return {
+      filename: file.filename || "document.pdf",
+      contentType: file.contentType || "application/pdf",
+      content: await download(file.storagePath),
+    };
+  }));
+}
+
 /**
  * Sends one `mail` doc.
  * @param {{to: string, message: {subject: string, text?: string,
- *   html?: string}, replyTo?: string}} mail
- * @param {{transport: object|null, from: string, replyTo?: string}} options
+ *   html?: string}, replyTo?: string, attachments?: object[]}} mail
+ * @param {{transport: object|null, from: string, replyTo?: string,
+ *   download?: function(string): Promise<Buffer>}} options — [download]
+ *   reads an attachment from Storage
  * @return {Promise<{state: string, error?: string, messageId?: string}>}
  */
-async function sendMail(mail, { transport, from, replyTo }) {
+async function sendMail(mail, { transport, from, replyTo, download }) {
   if (!transport) {
     return { state: "ERROR", error: "Email sending is not set up (SMTP_URL)." };
   }
@@ -48,6 +80,7 @@ async function sendMail(mail, { transport, from, replyTo }) {
     return { state: "ERROR", error: "Missing recipient or subject." };
   }
   try {
+    const attachments = await attachmentsFor(mail.attachments, download);
     const info = await transport.sendMail({
       from,
       to: mail.to,
@@ -55,6 +88,7 @@ async function sendMail(mail, { transport, from, replyTo }) {
       subject: message.subject,
       text: message.text,
       html: message.html,
+      ...(attachments.length ? { attachments } : {}),
     });
     if (info.rejected && info.rejected.length > 0) {
       return {
@@ -64,7 +98,8 @@ async function sendMail(mail, { transport, from, replyTo }) {
     }
     return { state: "SUCCESS", messageId: info.messageId || null };
   } catch (error) {
-    // e.g. bad credentials, unknown host, recipient refused.
+    // e.g. bad credentials, unknown host, recipient refused, an
+    // attachment that can't be read.
     return { state: "ERROR", error: String(error.message || error) };
   }
 }

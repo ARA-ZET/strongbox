@@ -36,6 +36,7 @@ import '../features/driver/screens/driver_signoff_screen.dart';
 import '../features/driver/widgets/driver_shell.dart';
 import '../features/admin/widgets/admin_shell.dart';
 import '../features/client/screens/client_account_screen.dart';
+import '../features/client/screens/client_contract_screen.dart';
 import '../features/client/screens/client_dashboard_screen.dart';
 import '../features/client/screens/client_order_detail_screen.dart';
 import '../features/client/screens/client_orders_screen.dart';
@@ -324,13 +325,17 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: '/driver/scan',
         builder: (context, state) =>
-            DriverScannerScreen(jobId: state.uri.queryParameters['jobId']),
+            DriverScannerScreen(
+          jobId: state.uri.queryParameters['jobId'],
+          photoOnly: state.uri.queryParameters['photo'] == '1',
+        ),
       ),
       GoRoute(
         path: '/driver/capture',
         builder: (context, state) => DriverPhotoCaptureScreen(
           jobId: state.uri.queryParameters['jobId']!,
           boxId: state.uri.queryParameters['boxId'] ?? '',
+          afterScan: state.uri.queryParameters['afterScan'] == '1',
         ),
       ),
       GoRoute(
@@ -385,6 +390,18 @@ GoRouter appRouter(Ref ref) {
                   path: ':jobId',
                   builder: (context, state) => ClientOrderDetailScreen(
                       jobId: state.pathParameters['jobId']!),
+                  routes: [
+                    // An order's item opens inside Orders, so back returns
+                    // to the order — items awaiting pickup or delivered
+                    // back aren't in My Storage.
+                    GoRoute(
+                      path: 'items/:unitId',
+                      builder: (context, state) => ClientUnitDetailScreen(
+                        unitId: state.pathParameters['unitId']!,
+                        orderId: state.pathParameters['jobId'],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -433,6 +450,15 @@ GoRouter appRouter(Ref ref) {
         path: '/client/order/book',
         builder: (context, state) =>
             const ClientShell(child: BookPickupScreen()),
+      ),
+      // The pickup contract, signed on the client's own phone while the
+      // driver is at the door. Pushed over the order (it doesn't match the
+      // nested /client/orders/:jobId, so it lands here), back returns to it.
+      GoRoute(
+        path: '/client/orders/:jobId/contract',
+        builder: (context, state) => ClientShell(
+            child:
+                ClientContractScreen(jobId: state.pathParameters['jobId']!)),
       ),
     ],
   );

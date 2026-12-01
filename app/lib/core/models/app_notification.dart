@@ -11,6 +11,8 @@ part 'app_notification.g.dart';
 /// An in-app notification / alert-centre entry (doc 03, doc 22).
 @freezed
 class AppNotification with _$AppNotification {
+  const AppNotification._();
+
   const factory AppNotification({
     required String id,
     required String tenantId,
@@ -18,6 +20,9 @@ class AppNotification with _$AppNotification {
     @JsonKey(unknownEnumValue: NotificationType.systemAlert)
     @Default(NotificationType.systemAlert)
     NotificationType type,
+    @JsonKey(unknownEnumValue: NotificationPriority.normal)
+    @Default(NotificationPriority.normal)
+    NotificationPriority priority,
     @Default('') String title,
     @Default('') String body,
     String? entityType,
@@ -31,6 +36,9 @@ class AppNotification with _$AppNotification {
     @Default(false) bool isDeleted,
     @NullableTimestampConverter() DateTime? createdAt,
   }) = _AppNotification;
+
+  /// Needs acting on now ("Action needed").
+  bool get isImportant => priority == NotificationPriority.high;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
       _$AppNotificationFromJson(json);

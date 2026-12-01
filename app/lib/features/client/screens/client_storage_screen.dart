@@ -16,7 +16,6 @@ import '../../../core/utils/inventory_pdf.dart';
 import '../../../core/widgets/app_search_bar.dart';
 import '../../../core/widgets/contact_us_card.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/label_print_dialog.dart';
 import '../../../core/widgets/mobile_page.dart';
 import '../providers/client_providers.dart';
 import '../widgets/client_shell.dart';
@@ -24,8 +23,11 @@ import '../widgets/new_order_button.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/storage_image.dart';
 
-/// The client's unit grid with search + status chips. The chip is in the
-/// URL (`?status=inStorage`) so other screens link to a filtered view.
+/// What is with us: the client's units on their way in, in storage, or
+/// booked to come back ([StorageStatusX.isInMyStorage]), with search and
+/// status chips. Items still being packed for a pickup, and ones delivered
+/// back, are on their orders. The chip is in the URL (`?status=inStorage`)
+/// so other screens link to a filtered view.
 /// Design: client_designs/my_storage_inventory/screen.png.
 class ClientStorageScreen extends ConsumerWidget {
   const ClientStorageScreen({super.key, this.status = 'all'});
@@ -36,11 +38,9 @@ class ClientStorageScreen extends ConsumerWidget {
   /// Status filters in the client's words, in the order things happen.
   static const filters = [
     ('all', 'All'),
-    ('pendingPickup', 'Awaiting pickup'),
     ('inTransit', 'In transit'),
     ('inStorage', 'In storage'),
     ('pendingDelivery', 'On its way back'),
-    ('delivered', 'Delivered'),
   ];
 
   @override
@@ -48,9 +48,15 @@ class ClientStorageScreen extends ConsumerWidget {
     final selected = filters.any((f) => f.$1 == status) ? status : 'all';
     final units = ref.watch(filteredMyUnitsProvider(selected));
     final all = ref.watch(myUnitsProvider).valueOrNull ?? const [];
+    final stored = [
+      for (final unit in all)
+        if (unit.status.isInMyStorage) unit,
+    ];
+    // Booked but still at the client's: on the pickup order, not here yet.
+    final awaiting =
+        all.where((u) => u.status == StorageStatus.pendingPickup).length;
     final counts = <String, int>{};
-    for (final unit in all) {
-      if (!unit.status.isListedForClient) continue;
+    for (final unit in stored) {
       counts.update(unit.status.name, (n) => n + 1, ifAbsent: () => 1);
     }
     final total = counts.values.fold(0, (sum, n) => sum + n);
@@ -60,14 +66,6 @@ class ClientStorageScreen extends ConsumerWidget {
       builder: (context, constraints) {
         final desktop = constraints.maxWidth > 900;
 
-        void printLabels() => LabelPrintDialog.show(
-              context,
-              units: all,
-              preselected: {
-                for (final u in all)
-                  if (u.status == StorageStatus.pendingPickup) u.id,
-              },
-            );
         void exportPdf() {
           final client = ref.read(currentClientProvider).valueOrNull;
           if (client == null) return;
@@ -83,22 +81,12 @@ class ClientStorageScreen extends ConsumerWidget {
           );
         }
 
-        final hasLabels = all.any((u) => u.qrCodeId.isNotEmpty);
-
         final body = <Widget>[
               if (desktop) ...[
               Row(
                 children: [
                   Expanded(child: Text('My Storage', style: tt.displaySmall)),
-                  if (all.isNotEmpty) ...[
-                    IconButton(
-                      tooltip: 'Export inventory (PDF)',
-                      onPressed: exportPdf,
-                      icon: const Icon(Icons.picture_as_pdf_outlined),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                  ],
-                  if (hasLabels)
+                  if (stored.isNotEmpty)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 44),
@@ -106,16 +94,21 @@ class ClientStorageScreen extends ConsumerWidget {
                           horizontal: AppSpacing.md,
                         ),
                       ),
-                      onPressed: printLabels,
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print labels'),
+                      onPressed: exportPdf,
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: const Text('Export inventory'),
                     ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.xs),
               ],
-              _PackingBanner(units: all, compact: !desktop),
-              Builder(
+              Text(
+                'Everything that\'s with us. Pickups you\'ve booked and '
+                'past deliveries are under Orders.',
+                style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (stored.isNotEmpty) Builder(
                 builder: (context) {
                   final search = AppSearchBar(
                     hint: 'Search storage units, items, or IDs...',
@@ -187,23 +180,36 @@ class ClientStorageScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(height: AppSpacing.lg),
-              if (units.isEmpty)
+              if (stored.isNotEmpty) const SizedBox(height: AppSpacing.lg),
+              if (stored.isEmpty && awaiting > 0)
                 EmptyState(
                   icon: Icons.inventory_2_outlined,
-                  title: all.isEmpty
-                      ? 'No items in storage yet'
-                      : 'Nothing matches your filters',
-                  subtitle: all.isEmpty
-                      ? 'Build a quote and book your first pickup — your '
-                            'belongings will appear here.'
-                      : 'Try a different search or filter.',
-                  action: all.isEmpty
-                      ? ElevatedButton(
-                          onPressed: () => openStoreMore(context),
-                          child: const Text('New order'),
-                        )
-                      : null,
+                  title: 'Nothing stored yet',
+                  subtitle: 'Your $awaiting ${awaiting == 1 ? 'item shows' : 'items show'} '
+                      'here once our driver has collected '
+                      '${awaiting == 1 ? 'it' : 'them'}. Your pickup and '
+                      'packing steps are under Orders.',
+                  action: ElevatedButton(
+                    onPressed: () => context.go('/client/orders'),
+                    child: const Text('See my orders'),
+                  ),
+                )
+              else if (stored.isEmpty)
+                EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'No items in storage',
+                  subtitle: 'Book a pickup — your belongings show here once '
+                      'we\'ve collected them.',
+                  action: ElevatedButton(
+                    onPressed: () => openStoreMore(context),
+                    child: const Text('New order'),
+                  ),
+                )
+              else if (units.isEmpty)
+                const EmptyState(
+                  icon: Icons.search_off,
+                  title: 'Nothing matches your filters',
+                  subtitle: 'Try a different search or filter.',
                 )
               else if (!desktop)
                 // Phones: a list reads faster than a grid of mostly empty
@@ -242,30 +248,12 @@ class ClientStorageScreen extends ConsumerWidget {
             title: 'My Storage',
             largeTitle: true,
             actions: [
-              if (all.isNotEmpty)
-                PopupMenuButton<VoidCallback>(
-                  tooltip: 'More',
-                  icon: const Icon(Icons.more_horiz, color: AppColors.navyDeep),
-                  onSelected: (action) => action(),
-                  itemBuilder: (context) => [
-                    if (hasLabels)
-                      PopupMenuItem(
-                        value: printLabels,
-                        child: const ListTile(
-                          leading: Icon(Icons.print_outlined),
-                          title: Text('Print labels'),
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    PopupMenuItem(
-                      value: exportPdf,
-                      child: const ListTile(
-                        leading: Icon(Icons.picture_as_pdf_outlined),
-                        title: Text('Export inventory (PDF)'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ],
+              if (stored.isNotEmpty)
+                IconButton(
+                  tooltip: 'Export inventory (PDF)',
+                  onPressed: exportPdf,
+                  icon: const Icon(Icons.picture_as_pdf_outlined,
+                      color: AppColors.navyDeep),
                 ),
               ...ClientHeaderActions.all,
             ],
@@ -283,116 +271,6 @@ class ClientStorageScreen extends ConsumerWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Items awaiting pickup: print their QR labels and stick one on each box
-/// or item while packing — the driver scans them at collection.
-class _PackingBanner extends StatelessWidget {
-  const _PackingBanner({required this.units, this.compact = false});
-
-  final List<StorageUnit> units;
-
-  /// Phones: one short line and a Print button, so the list stays in view.
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final toPack = units
-        .where(
-          (u) =>
-              u.status == StorageStatus.pendingPickup && u.qrCodeId.isNotEmpty,
-        )
-        .toList();
-    if (toPack.isEmpty) return const SizedBox.shrink();
-    final tt = Theme.of(context).textTheme;
-    final n = toPack.length;
-    void printLabels() => LabelPrintDialog.show(
-          context,
-          units: units,
-          preselected: {for (final u in toPack) u.id},
-        );
-
-    if (compact) {
-      return Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md, AppSpacing.sm + 4, AppSpacing.sm, AppSpacing.sm + 4),
-        decoration: const BoxDecoration(
-          color: AppColors.skyTint,
-          borderRadius: AppRadius.md,
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.qr_code_2, color: AppColors.accentDeep),
-            const SizedBox(width: AppSpacing.sm + 4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Packing for your pickup',
-                      style: tt.titleSmall
-                          ?.copyWith(color: AppColors.accentDeep)),
-                  Text(
-                    'Stick a label on each of your $n '
-                    '${n == 1 ? 'item' : 'items'}. No printer? Your driver '
-                    'brings them.',
-                    style: tt.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            TextButton(onPressed: printLabels, child: const Text('Print')),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: const BoxDecoration(
-        color: AppColors.skyTint,
-        borderRadius: AppRadius.md,
-      ),
-      child: Wrap(
-        spacing: AppSpacing.md,
-        runSpacing: AppSpacing.sm + 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Packing for your pickup',
-                  style: tt.titleMedium?.copyWith(color: AppColors.accentDeep),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Print your $n QR ${n == 1 ? 'label' : 'labels'} and stick '
-                  'one on each box or item — each label shows which one it '
-                  'belongs to. No printer? Your driver brings them. Tap a '
-                  'box to photograph what you packed and note what\'s inside.',
-                  style: tt.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            ),
-            onPressed: printLabels,
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Print labels'),
-          ),
-        ],
-      ),
     );
   }
 }

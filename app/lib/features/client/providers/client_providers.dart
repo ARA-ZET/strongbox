@@ -121,7 +121,7 @@ List<StorageUnit> filteredMyUnits(Ref ref, String status) {
   final units = ref.watch(myUnitsProvider).valueOrNull ?? const [];
 
   return units.where((unit) {
-    if (!unit.status.isListedForClient) return false;
+    if (!unit.status.isInMyStorage) return false;
     if (status != 'all' && unit.status.name != status) return false;
     if (query.isEmpty) return true;
     return unit.label.toLowerCase().contains(query) ||
@@ -246,6 +246,21 @@ class OrderCancellation extends _$OrderCancellation {
     state = await AsyncValue.guard(() => ref
         .read(bookingRepositoryProvider)
         .cancelOrder(job.id, reason: reason));
+    state.throwIfError();
+  }
+}
+
+/// The client signs their pickup's storage contract on their own phone.
+@Riverpod(keepAlive: true)
+class ContractSigning extends _$ContractSigning {
+  @override
+  FutureOr<void> build() {}
+
+  Future<void> sign(Job job, Uint8List png, {String? name}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => ref
+        .read(bookingRepositoryProvider)
+        .signContract(job.id, png, name: name));
     state.throwIfError();
   }
 }

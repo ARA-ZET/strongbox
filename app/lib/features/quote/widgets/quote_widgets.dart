@@ -207,7 +207,7 @@ class QuoteSummaryCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
                 'Storage is billed monthly from collection; once-off '
-                'charges are on your first invoice. No contract.',
+                'charges are on your first invoice. No minimum term.',
                 style: tt.bodySmall?.copyWith(color: AppColors.onNavyVariant)),
             if (showBookButton) ...[
               const SizedBox(height: AppSpacing.md),

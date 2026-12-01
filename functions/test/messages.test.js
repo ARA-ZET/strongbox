@@ -5,6 +5,7 @@ const {
   jobUpdatedMessages,
   jobWhen,
   routeFor,
+  priorityFor,
   wantsEmail,
   notificationEmail,
   welcomeEmail,
@@ -47,16 +48,90 @@ test("a job created with a driver goes straight to that driver", () => {
   assert.equal(msgs[0].body, "Tue 3 Nov, morning · 12 Long St, Cape Town · 3 items");
 });
 
-test("assigning or reassigning a driver notifies the new driver only", () => {
+test("reassigning tells the new driver and takes it off the old one's list",
+    () => {
+      const assigned = { ...base, status: "assigned", driverId: "drv-1" };
+      assert.deepEqual(types(jobUpdatedMessages(base, assigned, JOB_ID)),
+          ["driver:jobAssigned"]);
+      const reassigned = { ...assigned, driverId: "drv-2" };
+      const msgs = jobUpdatedMessages(assigned, reassigned, JOB_ID);
+      assert.deepEqual(msgs.map((m) => `${m.userId}:${m.type}`),
+          ["drv-2:jobAssigned", "drv-1:jobReassigned"]);
+      assert.match(msgs[1].title, /taken off your list/);
+      // Unassigned: only the old driver hears.
+      assert.deepEqual(types(jobUpdatedMessages(assigned,
+          { ...assigned, driverId: null, status: "scheduled" }, JOB_ID)),
+      ["driver:jobReassigned"]);
+    });
+
+test("unrelated edits stay quiet", () => {
   const assigned = { ...base, status: "assigned", driverId: "drv-1" };
-  assert.deepEqual(types(jobUpdatedMessages(base, assigned, JOB_ID)),
-      ["driver:jobAssigned"]);
-  const reassigned = { ...assigned, driverId: "drv-2" };
-  const msgs = jobUpdatedMessages(assigned, reassigned, JOB_ID);
-  assert.deepEqual(msgs.map((m) => m.userId), ["drv-2"]);
   // Unrelated edits stay quiet.
   assert.deepEqual(jobUpdatedMessages(assigned, { ...assigned, notes: "x" },
       JOB_ID), []);
+});
+
+test("a new date or window tells the client and the driver", () => {
+  const assigned = { ...base, status: "assigned", driverId: "drv-1" };
+  const moved = { ...assigned,
+    scheduledDate: new Date("2026-11-04T08:00:00Z"), timeWindow: "afternoon" };
+  const msgs = jobUpdatedMessages(assigned, moved, JOB_ID);
+  assert.deepEqual(types(msgs),
+      ["client:jobRescheduled", "driver:jobRescheduled"]);
+  assert.match(msgs[0].body, /now Wed 4 Nov, afternoon/);
+  assert.match(msgs[1].title, /moved to Wed 4 Nov, afternoon/);
+  // Same instant as a Firestore Timestamp: not a change.
+  const sameDay = { ...assigned, scheduledDate: {
+    toDate: () => new Date(base.scheduledDate) } };
+  assert.deepEqual(jobUpdatedMessages(assigned, sameDay, JOB_ID), []);
+  // Confirming with a new date: the confirmation already says when.
+  const pending = { ...base, status: "pendingConfirmation" };
+  assert.deepEqual(types(jobUpdatedMessages(pending,
+      { ...moved, status: "scheduled", driverId: null }, JOB_ID)),
+  ["client:bookingConfirmed"]);
+});
+
+test("the contract goes to the client's phone; their signature reaches the " +
+  "driver", () => {
+  const atDoor = { ...base, status: "inProgress", driverId: "drv-1",
+    arrivedAt: new Date(), clientName: "Thandi" };
+  const sent = { ...atDoor, contractSentAt: new Date() };
+  const ask = jobUpdatedMessages(atDoor, sent, JOB_ID);
+  assert.deepEqual(types(ask), ["client:contractToSign"]);
+  assert.equal(priorityFor(ask[0]), "high");
+  const signed = { ...sent, clientSignedAt: new Date(),
+    clientSignedOn: "clientPhone" };
+  const back = jobUpdatedMessages(sent, signed, JOB_ID);
+  assert.deepEqual(types(back), ["driver:contractSigned"]);
+  assert.equal(back[0].userId, "drv-1");
+  assert.match(back[0].body, /^Thandi signed the contract for PU-/);
+  assert.equal(priorityFor(back[0]), "high");
+  // Signed on the driver's phone: the driver was holding it.
+  assert.deepEqual(jobUpdatedMessages(atDoor, { ...atDoor,
+    clientSignedAt: new Date(), clientSignedOn: "driverPhone" }, JOB_ID), []);
+  // The list changed after signing (amendPickup resets the contract): the
+  // client is told to sign again.
+  const reset = { ...signed, contractSentAt: null, clientSignedAt: null,
+    clientSignedOn: null, clientSignatureUrl: null };
+  const again = jobUpdatedMessages(signed, reset, JOB_ID);
+  assert.deepEqual(types(again), ["client:pickupChanged"]);
+  assert.match(again[0].body, /contract was reset/);
+  assert.equal(priorityFor(again[0]), "high");
+  assert.deepEqual(types(jobUpdatedMessages(sent,
+      { ...sent, contractSentAt: null }, JOB_ID)), ["client:pickupChanged"]);
+});
+
+test("priorities: what needs acting on now is high", () => {
+  assert.equal(priorityFor({ to: "driver", type: "jobAssigned" }), "high");
+  assert.equal(priorityFor({ to: "client", type: "driverArrived" }), "high");
+  assert.equal(priorityFor({ to: "client", type: "invoiceOverdue" }), "high");
+  assert.equal(priorityFor({ to: "client", type: "invoiceReady" }), "normal");
+  assert.equal(priorityFor({ to: "client", type: "contractSigned" }), "normal");
+  assert.equal(priorityFor({ to: "client", type: "jobCancelled",
+    priority: "normal" }), "normal");
+  const booking = jobCreatedMessages({ ...base, status: "pendingConfirmation" },
+      JOB_ID, "Thandi");
+  assert.deepEqual(booking.map(priorityFor), ["high", "normal"]);
 });
 
 test("a client booking asks admins to confirm and tells the client", () => {
@@ -101,9 +176,15 @@ test("check-ins tell the client who is coming, then that they arrived", () => {
 
 test("collection, receiving and completion reach the client", () => {
   const started = { ...base, status: "inProgress", driverId: "drv-1" };
-  const collected = { ...started, status: "collected" };
-  assert.deepEqual(types(jobUpdatedMessages(started, collected, JOB_ID)),
-      ["client:pickupConfirmed"]);
+  const collected = { ...started, status: "collected",
+    scannedUnitIds: ["u1", "u2"], notCollectedUnitIds: ["u3"],
+    recipientName: "Thandi" };
+  const signed = jobUpdatedMessages(started, collected, JOB_ID);
+  assert.deepEqual(types(signed),
+      ["client:pickupConfirmed", "admins:pickupConfirmed"]);
+  assert.match(signed[0].body, /^2 items collected/);
+  assert.match(signed[1].body,
+      /^2 items collected · 1 not there · signed by Thandi\./);
   const stored = { ...collected, status: "completed" };
   assert.deepEqual(types(jobUpdatedMessages(collected, stored, JOB_ID)),
       ["client:unitsReceived", "admins:jobCompleted"]);
@@ -166,6 +247,9 @@ test("routes open a screen each role can see", () => {
   assert.equal(routeFor("driver", job), "/driver/jobs/j1");
   assert.equal(routeFor("client", job), "/client/orders/j1");
   assert.equal(routeFor("client", { entityType: "job" }), "/client/orders");
+  assert.equal(
+    routeFor("client", { ...job, type: "contractToSign" }),
+    "/client/orders/j1/contract");
   assert.equal(routeFor("admin", job), "/admin/jobs?job=j1");
   assert.equal(routeFor("admin", { entityType: "job" }), "/admin/jobs");
   assert.equal(routeFor("client", { entityType: "invoice", entityId: "i" }),
@@ -173,6 +257,8 @@ test("routes open a screen each role can see", () => {
   assert.equal(routeFor("admin", { entityType: "client", entityId: "c1" }),
       "/admin/clients/c1");
   assert.equal(routeFor("driver", {}), "/driver/notifications");
+  assert.equal(routeFor("driver", { entityType: "schedule" }), "/driver/jobs");
+  assert.equal(routeFor("admin", { entityType: "clients" }), "/admin/clients");
 });
 
 test("email follows the client's preferences and app defaults", () => {

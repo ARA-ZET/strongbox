@@ -53,6 +53,8 @@ dependencies:
   crypto: ^3.0.7
   camera: ^0.12.2
   google_sign_in: ^7.2.0
+  flutter_local_notifications: ^23.0.4
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

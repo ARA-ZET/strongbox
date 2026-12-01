@@ -13,9 +13,9 @@ import '../../../core/widgets/app_navigation_bar.dart';
 import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../notifications/providers/notification_providers.dart';
 import '../providers/client_providers.dart';
 import 'new_order_button.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 
 class _Tab {
   const _Tab(this.label, this.icon, this.selectedIcon, this.route,
@@ -166,15 +166,9 @@ class NotificationBell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unread = ref.watch(unreadNotificationCountProvider);
     return IconButton(
       tooltip: 'Notifications',
-      icon: Badge(
-        isLabelVisible: unread > 0,
-        label: Text('$unread'),
-        child: const Icon(Icons.notifications_outlined,
-            color: AppColors.navyDeep),
-      ),
+      icon: const NotificationBellIcon(),
       onPressed: () => context.push('/client/notifications'),
     );
   }

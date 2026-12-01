@@ -58,16 +58,35 @@ service cloud.firestore {
         (before.status == 'inProgress' && after.status == 'collected' &&
           before.type == 'pickup' &&
           after.clientSignatureUrl is string &&
+          after.get('clientSignedAt', null) != null &&
+          after.get('driverSignatureUrl', null) is string &&
           after.scannedUnitIds.size() > 0 &&
           after.scannedUnitIds
             .concat(after.get('notCollectedUnitIds', []))
-            .hasAll(after.storageUnitIds)) ||
+            .hasAll(after.storageUnitIds) &&
+          // Every collected box photographed (scanned first, then shot).
+          after.get('photographedUnitIds', []).hasAll(after.scannedUnitIds)) ||
         (before.status == 'inProgress' && after.status == 'completed' &&
           before.type != 'pickup' &&
           after.clientSignatureUrl is string &&
           after.handedOverUnitIds.hasAll(after.storageUnitIds)) ||
         (before.status == 'collected' && after.status == 'completed' &&
           after.receivedUnitIds.hasAll(after.scannedUnitIds));
+    }
+
+    // A signature the client made on their own phone (the signContract
+    // function) stays theirs; a driver only ever records one made on the
+    // driver's phone.
+    function clientSignatureKept(before, after) {
+      return (before.get('clientSignedOn', null) == 'clientPhone' &&
+          after.get('clientSignedOn', null) == 'clientPhone' &&
+          after.get('clientSignatureUrl', null) ==
+            before.get('clientSignatureUrl', null) &&
+          after.get('clientSignedAt', null) ==
+            before.get('clientSignedAt', null)) ||
+        (before.get('clientSignedOn', null) != 'clientPhone' &&
+          (after.get('clientSignedOn', null) == null ||
+            after.get('clientSignedOn', null) == 'driverPhone'));
     }
 
     // ---- Users ---------------------------------------------------------
@@ -185,7 +204,8 @@ service cloud.firestore {
       // from the client. Admins create ops jobs and confirm bookings.
       allow create: if isAdmin();
       // Drivers work their own dispatched jobs: check-ins, scans, photos,
-      // sign-off and receiving — in that order (driverStep). They can't
+      // the contract (sent to the client's phone, or signed on theirs, and
+      // countersigned), sign-off and receiving — in that order (driverStep). They can't
       // reassign, re-price, reschedule or confirm a job, change its
       // manifest, or touch one ops hasn't confirmed or that was cancelled
       // (clients cancel via the cancelOrder function).
@@ -196,9 +216,13 @@ service cloud.firestore {
             'status', 'departedAt', 'arrivedAt', 'collectedAt', 'completedAt',
             'scannedUnitIds', 'receivedUnitIds', 'handedOverUnitIds',
             'notCollectedUnitIds',
-            'photoIds', 'clientSignatureUrl', 'clientConfirmMethod',
+            'photoIds', 'photographedUnitIds',
+            'clientSignatureUrl', 'clientConfirmMethod', 'clientSignedAt',
+            'clientSignedOn', 'contractSentAt',
+            'driverSignatureUrl', 'driverSignedAt', 'driverSignerName',
             'recipientName', 'driverNotes', 'updatedAt']) &&
-          driverStep(resource.data, request.resource.data));
+          driverStep(resource.data, request.resource.data) &&
+          clientSignatureKept(resource.data, request.resource.data));
       allow delete: if false;
     }
 

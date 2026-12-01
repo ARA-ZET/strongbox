@@ -3,6 +3,7 @@ import 'package:strong_box/core/enums/app_enums.dart';
 import 'package:strong_box/core/models/invoice.dart';
 import 'package:strong_box/core/models/job.dart';
 import 'package:strong_box/core/models/storage_unit.dart';
+import 'package:strong_box/features/billing/utils/invoice_status.dart';
 import 'package:strong_box/features/client/utils/client_orders.dart';
 
 const _t = 'strongbox-default';
@@ -43,6 +44,17 @@ StorageUnit _unit(
 );
 
 void main() {
+  test('My Storage holds what is with us; the rest lives on orders', () {
+    expect(
+      [for (final s in StorageStatus.values) if (s.isInMyStorage) s],
+      [
+        StorageStatus.inTransit,
+        StorageStatus.inStorage,
+        StorageStatus.pendingDelivery,
+      ],
+    );
+  });
+
   group('orders', () {
     test('active soonest first, past newest first', () {
       final jobs = [
@@ -170,6 +182,126 @@ void main() {
           now: _now,
         ),
         isEmpty,
+      );
+    });
+  });
+
+  test('a contract sent to the phone is the first to-do, in place of the '
+      'driver at the door', () {
+    final atDoor = _job('p1',
+            status: JobStatus.inProgress,
+            units: ['u1'],
+            departedAt: _now,
+            arrivedAt: _now,
+            driverName: 'Sipho')
+        .copyWith(scannedUnitIds: const ['u1'], contractSentAt: _now);
+    final todos = clientTodos(
+      jobs: [atDoor],
+      units: [_unit('u1', status: StorageStatus.inTransit)],
+      invoices: const [],
+      now: _now,
+    );
+    expect(todos.map((t) => t.kind), [TodoKind.signContract]);
+    expect(todos.single.title, 'Sign your storage contract');
+    expect(todos.single.route, '/client/orders/p1/contract');
+    expect(todos.single.urgent, isTrue);
+    expect(orderNextStep(atDoor), contains('Sign your storage contract'));
+    // Signed: back to the driver at the door.
+    final signed = atDoor.copyWith(clientSignedAt: _now);
+    expect(signed.contractAwaitingClient, isFalse);
+    expect(
+      clientTodos(jobs: [signed], units: const [], invoices: const [],
+              now: _now)
+          .map((t) => t.kind),
+      [TodoKind.live],
+    );
+    // A cancelled job never asks for a signature.
+    expect(atDoor.copyWith(status: JobStatus.cancelled).contractAwaitingClient,
+        isFalse);
+  });
+
+  group('invoices on orders', () {
+    Invoice invoice(String id,
+            {PaymentStatus status = PaymentStatus.open,
+            DateTime? due,
+            DateTime? paidAt,
+            String? paidBy,
+            String? note}) =>
+        Invoice(
+          id: id,
+          tenantId: _t,
+          clientId: 'c1',
+          reference: 'INV-$id',
+          amount: 100,
+          status: status,
+          dueAt: due,
+          paidAt: paidAt,
+          paidBy: paidBy,
+          paymentNote: note,
+        );
+
+    test('statuses read Unpaid, Overdue, Paid, Void', () {
+      String label(Invoice i) => invoiceStatus(i, _now).label;
+      expect(label(invoice('a', due: DateTime(2026, 11, 20))), 'Unpaid');
+      expect(invoiceStatus(invoice('a', due: DateTime(2026, 11, 20)), _now)
+          .chip, 'open');
+      expect(label(invoice('b', due: DateTime(2026, 11, 1))), 'Overdue');
+      expect(invoiceStatus(invoice('b', due: DateTime(2026, 11, 1)), _now)
+          .chip, 'pastDue');
+      expect(label(invoice('c', status: PaymentStatus.paid)), 'Paid');
+      expect(label(invoice('d', status: PaymentStatus.voided)), 'Void');
+    });
+
+    test("an order's invoice is the one its sign-off raised", () {
+      final invoices = [
+        invoice('c1_2026-11-01'),
+        invoice('c1_2026-11-05_p1'),
+        invoice('c1_2026-11-06'),
+      ];
+      // Stamped on the job…
+      expect(
+          invoiceForOrder(
+                  _job('p9').copyWith(invoicedIn: 'c1_2026-11-06'), invoices)
+              ?.id,
+          'c1_2026-11-06');
+      // …or, before pickups were stamped, by the id it ends in.
+      expect(invoiceForOrder(_job('p1'), invoices)?.id, 'c1_2026-11-05_p1');
+      expect(invoiceForOrder(_job('p2'), invoices), isNull);
+    });
+
+    test('receipts: paid invoices, latest payment first; how it was paid',
+        () {
+      final receipts = receiptsFrom([
+        invoice('old', status: PaymentStatus.paid,
+            paidAt: DateTime(2026, 10, 1), note: 'FNB 1 Oct'),
+        invoice('open'),
+        invoice('new', status: PaymentStatus.paid,
+            paidAt: DateTime(2026, 11, 2), paidBy: 'paystack'),
+        invoice('void', status: PaymentStatus.voided),
+      ]);
+      expect(receipts.map((i) => i.id), ['new', 'old']);
+      expect(paymentMethodLabel(receipts[0]), 'Paid online');
+      expect(paymentMethodLabel(receipts[1]), 'FNB 1 Oct');
+      expect(paymentMethodLabel(invoice('x', status: PaymentStatus.paid)),
+          'EFT');
+    });
+
+    test('the latest order is the newest pickup or delivery, cancelled '
+        'and supply drop-offs aside', () {
+      Job placed(String id, DateTime at,
+              {JobType type = JobType.pickup,
+              JobStatus status = JobStatus.completed}) =>
+          _job(id, type: type, status: status).copyWith(createdAt: at);
+      expect(latestOrder(const []), isNull);
+      expect(
+        latestOrder([
+          placed('old', DateTime(2026, 10, 1)),
+          placed('new', DateTime(2026, 11, 1), type: JobType.delivery),
+          placed('drop', DateTime(2026, 11, 3), type: JobType.supplyDrop),
+          placed('gone', DateTime(2026, 11, 4),
+              status: JobStatus.cancelled),
+        ])?.id,
+        'new',
       );
     });
   });

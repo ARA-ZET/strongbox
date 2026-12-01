@@ -4,6 +4,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../constants/contact_info.dart';
 import '../enums/app_enums.dart';
+import '../utils/phone.dart';
 import '../utils/timestamp_converter.dart';
 import 'value_objects.dart';
 
@@ -76,14 +77,8 @@ class BusinessSettings with _$BusinessSettings {
     return '${hours.start}–${hours.end}';
   }
 
-  /// `tel:` target for [contactPhone]: digits only, with a South African
-  /// trunk 0 folded into +27 (`+27 071 …` and `071 …` both → `+2771…`).
-  String get phoneUri {
-    var digits = contactPhone.replaceAll(RegExp(r'[^\d+]'), '');
-    if (digits.startsWith('+270')) digits = '+27${digits.substring(4)}';
-    if (digits.startsWith('0')) digits = '+27${digits.substring(1)}';
-    return 'tel:$digits';
-  }
+  /// `tel:` target for [contactPhone] ([telUri]).
+  String get phoneUri => telUri(contactPhone) ?? 'tel:';
 
   String get emailUri => 'mailto:$contactEmail';
 }

@@ -24,3 +24,13 @@ screen icon match the site's:
 (cd web && npm ci)            # once — rasterises with web's `sharp`
 node packages/brand/build.mjs
 ```
+
+## Notification icons
+
+`notification-icon.svg` is the same carton as a **white silhouette** (lid, side, the two
+halves of the taped front). Android and Chrome tint notification icons and use only their
+shape, so it is one colour on transparent. `build.mjs` turns it into:
+
+- `app/android/app/src/main/res/drawable/ic_notification.xml` — the Android status-bar icon
+  (vector drawable; named by every push, `functions/src/push.js`, and the manifest default)
+- `app/web/icons/badge-96.png` — the web push badge (Android Chrome's status bar)

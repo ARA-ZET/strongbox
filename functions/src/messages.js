@@ -7,7 +7,7 @@
  * index.js resolves `to` into a recipient uid and writes it to
  * `notifications/{id}` in the app's AppNotification shape.
  */
-const { NOTIFY, TIME_ZONE, APP_URL } = require("./constants");
+const { NOTIFY, PRIORITY, TIME_ZONE, APP_URL } = require("./constants");
 const { jobRef, publicRef } = require("./references");
 
 const WINDOW_LABEL = {
@@ -70,6 +70,47 @@ function kind(job) {
   return job.type === "delivery" ? "delivery" : "pickup";
 }
 
+/** Milliseconds of a Firestore timestamp / Date, or null. */
+function millis(value) {
+  const date = toDate(value);
+  return date ? date.getTime() : null;
+}
+
+/**
+ * Types that need the reader to act or to know now — the app shows them
+ * as "Action needed" (pinned on the home screen, red bell). A draft can
+ * set its own `priority` instead (e.g. an urgent issue, a booking to
+ * confirm, a client's own cancellation confirmed back to them).
+ */
+const HIGH_PRIORITY = new Set([
+  NOTIFY.jobAssigned,
+  NOTIFY.jobCancelled,
+  NOTIFY.jobRescheduled,
+  NOTIFY.jobReassigned,
+  NOTIFY.pickupChanged,
+  NOTIFY.contractToSign,
+  NOTIFY.driverArrived,
+  NOTIFY.bookingDeclined,
+  NOTIFY.invoiceOverdue,
+]);
+
+/**
+ * How loudly the app shows [draft]: "high" (action needed) or "normal".
+ * @param {{type: string, to?: string, priority?: string}} draft
+ * @return {string}
+ */
+function priorityFor(draft) {
+  if (draft.priority === PRIORITY.high || draft.priority === PRIORITY.normal) {
+    return draft.priority;
+  }
+  // The driver must countersign once the client has signed on their phone;
+  // the client's own copy is just for their records.
+  if (draft.type === NOTIFY.contractSigned) {
+    return draft.to === "driver" ? PRIORITY.high : PRIORITY.normal;
+  }
+  return HIGH_PRIORITY.has(draft.type) ? PRIORITY.high : PRIORITY.normal;
+}
+
 /** Whether a Firestore timestamp field went from unset to set. */
 function newlySet(before, after, field) {
   return !before[field] && !!after[field];
@@ -124,6 +165,7 @@ function jobCreatedMessages(job, jobId, clientName) {
     return [{
       to: "admins",
       type: adminType,
+      priority: PRIORITY.high,
       title: `New ${kind(job)} to confirm — ${ref}`,
       body: `${who}${itemCount(job)} · ${jobWhen(job)}` +
         (extras ? ` · ${extras}` : ""),
@@ -151,11 +193,15 @@ function jobCreatedMessages(job, jobId, clientName) {
   }];
 }
 
+/** Statuses in which a date change is news to the client and driver. */
+const RESCHEDULABLE = new Set(["scheduled", "assigned", "inProgress"]);
+
 /**
- * Messages for a job update: confirmed or declined, driver (re)assigned,
- * on the way, arrived, collected, received into storage, completed or
- * cancelled. Unit statuses are settled by the app in the same transaction
- * as the job (JobRepository) — this only notifies.
+ * Messages for a job update: confirmed or declined, driver (re)assigned or
+ * taken off, rescheduled, contract sent / signed, on the way, arrived,
+ * collected, received into storage, completed or cancelled. Unit statuses
+ * are settled by the app in the same transaction as the job
+ * (JobRepository) — this only notifies.
  * @param {object} before
  * @param {object} after
  * @param {string} jobId
@@ -173,6 +219,20 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
   if (after.driverId && after.driverId !== before.driverId && !closed) {
     out.push(assignedMessage(after, jobId));
   }
+  // The driver who had it is taken off (given to someone else or
+  // unassigned) — so it doesn't sit on their list.
+  if (before.driverId && after.driverId !== before.driverId && !closed) {
+    out.push({
+      to: "driver",
+      userId: before.driverId,
+      type: NOTIFY.jobReassigned,
+      title: `${capitalise(kind(after))} ${ref} taken off your list`,
+      body: `${jobWhen(after)} · ${place(after)} — it's been given to ` +
+        "another driver.",
+      entityType: "job",
+      entityId: jobId,
+    });
+  }
 
   const client = (fields) => ({
     to: "client",
@@ -180,6 +240,68 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
     entityId: jobId,
     ...fields,
   });
+
+  // Ops moved the date or the time window of a job that is on.
+  const moved = (millis(before.scheduledDate) !== millis(after.scheduledDate) ||
+      before.timeWindow !== after.timeWindow) && after.scheduledDate &&
+    before.status === after.status && RESCHEDULABLE.has(after.status);
+  if (moved && !pairedSupply) {
+    out.push(client({
+      type: NOTIFY.jobRescheduled,
+      title: `Your ${kind(after)} has moved`,
+      body: `${capitalise(kind(after))} ${ref} is now ${jobWhen(after)}. ` +
+        "Contact us if that doesn't suit you.",
+    }));
+  }
+  if (moved && after.driverId && after.driverId === before.driverId) {
+    out.push({
+      to: "driver",
+      userId: after.driverId,
+      type: NOTIFY.jobRescheduled,
+      title: `${capitalise(kind(after))} ${ref} moved to ${jobWhen(after)}`,
+      body: [place(after),
+        type === "supplyDrop" ? "supplies" : what].filter(Boolean).join(" · "),
+      entityType: "job",
+      entityId: jobId,
+    });
+  }
+
+  // The pickup contract: the driver sent it to the client's phone, then
+  // the client signed it there — the driver countersigns and finishes.
+  if (newlySet(before, after, "contractSentAt") &&
+      after.status === "inProgress" && !after.clientSignedAt) {
+    out.push(client({
+      type: NOTIFY.contractToSign,
+      title: "Please sign your storage contract",
+      body: `Your driver has sent the contract for ${ref} to your phone. ` +
+        "Check the items and sign it in the app.",
+    }));
+  }
+  // The items changed at the door after it was sent or signed (amendPickup
+  // resets it): the client signs the new list.
+  if ((before.contractSentAt || before.clientSignedAt) &&
+      !after.contractSentAt && !after.clientSignedAt &&
+      after.status === "inProgress") {
+    out.push(client({
+      type: NOTIFY.pickupChanged,
+      title: "Your pickup list changed",
+      body: `The items on ${ref} were updated, so your contract was reset. ` +
+        "Your driver will go through the new list with you to sign again.",
+    }));
+  }
+  if (newlySet(before, after, "clientSignedAt") &&
+      after.clientSignedOn === "clientPhone" && after.driverId) {
+    out.push({
+      to: "driver",
+      userId: after.driverId,
+      type: NOTIFY.contractSigned,
+      title: "The client has signed",
+      body: `${after.clientName || "The client"} signed the contract for ` +
+        `${ref}. Countersign and finish the sign-off.`,
+      entityType: "job",
+      entityId: jobId,
+    });
+  }
 
   // Driver check-ins — the client sees who is coming and their E-ID.
   if (newlySet(before, after, "departedAt") && after.status === "inProgress") {
@@ -227,6 +349,7 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
     if (!pairedSupply) {
       out.push(client({
         type: NOTIFY.jobCancelled,
+        priority: PRIORITY.normal, // they did it themselves
         title: `Your ${kind(after)} is cancelled`,
         body: `${capitalise(kind(after))} ${ref} (${jobWhen(after)}) is ` +
           "cancelled, as you asked." +
@@ -256,7 +379,7 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
       title: `Your ${kind(after)} is confirmed`,
       body: `${capitalise(kind(after))} ${ref} is booked for ` +
         `${jobWhen(after)}.` +
-        (type === "pickup" ? " Print your labels from My Storage while " +
+        (type === "pickup" ? " Print your labels from the order while " +
           "you pack." : ""),
     }));
     return out;
@@ -275,14 +398,29 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
   }
 
   switch (after.status) {
-    case "collected":
+    case "collected": {
+      const collected = (after.scannedUnitIds || []).length;
+      const missing = (after.notCollectedUnitIds || []).length;
+      const got = `${collected} ${collected === 1 ? "item" : "items"}`;
       out.push(client({
         type: NOTIFY.pickupConfirmed,
         title: "Your items are collected",
-        body: `${capitalise(what)} collected and on the way to secure ` +
+        body: `${capitalise(got)} collected and on the way to secure ` +
           `storage (${ref}).`,
       }));
+      out.push({
+        to: "admins",
+        type: NOTIFY.pickupConfirmed,
+        title: `Pickup ${ref} signed for`,
+        body: [`${capitalise(got)} collected`,
+          missing > 0 ? `${missing} not there` : "",
+          after.recipientName ? `signed by ${after.recipientName}` : "",
+        ].filter(Boolean).join(" · ") + ". On its way to the facility.",
+        entityType: "job",
+        entityId: jobId,
+      });
       break;
+    }
     case "completed":
       out.push(client(type === "pickup" ? {
         type: NOTIFY.unitsReceived,
@@ -344,6 +482,7 @@ function routeFor(role, n) {
         return id ? `/admin/jobs?job=${encodeURIComponent(id)}` : "/admin/jobs";
       }
       if (n.entityType === "client" && id) return `/admin/clients/${id}`;
+      if (n.entityType === "clients") return "/admin/clients";
       if (n.entityType === "unit" && id) return `/admin/inventory/${id}`;
       if (n.entityType === "qr") return "/admin/qr";
       if (n.entityType === "settings") return "/admin/settings";
@@ -351,8 +490,13 @@ function routeFor(role, n) {
       return "/admin/notifications";
     case "driver":
       if (n.entityType === "job" && id) return `/driver/jobs/${id}`;
+      if (n.entityType === "schedule") return "/driver/jobs";
       return "/driver/notifications";
     default:
+      // Straight to the contract: the driver is waiting at the door.
+      if (n.type === NOTIFY.contractToSign && id) {
+        return `/client/orders/${id}/contract`;
+      }
       if (n.entityType === "job") {
         return id ? `/client/orders/${id}` : "/client/orders";
       }
@@ -372,6 +516,8 @@ const EMAIL_PREF = {
   [NOTIFY.bookingReceived]: "bookingUpdatesEmail",
   [NOTIFY.bookingConfirmed]: "bookingUpdatesEmail",
   [NOTIFY.bookingDeclined]: "bookingUpdatesEmail",
+  [NOTIFY.jobRescheduled]: "bookingUpdatesEmail",
+  [NOTIFY.jobReminder]: "bookingUpdatesEmail",
   [NOTIFY.jobStarted]: "pickupStartedEmail",
   [NOTIFY.driverEnRoute]: "pickupStartedEmail",
   [NOTIFY.unitsReceived]: "deliveryCompletedEmail",
@@ -380,6 +526,7 @@ const EMAIL_PREF = {
   [NOTIFY.deliveryCompleted]: "deliveryCompletedEmail",
   [NOTIFY.invoiceReady]: "invoiceReadyEmail",
   [NOTIFY.invoicePaid]: "invoiceReadyEmail",
+  [NOTIFY.invoiceOverdue]: "invoiceReadyEmail",
   [NOTIFY.storageThreshold]: "storageThresholdEmail",
 };
 const EMAIL_PREF_DEFAULTS = {
@@ -445,7 +592,7 @@ function welcomeEmail(client) {
       "Your account is ready. Book a pickup and we'll collect your boxes, " +
         "store them securely and bring them back whenever you ask.",
       "You pay per box or item each month, only for what we're storing — " +
-        "no contract and no minimum term.",
+        "no minimum term, cancel any time.",
     ],
     cta: "Go to your account",
     url: `${APP_URL}/client/dashboard`,
@@ -454,6 +601,7 @@ function welcomeEmail(client) {
 
 module.exports = {
   sastDay,
+  priorityFor,
   jobReference,
   staffRef,
   jobWhen,

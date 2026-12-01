@@ -14,9 +14,10 @@ import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../providers/notification_providers.dart';
 
-/// The signed-in user's notifications as a card list (doc 22): unread rows
-/// tinted, newest first, "Mark all read" in the header. Tapping a row marks
-/// it read and opens its [AppNotification.route].
+/// The signed-in user's notifications as a card list (doc 22): unread
+/// "Action needed" ones first (amber edge), then newest first with unread
+/// rows tinted; "Mark all read" in the header. Tapping a row marks it read
+/// and opens its [AppNotification.route].
 ///
 /// [limit] caps the rows shown (e.g. a "Recent" preview); null shows all.
 class NotificationInbox extends ConsumerWidget {
@@ -82,7 +83,12 @@ class NotificationInbox extends ConsumerWidget {
                       'team will appear here.',
                 );
               }
-              final shown = limit == null ? list : list.take(limit!);
+              bool urgent(AppNotification n) => n.isImportant && !n.isRead;
+              final ordered = [
+                ...list.where(urgent),
+                ...list.where((n) => !urgent(n)),
+              ];
+              final shown = limit == null ? ordered : ordered.take(limit!);
               return Column(
                 children: [
                   for (final n in shown) _NotificationTile(notification: n),
@@ -118,10 +124,19 @@ class _NotificationTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tt = Theme.of(context).textTheme;
     final n = notification;
-    final (icon, fg, bg) = _style(n.type);
+    final (icon, fg, bg) = notificationStyle(n.type);
+    final urgent = n.isImportant && !n.isRead;
 
     return Material(
-      color: n.isRead ? AppColors.surface : AppColors.skyTint,
+      color: urgent
+          ? AppColors.statusPastDueBg
+          : n.isRead
+              ? AppColors.surface
+              : AppColors.skyTint,
+      shape: urgent
+          ? const Border(
+              left: BorderSide(color: AppColors.statusPastDue, width: 4))
+          : null,
       child: InkWell(
         onTap: () {
           ref
@@ -129,7 +144,9 @@ class _NotificationTile extends ConsumerWidget {
               .markRead(n)
               .catchError((_) {});
           final route = n.route;
-          if (route != null && route.startsWith('/')) context.go(route);
+          if (route != null && route.startsWith('/')) {
+            openNotificationRoute(context, route);
+          }
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -148,6 +165,10 @@ class _NotificationTile extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (urgent) ...[
+                      const ActionNeededPill(),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
                     Text(
                       n.title,
                       style: tt.bodyMedium?.copyWith(
@@ -181,8 +202,9 @@ class _NotificationTile extends ConsumerWidget {
                   height: 8,
                   margin: const EdgeInsets.only(
                       left: AppSpacing.sm, top: AppSpacing.xs),
-                  decoration: const BoxDecoration(
-                      color: AppColors.accent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                      color: urgent ? AppColors.statusError : AppColors.accent,
+                      shape: BoxShape.circle),
                 ),
             ],
           ),
@@ -190,66 +212,121 @@ class _NotificationTile extends ConsumerWidget {
       ),
     );
   }
-
-  static (IconData, Color, Color) _style(NotificationType type) =>
-      switch (type) {
-        NotificationType.jobCompleted ||
-        NotificationType.bookingConfirmed ||
-        NotificationType.unitsReceived ||
-        NotificationType.suppliesDelivered ||
-        NotificationType.pickupConfirmed ||
-        NotificationType.deliveryCompleted ||
-        NotificationType.invoicePaid =>
-          (
-            Icons.check_circle_outline,
-            AppColors.statusSuccess,
-            AppColors.statusSuccessBg
-          ),
-        NotificationType.jobCancelled ||
-        NotificationType.bookingDeclined =>
-          (
-            Icons.cancel_outlined,
-            AppColors.statusError,
-            AppColors.statusErrorBg
-          ),
-        NotificationType.issueReported => (
-            Icons.report_problem_outlined,
-            AppColors.statusWarning,
-            AppColors.statusWarningBg
-          ),
-        NotificationType.invoiceReady => (
-            Icons.receipt_long_outlined,
-            AppColors.accentDeep,
-            AppColors.surfaceContainer
-          ),
-        NotificationType.qrUnlinkedAlert => (
-            Icons.qr_code_2,
-            AppColors.accentDeep,
-            AppColors.surfaceContainer
-          ),
-        NotificationType.directMessage => (
-            Icons.chat_bubble_outline,
-            AppColors.accentDeep,
-            AppColors.surfaceContainer
-          ),
-        NotificationType.bookingReceived ||
-        NotificationType.jobScheduled ||
-        NotificationType.jobAssigned ||
-        NotificationType.jobStarted ||
-        NotificationType.driverEnRoute ||
-        NotificationType.driverArrived ||
-        NotificationType.deliveryRequested =>
-          (
-            Icons.local_shipping_outlined,
-            AppColors.accentDeep,
-            AppColors.surfaceContainer
-          ),
-        NotificationType.storageThreshold ||
-        NotificationType.systemAlert =>
-          (
-            Icons.notifications_outlined,
-            AppColors.textSecondary,
-            AppColors.surfaceContainer
-          ),
-      };
 }
+
+/// Opens a notification's [route]: pages that cover the tabs (a driver's
+/// job, a client's contract) are pushed so back returns here; tab pages
+/// are gone to.
+void openNotificationRoute(BuildContext context, String route) {
+  final covers = RegExp(r'^/driver/jobs/[^/?]+').hasMatch(route) ||
+      RegExp(r'^/client/orders/[^/?]+/contract').hasMatch(route);
+  if (covers) {
+    context.push(route);
+  } else {
+    context.go(route);
+  }
+}
+
+/// The small amber "Action needed" label on important notifications.
+class ActionNeededPill extends StatelessWidget {
+  const ActionNeededPill({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm, vertical: 2),
+        decoration: const BoxDecoration(
+          color: AppColors.statusPastDue,
+          borderRadius: AppRadius.pill,
+        ),
+        child: Text(
+          'Action needed',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: AppColors.onAccent, fontWeight: FontWeight.w600),
+        ),
+      );
+}
+
+/// Icon, icon colour and well colour for a notification of [type].
+(IconData, Color, Color) notificationStyle(NotificationType type) =>
+    switch (type) {
+      NotificationType.jobCompleted ||
+      NotificationType.bookingConfirmed ||
+      NotificationType.unitsReceived ||
+      NotificationType.suppliesDelivered ||
+      NotificationType.pickupConfirmed ||
+      NotificationType.deliveryCompleted ||
+      NotificationType.invoicePaid ||
+      NotificationType.paymentReceived ||
+      NotificationType.contractSigned =>
+        (
+          Icons.check_circle_outline,
+          AppColors.statusSuccess,
+          AppColors.statusSuccessBg
+        ),
+      NotificationType.jobCancelled ||
+      NotificationType.bookingDeclined ||
+      NotificationType.invoiceOverdue =>
+        (
+          Icons.cancel_outlined,
+          AppColors.statusError,
+          AppColors.statusErrorBg
+        ),
+      NotificationType.issueReported ||
+      NotificationType.jobRescheduled ||
+      NotificationType.pickupChanged =>
+        (
+          Icons.report_problem_outlined,
+          AppColors.statusWarning,
+          AppColors.statusWarningBg
+        ),
+      NotificationType.contractToSign => (
+          Icons.draw_outlined,
+          AppColors.accentDeep,
+          AppColors.skyTint
+        ),
+      NotificationType.jobReminder => (
+          Icons.alarm_outlined,
+          AppColors.accentDeep,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.jobReassigned => (
+          Icons.swap_horiz,
+          AppColors.textSecondary,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.invoiceReady => (
+          Icons.receipt_long_outlined,
+          AppColors.accentDeep,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.qrUnlinkedAlert => (
+          Icons.qr_code_2,
+          AppColors.accentDeep,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.directMessage => (
+          Icons.chat_bubble_outline,
+          AppColors.accentDeep,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.bookingReceived ||
+      NotificationType.jobScheduled ||
+      NotificationType.jobAssigned ||
+      NotificationType.jobStarted ||
+      NotificationType.driverEnRoute ||
+      NotificationType.driverArrived ||
+      NotificationType.deliveryRequested =>
+        (
+          Icons.local_shipping_outlined,
+          AppColors.accentDeep,
+          AppColors.surfaceContainer
+        ),
+      NotificationType.storageThreshold ||
+      NotificationType.systemAlert =>
+        (
+          Icons.notifications_outlined,
+          AppColors.textSecondary,
+          AppColors.surfaceContainer
+        ),
+    };

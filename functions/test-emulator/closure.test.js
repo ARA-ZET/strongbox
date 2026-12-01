@@ -231,8 +231,8 @@ test("after five years the remaining records are purged", async () => {
   assert.equal(job.clientSignatureUrl, null);
   assert.equal(job.recipientName, null);
   assert.equal((await get("photos/p1")).storagePath, "");
-  assert.deepEqual(deleted.sort(), [`${TENANT}/jobs/j1/`,
-    `${TENANT}/storageUnits/u1/`]);
+  assert.deepEqual(deleted.sort(), [`${TENANT}/documents/client-1/`,
+    `${TENANT}/jobs/j1/`, `${TENANT}/storageUnits/u1/`]);
   assert.equal((await get("invoices/client-1_2026-10")).amount, 449);
 });
 

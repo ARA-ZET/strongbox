@@ -289,7 +289,7 @@ final myClosureBlockersProvider =
 );
 
 typedef MyClosureBlockersRef = AutoDisposeProviderRef<List<ClosureBlocker>>;
-String _$filteredMyUnitsHash() => r'1ca35fbb27198afa90540923e523038ea8610dab';
+String _$filteredMyUnitsHash() => r'bb9395a2ee3c6e6366996a3c3b31ebee5d65b8ec';
 
 /// Units after search + status filter. [status] is a [StorageStatus] name
 /// or 'all' — it comes from the URL (/client/storage?status=inStorage) so
@@ -1227,6 +1227,24 @@ final orderCancellationProvider =
 );
 
 typedef _$OrderCancellation = AsyncNotifier<void>;
+String _$contractSigningHash() => r'd9027a584af23600f260babc0e42739f7a2855ae';
+
+/// The client signs their pickup's storage contract on their own phone.
+///
+/// Copied from [ContractSigning].
+@ProviderFor(ContractSigning)
+final contractSigningProvider =
+    AsyncNotifierProvider<ContractSigning, void>.internal(
+  ContractSigning.new,
+  name: r'contractSigningProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$contractSigningHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef _$ContractSigning = AsyncNotifier<void>;
 String _$deliveryRequestHash() => r'ce9894d221c39a44ee405153343179b5308e22ea';
 
 /// See also [DeliveryRequest].

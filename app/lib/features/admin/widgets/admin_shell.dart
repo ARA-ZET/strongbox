@@ -9,6 +9,7 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'quick_scan_drawer.dart';
 import 'view_as.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 
 /// Navigation entry shared between sidebar, bottom nav and the More drawer.
 class _NavItem {
@@ -379,7 +380,8 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-/// Notification bell with a red unread dot.
+/// Notification bell: unread count, red and ringing when something needs
+/// acting on.
 class _BellButton extends StatelessWidget {
   const _BellButton({required this.onPressed});
 
@@ -387,26 +389,10 @@ class _BellButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        IconButton(
-          icon: const Icon(Icons.notifications_outlined,
-              color: AppColors.textSecondary),
-          onPressed: onPressed,
-        ),
-        Positioned(
-          right: 10,
-          top: 10,
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: AppColors.statusError,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-      ],
+    return IconButton(
+      tooltip: 'Notifications',
+      icon: const NotificationBellIcon(color: AppColors.textSecondary),
+      onPressed: onPressed,
     );
   }
 }

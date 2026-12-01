@@ -43,7 +43,9 @@ String orderNextStep(Job job) => switch (job.status) {
   JobStatus.scheduled => 'Confirmed — a driver will be assigned.',
   JobStatus.assigned => 'Confirmed — your driver is booked.',
   JobStatus.inProgress =>
-    job.arrivedAt != null
+    job.contractAwaitingClient
+        ? 'Sign your storage contract — your driver is waiting.'
+        : job.arrivedAt != null
         ? 'Your driver has arrived.'
         : job.departedAt != null
         ? 'Your driver is on the way.'
@@ -111,6 +113,21 @@ List<Job> pastOrders(List<Job> jobs) =>
 
 DateTime _finishedAt(Job job) =>
     job.completedAt ?? job.scheduledDate ?? job.createdAt ?? DateTime(0);
+
+/// The client's latest pickup or delivery — the one placed most recently,
+/// cancelled ones aside — or null when there is none. Supply drop-offs go
+/// with their pickup.
+Job? latestOrder(List<Job> jobs) {
+  DateTime placed(Job job) =>
+      job.createdAt ?? job.scheduledDate ?? DateTime(0);
+  Job? latest;
+  for (final job in jobs) {
+    if (job.type == JobType.supplyDrop || job.isDeleted) continue;
+    if (job.status == JobStatus.cancelled) continue;
+    if (latest == null || placed(job).isAfter(placed(latest))) latest = job;
+  }
+  return latest;
+}
 
 /// One step on an order's timeline.
 class OrderStep {
@@ -183,7 +200,7 @@ List<OrderStep> orderSteps(Job job) {
 
 // ------------------------------------------------------------------ to-dos
 
-enum TodoKind { live, invoice, packing }
+enum TodoKind { signContract, live, invoice, packing }
 
 /// Something the client should know about or do now — dashboard "To do".
 class ClientTodo {
@@ -202,7 +219,8 @@ class ClientTodo {
   final bool urgent;
 }
 
-/// Most pressing first: a driver at the door, money owed, boxes to pack.
+/// Most pressing first: a contract the driver is waiting on, a driver at
+/// the door, money owed, boxes to pack.
 List<ClientTodo> clientTodos({
   required List<Job> jobs,
   required List<StorageUnit> units,
@@ -217,6 +235,18 @@ List<ClientTodo> clientTodos({
     final driver = job.driverName?.isNotEmpty == true
         ? job.driverName!
         : 'Your driver';
+    if (job.contractAwaitingClient) {
+      todos.add(
+        ClientTodo(
+          kind: TodoKind.signContract,
+          title: 'Sign your storage contract',
+          detail: '$driver sent it to your phone — check your items and sign.',
+          route: '/client/orders/${job.id}/contract',
+          urgent: true,
+        ),
+      );
+      continue;
+    }
     todos.add(
       ClientTodo(
         kind: TodoKind.live,

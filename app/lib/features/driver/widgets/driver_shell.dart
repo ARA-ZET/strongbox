@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_navigation_bar.dart';
-import '../../notifications/providers/notification_providers.dart';
 import '../providers/shift_providers.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 
 /// A bottom-nav tab: a shell branch, or Scan (opens the camera full screen).
 class _Tab {
@@ -85,15 +85,9 @@ class DriverNotificationBell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unread = ref.watch(unreadNotificationCountProvider);
     return IconButton(
       tooltip: 'Notifications',
-      icon: Badge(
-        isLabelVisible: unread > 0,
-        label: Text('$unread'),
-        child:
-            const Icon(Icons.notifications_outlined, color: AppColors.navyDeep),
-      ),
+      icon: const NotificationBellIcon(),
       onPressed: () => context.push('/driver/notifications'),
     );
   }

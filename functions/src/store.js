@@ -9,6 +9,7 @@ const { HttpsError } = require("firebase-functions/v2/https");
 const { COL, NOTIFY, AUDIT, SYSTEM_ACTOR } = require("./constants");
 const billing = require("./billing");
 const messages = require("./messages");
+const reminders = require("./reminders");
 
 /** gRPC status codes surfaced by Firestore writes. */
 const NOT_FOUND = 5;
@@ -86,16 +87,26 @@ function createStore(db) {
     };
   }
 
-  /** An AppNotification doc. [userId] null = broadcast to the tenant's admins. */
+  /**
+   * An AppNotification doc. [userId] null = broadcast to the tenant's
+   * admins. Its priority comes from messages.priorityFor().
+   */
   function notificationData(tenantId, message, userId) {
     return {
       tenantId,
       type: message.type,
+      priority: messages.priorityFor({
+        ...message,
+        to: message.to || (userId ? undefined : "admins"),
+      }),
       title: message.title,
       body: message.body,
       userId: userId || null,
       entityType: message.entityType || null,
       entityId: message.entityId || null,
+      // Its email goes out separately, with the document attached
+      // (src/filing.js) — onNotificationCreated doesn't send a second.
+      ...(message.emailSeparately ? { emailSeparately: true } : {}),
       isRead: false,
       isDeleted: false,
       createdAt: FieldValue.serverTimestamp(),
@@ -134,6 +145,20 @@ function createStore(db) {
       count++;
     }
     if (count > 0) await batch.commit();
+  }
+
+  /**
+   * Writes one draft as a notification with a fixed [id], once — for
+   * scheduled runs that may repeat (reminders, overdue notices). Resolves
+   * `to: "client"` via [clientId]; returns whether it was new.
+   */
+  async function deliverOnce(tenantId, draft, id, clientId) {
+    let userId = null;
+    if (draft.to === "client") userId = await clientUserId(clientId);
+    if (draft.to === "driver") userId = draft.userId;
+    if (draft.to !== "admins" && !userId) return false;
+    return createOnce(db.collection(COL.notifications).doc(id),
+        notificationData(tenantId, draft, userId));
   }
 
   /** Creates a doc with a fixed id, treating "already exists" as done. */
@@ -238,8 +263,11 @@ function createStore(db) {
         });
       }
       // Stamp each billed job so its once-off charges are never billed
-      // twice (a job can have several lines).
-      for (const jobId of new Set(built.charges.map((c) => c.jobId))) {
+      // twice (a job can have several lines) — and the pickup just signed
+      // for, so its order shows the invoice it started.
+      const stamped = new Set(built.charges.map((c) => c.jobId));
+      if (job && job.id) stamped.add(job.id);
+      for (const jobId of stamped) {
         txn.update(db.collection(COL.jobs).doc(jobId), {
           invoicedIn: id,
           updatedAt: stamp,
@@ -280,6 +308,7 @@ function createStore(db) {
                 `reference ${built.reference}.`,
               entityType: "invoice",
               entityId: id,
+              emailSeparately: true, // with the PDF: onInvoiceCreated
             }, client.primaryUserId));
       }
       return built;
@@ -383,9 +412,31 @@ function createStore(db) {
     const open = await db.collection(COL.invoices)
         .where("status", "==", "open")
         .get();
+    const today = reminders.sastDayBounds(now).key;
+    const newlyOverdue = new Map(); // tenantId → { count, total }
     for (const doc of open.docs) {
       const dueAt = doc.get("dueAt");
       if (dueAt && dueAt.toDate() < now) clientIds.add(doc.get("clientId"));
+      // Due in two days, or overdue: tell the client — once each.
+      const notice = reminders.invoiceNotice(doc.data(), doc.id, now);
+      if (!notice) continue;
+      try {
+        const fresh = await deliverOnce(doc.get("tenantId"), notice.draft,
+            `invoice-${notice.kind}-${doc.id}`, doc.get("clientId"));
+        if (fresh && notice.kind === "overdue") {
+          const tally = newlyOverdue.get(doc.get("tenantId")) ||
+            { count: 0, total: 0 };
+          tally.count++;
+          tally.total += Number(doc.get("amount")) || 0;
+          newlyOverdue.set(doc.get("tenantId"), tally);
+        }
+      } catch (error) {
+        logger.error("Invoice notice failed", { invoiceId: doc.id, error });
+      }
+    }
+    for (const [tenantId, { count, total }] of newlyOverdue) {
+      await deliverOnce(tenantId, reminders.overdueSummary(count, total),
+          `invoices-overdue-${tenantId}-${today}`);
     }
     const pastDue = await db.collection(COL.clients)
         .where("subscriptionStatus", "==", "pastDue")
@@ -401,16 +452,57 @@ function createStore(db) {
     }
   }
 
+  /**
+   * The evening before (dailyReminders): each client with a job tomorrow,
+   * and each driver's run. Fixed ids, so a re-run sends nothing twice.
+   */
+  async function runReminders(now) {
+    const tomorrow = reminders.sastDayBounds(now, 1);
+    // A single-field range — no composite index needed.
+    const snap = await db.collection(COL.jobs)
+        .where("scheduledDate", ">=", Timestamp.fromDate(tomorrow.start))
+        .where("scheduledDate", "<", Timestamp.fromDate(tomorrow.end))
+        .get();
+    const byTenant = new Map();
+    for (const doc of snap.docs) {
+      const list = byTenant.get(doc.get("tenantId")) || [];
+      list.push({ id: doc.id, data: doc.data() });
+      byTenant.set(doc.get("tenantId"), list);
+    }
+    for (const [tenantId, jobs] of byTenant) {
+      const settings = await db.collection(COL.tenants).doc(tenantId).get();
+      const hours = settings.exists ? settings.data() : {};
+      for (const { id, data } of jobs) {
+        // A paired supply drop-off is the pickup's first visit: both remind.
+        const draft = reminders.clientReminder(data, id, hours);
+        if (!draft) continue;
+        try {
+          await deliverOnce(tenantId, draft,
+              `reminder-${id}-${tomorrow.key}`, data.clientId);
+        } catch (error) {
+          logger.error("Client reminder failed", { jobId: id, error });
+        }
+      }
+      for (const draft of reminders.driverRuns(jobs, hours)) {
+        await deliverOnce(tenantId, draft,
+            `reminder-driver-${draft.userId}-${tomorrow.key}`);
+      }
+    }
+  }
+
   return {
     auditEvent,
     notificationData,
+    clientUserId,
     createOnce,
     deliver,
+    deliverOnce,
     recomputeBillingStatus,
     issueDueInvoice,
     issueCollectionInvoice,
     runDailyInvoices,
     runBillingSweep,
+    runReminders,
   };
 }
 

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/enums/app_enums.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/invoice.dart';
 import '../../../core/models/job.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/providers/business_settings_provider.dart';
@@ -23,6 +24,9 @@ import '../../../core/widgets/label_print_dialog.dart';
 import '../../../core/widgets/mobile_page.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/storage_image.dart';
+import '../../billing/utils/invoice_status.dart';
+import '../../billing/widgets/invoice_documents.dart';
+import '../../billing/widgets/pay_online.dart';
 import '../../orders/providers/pickup_amend_providers.dart';
 import '../../orders/widgets/pickup_items_dialogs.dart';
 import '../providers/client_providers.dart';
@@ -91,27 +95,32 @@ class ClientOrderDetailScreen extends ConsumerWidget {
           ]);
         }
 
+        final invoice = invoiceForOrder(
+            job, ref.watch(myInvoicesProvider).valueOrNull ?? const []);
         final linked = job.linkedJobId == null
             ? null
             : ref.watch(myOrderProvider(job.linkedJobId!));
+        final contents = job.type == JobType.supplyDrop
+            ? _SuppliesCard(job: job)
+            : _ItemsCard(job: job);
         final left = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _ProgressCard(job: job),
             const SizedBox(height: AppSpacing.lg),
-            if (job.type == JobType.supplyDrop)
-              _SuppliesCard(job: job)
-            else
-              _ItemsCard(job: job),
+            contents,
           ],
         );
-        final right = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _DetailsCard(job: job),
-            if (job.onceOffZar > 0) ...[
+        // Contract, charges, the paired order and cancelling: after the
+        // essentials.
+        final more = [
+            if (job.type == JobType.pickup && job.clientSignedAt != null) ...[
               const SizedBox(height: AppSpacing.lg),
-              _ChargesCard(job: job),
+              _ContractCard(job: job),
+            ],
+            if (job.onceOffZar > 0 || invoice != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _InvoiceCard(job: job, invoice: invoice),
             ],
             if (job.linkedJobId != null) ...[
               const SizedBox(height: AppSpacing.lg),
@@ -121,7 +130,10 @@ class ClientOrderDetailScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.lg),
               _CancelOrderCard(job: job),
             ],
-          ],
+        ];
+        final right = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [_DetailsCard(job: job), ...more],
         );
 
         return page('Order ${jobRef(job)}', [
@@ -146,6 +158,10 @@ class ClientOrderDetailScreen extends ConsumerWidget {
                 style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.lg),
+              if (job.contractAwaitingClient) ...[
+                _SignContractCard(job: job),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               if (desktop)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,9 +172,14 @@ class ClientOrderDetailScreen extends ConsumerWidget {
                   ],
                 )
               else ...[
-                left,
+                // Phone: when, where and who first — what a client opens
+                // the order for — then what to pack, then the timeline.
+                _DetailsCard(job: job),
                 const SizedBox(height: AppSpacing.lg),
-                right,
+                contents,
+                const SizedBox(height: AppSpacing.lg),
+                _ProgressCard(job: job),
+                ...more,
               ],
               const SizedBox(height: AppSpacing.lg),
               const ContactUsCard(dense: true),
@@ -425,6 +446,7 @@ class _ItemsCard extends ConsumerWidget {
             for (final unit in units)
               _UnitRow(
                 unit: unit,
+                orderId: job.id,
                 packing: packing,
                 job: canAmend && unit.status == StorageStatus.pendingPickup
                     ? job
@@ -462,9 +484,17 @@ class _ItemsCard extends ConsumerWidget {
 }
 
 class _UnitRow extends ConsumerWidget {
-  const _UnitRow({required this.unit, required this.packing, this.job});
+  const _UnitRow({
+    required this.unit,
+    required this.orderId,
+    required this.packing,
+    this.job,
+  });
 
   final StorageUnit unit;
+
+  /// The order this row is on; the item opens under it.
+  final String orderId;
   final bool packing;
 
   /// The pickup this item can still be changed on; null when it can't.
@@ -485,7 +515,7 @@ class _UnitRow extends ConsumerWidget {
 
     return InkWell(
       borderRadius: AppRadius.sm,
-      onTap: () => context.go('/client/storage/${unit.id}'),
+      onTap: () => context.go('/client/orders/$orderId/items/${unit.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
@@ -532,7 +562,9 @@ class _UnitRow extends ConsumerWidget {
                 ],
               ),
             ),
-            StatusChip(status: unit.status.name),
+            // While packing every item is awaiting pickup — the photo hint
+            // says more than the chip would.
+            if (hint == null) StatusChip(status: unit.status.name),
             if (job == null)
               const Icon(Icons.chevron_right, color: AppColors.textHint)
             else
@@ -689,53 +721,241 @@ class _Info extends StatelessWidget {
   }
 }
 
-class _ChargesCard extends StatelessWidget {
-  const _ChargesCard({required this.job});
+// --------------------------------------------------------------- contract
+
+/// The driver sent the pickup's contract to this phone and is waiting: the
+/// one thing to do now, so it sits above everything else.
+class _SignContractCard extends StatelessWidget {
+  const _SignContractCard({required this.job});
 
   final Job job;
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    // The lines the invoice shows (collection and return delivery
-    // separately); older jobs only list their supplies.
-    final itemised = job.itemisedCharges;
-    return _Card(
-      title: 'Once-off charges',
+    final driver = job.driverName?.isNotEmpty == true
+        ? job.driverName!
+        : 'Your driver';
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.statusPastDueBg,
+        borderRadius: AppRadius.md,
+        border: Border.all(
+            color: AppColors.statusPastDue.withValues(alpha: 0.35)),
+      ),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (itemised.isNotEmpty)
-            for (final line in itemised)
-              _Line(label: line.label, value: formatZar(line.amountZar))
-          else
-            for (final line in job.supplies)
-              _Line(
-                label: '${line.label} × ${line.qty}',
-                value: formatZar(line.unitZar * line.qty),
-              ),
-          const Divider(height: AppSpacing.lg),
-          _Line(
-            label: 'Total once-off',
-            value: formatZar(job.onceOffZar),
-            bold: true,
+          Row(
+            children: [
+              const Icon(Icons.draw_outlined, color: AppColors.statusPastDue),
+              const SizedBox(width: AppSpacing.sm),
+              Text('ACTION NEEDED',
+                  style: tt.labelSmall?.copyWith(
+                      color: AppColors.statusPastDue,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5)),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
+          Text('Sign your storage contract', style: tt.titleMedium),
+          const SizedBox(height: 2),
           Text(
-            job.invoicedIn != null
-                ? 'Billed on your ${invoiceMonthLabel(job.invoicedIn!)} '
-                      'invoice.'
-                : itemised.isNotEmpty
-                ? 'Billed on your next invoice once the job is done.'
-                : 'Includes transport (the collection and your return '
-                      'delivery) and any packing help. Billed '
-                      'on your next monthly invoice once the job is done.',
+            '$driver sent it to your phone. Check the items they collected '
+            'and the monthly price, then sign. They countersign to finish '
+            'the pickup.',
+            style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm + 4),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () =>
+                  context.push('/client/orders/${job.id}/contract'),
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('Review and sign'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who signed the pickup's contract, when, and (once filed) its PDF.
+class _ContractCard extends ConsumerWidget {
+  const _ContractCard({required this.job});
+
+  final Job job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tt = Theme.of(context).textTheme;
+    final clientAt = job.clientSignedAt!;
+    final driverAt = job.driverSignedAt;
+    final client = job.recipientName?.isNotEmpty == true
+        ? job.recipientName!
+        : 'You';
+    final where = job.clientSignedOn == SignedOn.clientPhone
+        ? 'on your phone'
+        : 'on the driver\'s phone';
+    return _Card(
+      title: 'Storage contract',
+      action: StatusChip(
+        status: driverAt != null ? 'completed' : 'pending',
+        label: driverAt != null ? 'Signed' : 'Awaiting driver',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Info(
+            icon: Icons.draw_outlined,
+            label: 'Signed by $client',
+            value: '${_time.format(clientAt)} · $where',
+          ),
+          _Info(
+            icon: Icons.verified_user_outlined,
+            label: 'Countersigned for StrongBox',
+            value: driverAt == null
+                ? 'Your driver countersigns next.'
+                : '${job.driverSignerName ?? job.driverName ?? 'Driver'}'
+                      ' · ${_time.format(driverAt)}',
+          ),
+          if (job.contractPath?.isNotEmpty == true) ...[
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => openDocument(context, ref, job.contractPath!),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: const Text('Contract PDF'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          Text(
+            job.contractPath != null
+                ? 'A copy was emailed to you.'
+                : driverAt != null
+                ? 'Your signed copy is being prepared and will be emailed '
+                      'to you.'
+                : 'You\'ll get a signed copy by email once your driver '
+                      'countersigns.',
             style: tt.bodySmall,
           ),
         ],
       ),
     );
   }
+}
+
+/// What the order costs and where it's billed: its once-off charges and,
+/// once signed for, the invoice it started — status, Pay now, the PDF and
+/// (once paid) the receipt.
+class _InvoiceCard extends ConsumerWidget {
+  const _InvoiceCard({required this.job, required this.invoice});
+
+  final Job job;
+  final Invoice? invoice;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tt = Theme.of(context).textTheme;
+    // The lines the invoice shows (collection and return delivery
+    // separately); older jobs only list their supplies.
+    final itemised = job.itemisedCharges;
+    final invoice = this.invoice;
+    final client = ref.watch(currentClientProvider).valueOrNull;
+    final now = DateTime.now();
+    final status = invoice == null ? null : invoiceStatus(invoice, now);
+    return _Card(
+      title: invoice == null ? 'Once-off charges' : 'Invoice',
+      action: status == null
+          ? null
+          : StatusChip(status: status.chip, label: status.label),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (invoice != null) ...[
+            _Line(
+              label: invoice.reference,
+              value: formatZarExact(invoice.amount),
+              bold: true,
+            ),
+            Text(_invoiceNote(invoice, now),
+                style: tt.bodySmall?.copyWith(
+                    color: invoice.isOverdue(now)
+                        ? AppColors.statusError
+                        : AppColors.textSecondary)),
+            if (invoice.isOpen && invoice.amount > 0) ...[
+              const SizedBox(height: AppSpacing.sm + 4),
+              PayNowButton(invoice: invoice),
+            ],
+            if (client != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              InvoiceDocumentButtons(invoice: invoice, client: client),
+            ],
+            if (job.onceOffZar > 0) ...[
+              const Divider(height: AppSpacing.lg),
+              Text('Once-off charges on it', style: tt.titleSmall),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+          ],
+          if (job.onceOffZar > 0 && itemised.isNotEmpty)
+            for (final line in itemised)
+              _Line(label: line.label, value: formatZar(line.amountZar))
+          else if (job.onceOffZar > 0)
+            for (final line in job.supplies)
+              _Line(
+                label: '${line.label} × ${line.qty}',
+                value: formatZar(line.unitZar * line.qty),
+              ),
+          if (job.onceOffZar > 0) ...[
+            const Divider(height: AppSpacing.lg),
+            _Line(
+              label: 'Total once-off',
+              value: formatZar(job.onceOffZar),
+              bold: invoice == null,
+            ),
+          ],
+          if (invoice == null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              job.invoicedIn != null
+                  ? 'Billed — the invoice is on your Billing page.'
+                  : job.type == JobType.pickup
+                  ? 'On your first invoice, issued when you sign for the '
+                        'pickup and emailed to you.'
+                  : itemised.isNotEmpty
+                  ? 'Billed on your next invoice once the job is done.'
+                  : 'Includes transport (the collection and your return '
+                        'delivery) and any packing help. Billed '
+                        'on your next monthly invoice once the job is done.',
+              style: tt.bodySmall,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _invoiceNote(Invoice invoice, DateTime now) =>
+      switch (invoice.status) {
+        PaymentStatus.paid => [
+          if (invoice.paidAt != null) 'Paid ${_day.format(invoice.paidAt!)}',
+          paymentMethodLabel(invoice),
+          if (invoice.receiptNumber != null)
+            'receipt ${invoice.receiptNumber}',
+        ].join(' · '),
+        PaymentStatus.voided => invoice.voidReason?.isNotEmpty == true
+            ? 'Voided — ${invoice.voidReason}'
+            : 'Voided — nothing to pay.',
+        PaymentStatus.uncollectible => 'Written off — contact us.',
+        PaymentStatus.open => invoice.dueAt == null
+            ? 'Pay online or by EFT quoting the reference.'
+            : '${invoice.isOverdue(now) ? 'Overdue since' : 'Due'} '
+                  '${_day.format(invoice.dueAt!)} · pay online or by EFT '
+                  'quoting the reference.',
+      };
 }
 
 class _Line extends StatelessWidget {

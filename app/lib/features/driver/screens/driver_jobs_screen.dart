@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/enums/app_enums.dart';
@@ -14,6 +15,8 @@ import '../../admin/providers/clients_providers.dart';
 import '../providers/driver_jobs_providers.dart';
 import '../utils/job_address.dart';
 import '../widgets/driver_shell.dart';
+import '../../notifications/widgets/important_alerts.dart';
+import '../../notifications/widgets/push_permission_banner.dart';
 
 /// Driver's daily job list. Design: driver_portal_jobs/screen.png.
 class DriverJobsScreen extends ConsumerStatefulWidget {
@@ -50,6 +53,8 @@ class _DriverJobsScreenState extends ConsumerState<DriverJobsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ImportantAlerts(inboxRoute: '/driver/notifications'),
+          const PushPermissionBanner(onHome: true),
           SegmentedTabs<bool>(
             segments: const [(true, 'Today'), (false, 'Upcoming')],
             selected: _today,
@@ -63,17 +68,18 @@ class _DriverJobsScreenState extends ConsumerState<DriverJobsScreen> {
                     letterSpacing: 0.5,
                     color: AppColors.statusError)),
             const SizedBox(height: 8),
-            _buildList(overdue, clientNames, textTheme),
+            _buildList(overdue, clientNames, textTheme, showDate: true),
             const SizedBox(height: 16),
           ],
-          _buildList(jobs, clientNames, textTheme),
+          _buildList(jobs, clientNames, textTheme, showDate: !_today),
         ],
       ),
     );
   }
 
   Widget _buildList(
-      List<Job> jobs, Map<String, String> clientNames, TextTheme tt) {
+      List<Job> jobs, Map<String, String> clientNames, TextTheme tt,
+      {bool showDate = false}) {
     if (jobs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
@@ -98,7 +104,8 @@ class _DriverJobsScreenState extends ConsumerState<DriverJobsScreen> {
         _JobCard(
           job: job,
           stopNumber: index + 1,
-          clientName: clientNames[job.clientId] ?? 'Client',
+          clientName: jobClientName(job, clientNames),
+          showDate: showDate,
         ),
     ]);
   }
@@ -109,11 +116,15 @@ class _JobCard extends ConsumerWidget {
     required this.job,
     required this.stopNumber,
     required this.clientName,
+    this.showDate = false,
   });
 
   final Job job;
   final int stopNumber;
   final String clientName;
+
+  /// Upcoming and overdue jobs say which day; today's say which stop.
+  final bool showDate;
 
   Future<void> _openMaps(String query) async {
     final uri = Uri.parse(
@@ -124,8 +135,10 @@ class _JobCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tt = Theme.of(context).textTheme;
-    final pickup = job.type == JobType.pickup;
+    final delivery = job.type == JobType.delivery;
+    final supplyRun = job.type == JobType.supplyDrop;
     final inProgress = job.status == JobStatus.inProgress;
+    final settings = ref.watch(businessSettingsProvider);
 
     final address = jobAddressLine(job);
 
@@ -155,28 +168,34 @@ class _JobCard extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: pickup
-                        ? AppColors.skyTint
-                        : AppColors.statusSuccessBg,
+                    color: delivery
+                        ? AppColors.statusSuccessBg
+                        : AppColors.skyTint,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    job.type.label,
+                    supplyRun ? 'Supplies drop-off' : job.type.label,
                     style: tt.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: pickup
-                          ? AppColors.accentDeep
-                          : AppColors.statusSuccess,
+                      color: delivery
+                          ? AppColors.statusSuccess
+                          : AppColors.accentDeep,
                     ),
                   ),
                 ),
                 const Spacer(),
+                // Bookings are for a window, not a time of day.
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(job.scheduledDate == null ? '' : DateFormat('hh:mm a').format(job.scheduledDate!),
+                    Text(settings.windowRange(job.timeWindow),
                         style: tt.titleMedium),
-                    Text('Stop #$stopNumber', style: tt.bodySmall),
+                    Text(
+                        showDate && job.scheduledDate != null
+                            ? '${job.timeWindow.title} · '
+                                '${DateFormat('EEE d MMM').format(job.scheduledDate!)}'
+                            : '${job.timeWindow.title} · Stop #$stopNumber',
+                        style: tt.bodySmall),
                   ],
                 ),
               ],
@@ -210,7 +229,12 @@ class _JobCard extends ConsumerWidget {
                 const Icon(Icons.inventory_2_outlined,
                     size: 18, color: AppColors.navy),
                 const SizedBox(width: 6),
-                Text('${job.storageUnitIds.length} Units', style: tt.bodyMedium),
+                Text(
+                    supplyRun
+                        ? '${job.supplyItemCount} supplies'
+                        : '${job.expectedUnitIds.length} '
+                            '${job.expectedUnitIds.length == 1 ? 'item' : 'items'}',
+                    style: tt.bodyMedium),
                 const Spacer(),
                 _DriverStatusChip(status: job.status),
               ],
@@ -254,7 +278,9 @@ class _DriverStatusChip extends StatelessWidget {
       JobStatus.collected => ('Collected — to facility', AppColors.statusWarning),
       JobStatus.completed => ('Completed', AppColors.statusSuccess),
       JobStatus.cancelled => ('Cancelled', AppColors.statusError),
-      JobStatus.assigned => ('Assigned', AppColors.textSecondary),
+      JobStatus.assigned ||
+      JobStatus.scheduled =>
+        ('Ready to start', AppColors.textSecondary),
       _ => ('Pending', AppColors.textSecondary),
     };
 

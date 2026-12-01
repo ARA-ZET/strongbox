@@ -50,6 +50,10 @@ mixin _$StorageUnit {
   /// Condition the driver recorded at collection.
   UnitCondition? get condition => throw _privateConstructorUsedError;
 
+  /// Added by the driver at the door: it has a code but no printed label
+  /// until the facility prints one, so it's photographed without a scan.
+  bool get labelPending => throw _privateConstructorUsedError;
+
   /// Size in cm (`length`, `width`, `height`) of an item priced by its
   /// volume — the client's own items and anything measured at the door.
   Map<String, int>? get dimensionsCm => throw _privateConstructorUsedError;
@@ -95,6 +99,7 @@ abstract class $StorageUnitCopyWith<$Res> {
       String? jobId,
       String? warehouseLocationId,
       UnitCondition? condition,
+      bool labelPending,
       Map<String, int>? dimensionsCm,
       double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
@@ -135,6 +140,7 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
     Object? jobId = freezed,
     Object? warehouseLocationId = freezed,
     Object? condition = freezed,
+    Object? labelPending = null,
     Object? dimensionsCm = freezed,
     Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
@@ -216,6 +222,10 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
           ? _value.condition
           : condition // ignore: cast_nullable_to_non_nullable
               as UnitCondition?,
+      labelPending: null == labelPending
+          ? _value.labelPending
+          : labelPending // ignore: cast_nullable_to_non_nullable
+              as bool,
       dimensionsCm: freezed == dimensionsCm
           ? _value.dimensionsCm
           : dimensionsCm // ignore: cast_nullable_to_non_nullable
@@ -275,6 +285,7 @@ abstract class _$$StorageUnitImplCopyWith<$Res>
       String? jobId,
       String? warehouseLocationId,
       UnitCondition? condition,
+      bool labelPending,
       Map<String, int>? dimensionsCm,
       double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
@@ -313,6 +324,7 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
     Object? jobId = freezed,
     Object? warehouseLocationId = freezed,
     Object? condition = freezed,
+    Object? labelPending = null,
     Object? dimensionsCm = freezed,
     Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
@@ -394,6 +406,10 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
           ? _value.condition
           : condition // ignore: cast_nullable_to_non_nullable
               as UnitCondition?,
+      labelPending: null == labelPending
+          ? _value.labelPending
+          : labelPending // ignore: cast_nullable_to_non_nullable
+              as bool,
       dimensionsCm: freezed == dimensionsCm
           ? _value._dimensionsCm
           : dimensionsCm // ignore: cast_nullable_to_non_nullable
@@ -448,6 +464,7 @@ class _$StorageUnitImpl implements _StorageUnit {
       this.jobId,
       this.warehouseLocationId,
       this.condition,
+      this.labelPending = false,
       final Map<String, int>? dimensionsCm,
       this.volumeM3,
       @NullableTimestampConverter() this.receivedAt,
@@ -529,6 +546,12 @@ class _$StorageUnitImpl implements _StorageUnit {
   @override
   final UnitCondition? condition;
 
+  /// Added by the driver at the door: it has a code but no printed label
+  /// until the facility prints one, so it's photographed without a scan.
+  @override
+  @JsonKey()
+  final bool labelPending;
+
   /// Size in cm (`length`, `width`, `height`) of an item priced by its
   /// volume — the client's own items and anything measured at the door.
   final Map<String, int>? _dimensionsCm;
@@ -564,7 +587,7 @@ class _$StorageUnitImpl implements _StorageUnit {
 
   @override
   String toString() {
-    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, dimensionsCm: $dimensionsCm, volumeM3: $volumeM3, receivedAt: $receivedAt, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, labelPending: $labelPending, dimensionsCm: $dimensionsCm, volumeM3: $volumeM3, receivedAt: $receivedAt, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -600,6 +623,8 @@ class _$StorageUnitImpl implements _StorageUnit {
                 other.warehouseLocationId == warehouseLocationId) &&
             (identical(other.condition, condition) ||
                 other.condition == condition) &&
+            (identical(other.labelPending, labelPending) ||
+                other.labelPending == labelPending) &&
             const DeepCollectionEquality()
                 .equals(other._dimensionsCm, _dimensionsCm) &&
             (identical(other.volumeM3, volumeM3) ||
@@ -638,6 +663,7 @@ class _$StorageUnitImpl implements _StorageUnit {
         jobId,
         warehouseLocationId,
         condition,
+        labelPending,
         const DeepCollectionEquality().hash(_dimensionsCm),
         volumeM3,
         receivedAt,
@@ -681,6 +707,7 @@ abstract class _StorageUnit implements StorageUnit {
           final String? jobId,
           final String? warehouseLocationId,
           final UnitCondition? condition,
+          final bool labelPending,
           final Map<String, int>? dimensionsCm,
           final double? volumeM3,
           @NullableTimestampConverter() final DateTime? receivedAt,
@@ -740,6 +767,11 @@ abstract class _StorageUnit implements StorageUnit {
 
   /// Condition the driver recorded at collection.
   UnitCondition? get condition;
+  @override
+
+  /// Added by the driver at the door: it has a code but no printed label
+  /// until the facility prints one, so it's photographed without a scan.
+  bool get labelPending;
   @override
 
   /// Size in cm (`length`, `width`, `height`) of an item priced by its
