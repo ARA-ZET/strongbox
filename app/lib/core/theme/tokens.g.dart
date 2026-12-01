@@ -25,6 +25,7 @@ class DesignTokens {
   static const Color onNavy = Color(0xFFDCE9FA);
   static const Color onNavyVariant = Color(0xFF9FB8DA);
   static const Color border = Color(0xFFC3D2E6);
+  static const Color borderStrong = Color(0x400A1A33);
   static const Color overlay = Color(0x800A1A33);
   static const Color cardShadow = Color(0x0A0A1A33);
   static const Color cardShadowStrong = Color(0x140A1A33);
@@ -58,6 +59,8 @@ class DesignTokens {
   static const double fontLabel = 14.0;
   static const double fontBody = 14.0;
   static const double fontCaption = 12.0;
+  static const double fontButton = 15.0;
+  static const double fontBar = 17.0;
 
   // Phone widths (< 600px).
   static const double fontDisplayCompact = 24.0;
@@ -66,4 +69,6 @@ class DesignTokens {
   static const double fontLabelCompact = 14.0;
   static const double fontBodyCompact = 14.0;
   static const double fontCaptionCompact = 12.0;
+  static const double fontButtonCompact = 15.0;
+  static const double fontBarCompact = 17.0;
 }

@@ -360,8 +360,6 @@ class _TodoCard extends ConsumerWidget {
         color: AppColors.surface,
         borderRadius: AppRadius.md,
         boxShadow: AppShadow.card,
-        border: const Border(
-            left: BorderSide(color: AppColors.accent, width: 4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,7 +534,11 @@ class _StatCards extends ConsumerWidget {
       ),
       card(
         label: 'Balance due',
-        value: formatZarExact(balance.due),
+        // Whole Rand like the tile beside it ("R0", not "R0.00"); cents
+        // only when there are some.
+        value: balance.due % 1 == 0
+            ? formatZar(balance.due)
+            : formatZarExact(balance.due),
         caption: balance.overdue
             ? 'Overdue — please pay'
             : balance.due > 0 && balance.nextDue != null

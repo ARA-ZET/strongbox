@@ -799,7 +799,7 @@ class _BusinessSectionState extends ConsumerState<_BusinessSection>
                 _field(
                   _phone,
                   'Contact phone',
-                  hint: '+27 071 909 0839',
+                  hint: '071 909 0839',
                   keyboardType: TextInputType.phone,
                   validator: _required,
                 ),

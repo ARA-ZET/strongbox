@@ -97,10 +97,9 @@ class _AlertCard extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(width: 5, color: AppColors.statusPastDue),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.sm + 4,
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.md,
                       AppSpacing.sm + 4, AppSpacing.sm, AppSpacing.xs),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

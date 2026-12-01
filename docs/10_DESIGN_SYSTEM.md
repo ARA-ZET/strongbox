@@ -57,7 +57,9 @@ Font: **Inter** via `google_fonts`. Load once in `app_theme.dart`.
 | display | 28px | 24px | Bold (700) | Page headlines (`displaySmall`) |
 | headline | 22px | 18px | Bold (700) | Section / card titles (`headlineSmall`) |
 | title | 16px | 16px | SemiBold (600) | Card and list titles (`titleMedium`) |
-| label | 14px | 14px | Medium (500) | Table headers, chips, buttons (`labelLarge`) |
+| label | 14px | 14px | Medium (500) | Table headers, chips, field labels (`labelLarge`) |
+| button | 15px | 15px | SemiBold (600) | Every button label — filled, outlined, text (token `font.size.button`) |
+| bar | 17px | 17px | SemiBold (600) | Slim page-bar titles: `MobilePage` and every `AppBar` (token `font.size.bar`) |
 | body | 14px | 14px | Regular (400) | Table rows, body text (`bodyMedium`) |
 | caption | 12px | 12px | Regular (400) | Timestamps, hints (`bodySmall`) |
 | overline | 11px | 11px | Medium (500) | ALL CAPS labels (`labelSmall`) |
@@ -66,6 +68,14 @@ Phone sizes come from `font.sizeCompact` in `packages/tokens/tokens.json`; `Resp
 applies them below 600px. Tracking: 0 for text sizes, slightly negative for display and
 headline (Inter). All 15 Material text styles are defined — none fall back to Material's
 larger, wider-tracked defaults.
+
+Figures are proportional: Inter's tabular "1" leaves gaps in static values ("R 1 5 1"). Opt in
+with `FontFeature.tabularFigures()` only for numbers that tick (the shift timer) or line up in
+columns.
+
+**Copy is sentence case** — buttons, headings, field labels, page titles: "Save changes",
+"Create account", "Email address". ALL CAPS only for small overline section labels
+("PERSONAL DETAILS"), never for buttons or chips.
 
 ```dart
 // Usage
@@ -128,31 +138,34 @@ class AppShadow {
 
 ## Buttons
 
-### Primary Button (amber)
-- Background: `AppColors.amber`
-- Text: `AppColors.amberDark`
-- Height: 48px
-- Border radius: 8px
-- Font: 14px SemiBold
-- Loading state: amber `CircularProgressIndicator` replaces label
+One spec for every button, matching the site's `web/components/ui/Button.tsx`. It lives in
+`AppTheme` (button themes), so screens use plain `ElevatedButton` / `OutlinedButton` /
+`TextButton` and only override what differs (e.g. `minimumSize: Size(0, 48)` for an inline
+button — Elevated and Outlined are full-width by default).
 
-### Secondary Button (navy outline)
-- Background: transparent
-- Border: 1.5px `AppColors.navy`
-- Text: `AppColors.navy`
-- Height: 48px
-- Border radius: 8px
+| | Primary (`ElevatedButton`, `PrimaryButton`) | Secondary (`OutlinedButton`, `SecondaryButton`) | Text (`TextButton`) |
+|---|---|---|---|
+| Fill | `AppColors.accent` | none | none |
+| Label | `onAccent`, 15px SemiBold | `navyDeep`, 15px SemiBold | `accentDeep`, 15px SemiBold |
+| Border | — | 1px `borderStrong` (navy-deep 25%); `navyDeep` when pressed/hovered | — |
+| Height | 48px | 48px | 40px |
+| Padding | 20px sides | 20px sides | Material default |
+| Radius | 12px (`AppRadius.md`) | 12px | — |
+| Icon | 20px, 8px gap | 20px, 8px gap | 20px |
 
-### Destructive Button (red)
-- Background: `AppColors.statusError`
-- Text: white
-- Height: 48px
-- Border radius: 8px
+- Destructive: `DestructiveButton` (red fill, white label), same size.
+- A text button that starts a column (an "Add items" link under a list) takes
+  `TextButton.styleFrom(padding: EdgeInsets.zero)` so its icon lines up with the content
+  above, not 12px in.
+- A text button in a card's title row is compact (`shrinkWrap` + `VisualDensity.compact`,
+  no padding) so the title sits where it does on cards without one.
 
-### Ghost Button (text only)
-- No background, no border
-- Text: `AppColors.navy` or `AppColors.amber`
-- Used for inline actions
+## Page bars
+
+`MobilePage` and `AppBarTheme` share one look, so pages with their own `AppBar` (driver job,
+sign-off, report issue) line up with the rest: 52px tall, a 48px back / close button with the
+title straight after it, 17px SemiBold `navyDeep`, mist (`scaffold`) at rest and white once
+content scrolls under it.
 
 ### FAB (floating action)
 - Background: `AppColors.amber`

@@ -907,7 +907,10 @@ class VehicleChoice extends ConsumerWidget {
                               [
                                 if (vehicle.description.isNotEmpty)
                                   vehicle.description,
-                                if (vehicle.capacityM3 > 0)
+                                // The default descriptions already give it
+                                // ("Up to 1 m³") — don't say it twice.
+                                if (vehicle.capacityM3 > 0 &&
+                                    !vehicle.description.contains('m³'))
                                   'up to ${vehicle.capacityM3.toStringAsFixed(vehicle.capacityM3 % 1 == 0 ? 0 : 1)} m³',
                               ].join(' · '),
                               style: tt.bodySmall),
@@ -959,7 +962,22 @@ class QuoteSection extends StatelessWidget {
             children: [
               Expanded(child: Text(title, style: tt.titleMedium)),
               // ignore: use_null_aware_elements — build_runner can't parse `?x` yet.
-              if (trailing != null) trailing!,
+              if (trailing != null)
+                Theme(
+                // A compact, flush-right action, so the title sits where it
+                // does on cards without one.
+                data: Theme.of(context).copyWith(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  textButtonTheme: TextButtonThemeData(
+                    style: Theme.of(context).textButtonTheme.style?.copyWith(
+                          padding: const WidgetStatePropertyAll(
+                              EdgeInsets.zero),
+                        ),
+                  ),
+                ),
+                child: trailing!,
+              ),
             ],
           ),
           if (subtitle != null) ...[

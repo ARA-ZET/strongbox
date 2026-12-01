@@ -41,7 +41,7 @@ class PrimaryButton extends StatelessWidget {
                   Text(label),
                   if (icon != null) ...[
                     const SizedBox(width: 8),
-                    Icon(icon, size: 18),
+                    Icon(icon, size: 20),
                   ],
                 ],
               ),

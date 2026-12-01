@@ -133,10 +133,6 @@ class _NotificationTile extends ConsumerWidget {
           : n.isRead
               ? AppColors.surface
               : AppColors.skyTint,
-      shape: urgent
-          ? const Border(
-              left: BorderSide(color: AppColors.statusPastDue, width: 4))
-          : null,
       child: InkWell(
         onTap: () {
           ref

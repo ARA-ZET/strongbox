@@ -32,12 +32,12 @@ class _DriverReportIssueScreenState
   bool _submitting = false;
 
   static const _categories = [
-    (IssueType.vehicleBreakdown, 'Vehicle Breakdown'),
-    (IssueType.cargoDamage, 'Cargo Damage'),
-    (IssueType.deliveryFailed, 'Delivery Failed'),
-    (IssueType.safetyConcern, 'Safety Concern'),
-    (IssueType.wrongAddress, 'Wrong Address'),
-    (IssueType.clientUnavailable, 'Client Unavailable'),
+    (IssueType.vehicleBreakdown, 'Vehicle breakdown'),
+    (IssueType.cargoDamage, 'Cargo damage'),
+    (IssueType.deliveryFailed, 'Delivery failed'),
+    (IssueType.safetyConcern, 'Safety concern'),
+    (IssueType.wrongAddress, 'Wrong address'),
+    (IssueType.clientUnavailable, 'Client unavailable'),
     (IssueType.other, 'Other'),
   ];
 
@@ -99,7 +99,7 @@ class _DriverReportIssueScreenState
       backgroundColor: AppColors.scaffold,
       appBar: AppBar(
         leading: PageBackButton(onPressed: _leave),
-        title: const Text('Report Issue'),
+        title: const Text('Report an issue'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -114,7 +114,7 @@ class _DriverReportIssueScreenState
             style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 20),
-          Text('Issue Type', style: tt.labelLarge),
+          Text('Issue type', style: tt.labelLarge),
           const SizedBox(height: 8),
           DropdownButtonFormField<IssueType>(
             initialValue: _category,
@@ -126,7 +126,7 @@ class _DriverReportIssueScreenState
             onChanged: (value) => setState(() => _category = value),
           ),
           const SizedBox(height: 16),
-          Text('Description of Issue', style: tt.labelLarge),
+          Text('What happened', style: tt.labelLarge),
           const SizedBox(height: 8),
           TextField(
             controller: _description,
@@ -135,7 +135,7 @@ class _DriverReportIssueScreenState
                 hintText: 'Describe the situation in detail…'),
           ),
           const SizedBox(height: 16),
-          Text('Attach Evidence', style: tt.labelLarge),
+          Text('Photos', style: tt.labelLarge),
           const SizedBox(height: 8),
           PhotoUploadZone(
             photos: _photos,
@@ -161,7 +161,7 @@ class _DriverReportIssueScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Urgent Assistance Required',
+                      Text('Urgent — I need help now',
                           style: tt.bodyMedium
                               ?.copyWith(fontWeight: FontWeight.w700)),
                       Text('Flag this for immediate dispatcher attention',
@@ -190,7 +190,7 @@ class _DriverReportIssueScreenState
                           strokeWidth: 2, color: AppColors.accentDeep),
                     )
                   : const Icon(Icons.send, size: 18),
-              label: const Text('Submit Report'),
+              label: const Text('Submit report'),
             ),
           ),
           const SizedBox(height: 12),

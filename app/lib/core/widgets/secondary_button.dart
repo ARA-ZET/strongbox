@@ -24,7 +24,7 @@ class SecondaryButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 18),
+              Icon(icon, size: 20),
               const SizedBox(width: 8),
             ],
             Text(label),

@@ -217,7 +217,8 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
         large ? collapsedTitle : title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: tt.titleMedium?.copyWith(fontSize: 17),
+        // Same as AppBarTheme, so pages with their own AppBar match.
+        style: Theme.of(context).appBarTheme.titleTextStyle,
       ),
     );
 

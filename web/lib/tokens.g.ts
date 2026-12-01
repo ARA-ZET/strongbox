@@ -21,6 +21,7 @@ export const tokens = {
     "onNavy": "#DCE9FA",
     "onNavyVariant": "#9FB8DA",
     "border": "#C3D2E6",
+    "borderStrong": "#0A1A3340",
     "overlay": "#0A1A3380",
     "cardShadow": "#0A1A330A",
     "cardShadowStrong": "#0A1A3314",
@@ -57,7 +58,9 @@ export const tokens = {
       "title": 16,
       "label": 14,
       "body": 14,
-      "caption": 12
+      "caption": 12,
+      "button": 15,
+      "bar": 17
     },
     "$sizeCompactComment": "Phone widths (< 600px): a tighter scale so page titles, section headings and card titles step down clearly on small screens.",
     "sizeCompact": {
@@ -66,7 +69,9 @@ export const tokens = {
       "title": 16,
       "label": 14,
       "body": 14,
-      "caption": 12
+      "caption": 12,
+      "button": 15,
+      "bar": 17
     },
     "weight": {
       "regular": 400,
@@ -95,6 +100,7 @@ export const cssVariables = `:root {
   --color-on-navy: #DCE9FA;
   --color-on-navy-variant: #9FB8DA;
   --color-border: #C3D2E6;
+  --color-border-strong: rgba(10, 26, 51, 0.251);
   --color-overlay: rgba(10, 26, 51, 0.502);
   --color-card-shadow: rgba(10, 26, 51, 0.039);
   --color-card-shadow-strong: rgba(10, 26, 51, 0.078);
@@ -124,10 +130,14 @@ export const cssVariables = `:root {
   --font-label: 14px;
   --font-body: 14px;
   --font-caption: 12px;
+  --font-button: 15px;
+  --font-bar: 17px;
   --font-display-compact: 24px;
   --font-headline-compact: 18px;
   --font-title-compact: 16px;
   --font-label-compact: 14px;
   --font-body-compact: 14px;
   --font-caption-compact: 12px;
+  --font-button-compact: 15px;
+  --font-bar-compact: 17px;
 }`;

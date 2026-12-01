@@ -78,7 +78,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
       );
 
       final priceList = [
-        Text('Price List', style: tt.headlineSmall),
+        Text('Price list', style: tt.headlineSmall),
         const SizedBox(height: AppSpacing.sm + 4),
         const _PriceListCard(),
         const SizedBox(height: AppSpacing.lg),
@@ -395,7 +395,7 @@ class _MonthlySummary extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Monthly Storage', style: tt.titleMedium),
+          Text('Monthly storage', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

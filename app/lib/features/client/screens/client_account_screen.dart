@@ -144,13 +144,13 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
               child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.notifications_outlined),
-                title: const Text('Notification Settings'),
+                title: const Text('Notification settings'),
                 onTap: () => context.push('/client/notifications'),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             SecondaryButton(
-              label: 'Sign Out',
+              label: 'Sign out',
               icon: Icons.logout,
               onPressed: () =>
                   ref.read(authNotifierProvider.notifier).signOut(),
@@ -173,13 +173,13 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Personal Settings', style: tt.headlineSmall),
+                Text('Personal details', style: tt.headlineSmall),
                 const SizedBox(height: AppSpacing.lg),
                 LayoutBuilder(builder: (context, constraints) {
                   final wide = constraints.maxWidth > 560;
-                  final name = _field('Full Name', _name, tt);
+                  final name = _field('Full name', _name, tt);
                   final email = _lockedField(
-                      'Email Address', user?.email ?? '', tt);
+                      'Email address', user?.email ?? '', tt);
                   if (wide) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,9 +197,9 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                   ]);
                 }),
                 const SizedBox(height: AppSpacing.md),
-                _field('Phone Number', _phone, tt),
+                _field('Phone number', _phone, tt),
                 const SizedBox(height: AppSpacing.md),
-                _field('Default Delivery Address', _address, tt),
+                _field('Default delivery address', _address, tt),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -226,7 +226,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                   strokeWidth: 2,
                                   color: AppColors.accentDeep),
                             )
-                          : const Text('Save Changes'),
+                          : const Text('Save changes'),
                     ),
                   ],
                 ),
@@ -250,7 +250,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                     const Icon(Icons.shield_outlined,
                         color: AppColors.navy),
                     const SizedBox(width: AppSpacing.sm),
-                    Text('Security & Access', style: tt.titleMedium),
+                    Text('Security', style: tt.titleMedium),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -260,7 +260,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Account Password', style: tt.labelLarge),
+                          Text('Password', style: tt.labelLarge),
                           Text('Reset via a secure email link',
                               style: tt.bodySmall),
                         ],
@@ -270,7 +270,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                       style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48)),
                       onPressed: _changePassword,
-                      child: const Text('Change Password'),
+                      child: const Text('Change password'),
                     ),
                   ],
                 ),
@@ -389,13 +389,13 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _field('Full Name', _name, tt),
+                    _field('Full name', _name, tt),
                     const SizedBox(height: AppSpacing.md),
-                    _lockedField('Email Address', user?.email ?? '', tt),
+                    _lockedField('Email address', user?.email ?? '', tt),
                     const SizedBox(height: AppSpacing.md),
-                    _field('Phone Number', _phone, tt),
+                    _field('Phone number', _phone, tt),
                     const SizedBox(height: AppSpacing.md),
-                    _field('Default Delivery Address', _address, tt),
+                    _field('Default delivery address', _address, tt),
                     const SizedBox(height: AppSpacing.lg),
                     Row(
                       children: [
@@ -420,7 +420,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                                         strokeWidth: 2,
                                         color: AppColors.accentDeep),
                                   )
-                                : const Text('Save Changes'),
+                                : const Text('Save changes'),
                           ),
                         ),
                       ],

@@ -234,13 +234,11 @@ class _SummaryRow extends ConsumerWidget {
         icon: Icons.inventory_2_outlined,
         value: '$units',
         label: 'Units in Storage',
-        trend: '+4%',
       ),
       SummaryCard(
         icon: Icons.assignment_outlined,
         value: '$active',
         label: 'Active Jobs Today',
-        trend: 'Ongoing',
       ),
       SummaryCard(
         icon: Icons.upload_outlined,
@@ -253,7 +251,6 @@ class _SummaryRow extends ConsumerWidget {
         icon: Icons.local_shipping_outlined,
         value: '$deliveries',
         label: 'Pending Deliveries',
-        trend: 'Sch. Today',
       ),
     ];
 

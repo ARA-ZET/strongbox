@@ -31,7 +31,7 @@ void main() {
       expect(scrollable.position.maxScrollExtent, 0,
           reason: 'content is ${scrollable.position.maxScrollExtent}px taller '
               'than the ${size.height.toInt()}px viewport');
-      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
     });
   }
 }

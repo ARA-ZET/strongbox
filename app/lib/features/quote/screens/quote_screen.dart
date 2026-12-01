@@ -79,6 +79,8 @@ class QuoteScreen extends ConsumerWidget {
                     CustomItemQuoteRow(index: i),
                   if (catalog.offersMeasured)
                     TextButton.icon(
+                      // No side padding: lines up with the rows above.
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
                       onPressed: () => CustomItemDialog.show(context),
                       icon: const Icon(Icons.straighten),
                       label: const Text('Add your own item by size'),

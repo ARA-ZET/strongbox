@@ -231,7 +231,22 @@ class _Card extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(title, style: tt.titleMedium)),
-              if (action != null) action!,
+              if (action != null)
+                Theme(
+                // A compact, flush-right action, so the title sits where it
+                // does on cards without one.
+                data: Theme.of(context).copyWith(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  textButtonTheme: TextButtonThemeData(
+                    style: Theme.of(context).textButtonTheme.style?.copyWith(
+                          padding: const WidgetStatePropertyAll(
+                              EdgeInsets.zero),
+                        ),
+                  ),
+                ),
+                child: action!,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm + 4),
@@ -455,7 +470,9 @@ class _ItemsCard extends ConsumerWidget {
           if (canAmend)
             Align(
               alignment: Alignment.centerLeft,
+              // No side padding: the icon lines up with the items above.
               child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: () => AddPickupItemsDialog.show(context,
                     job: job, editor: PickupEditor.client),
                 icon: const Icon(Icons.add, size: 18),

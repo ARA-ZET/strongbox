@@ -331,7 +331,7 @@ class _ProfileStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Create Your Account', style: textTheme.displaySmall),
+          Text('Create your account', style: textTheme.displaySmall),
           const SizedBox(height: 8),
           Text(
             'Takes a minute — you\'ll go straight to your account.',
@@ -339,7 +339,7 @@ class _ProfileStep extends StatelessWidget {
                 textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 32),
-          Text('Full Name', style: textTheme.labelLarge),
+          Text('Full name', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: nameController,
@@ -349,7 +349,7 @@ class _ProfileStep extends StatelessWidget {
                 : null,
           ),
           const SizedBox(height: 20),
-          Text('Email Address', style: textTheme.labelLarge),
+          Text('Email address', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: emailController,
@@ -365,7 +365,7 @@ class _ProfileStep extends StatelessWidget {
             },
           ),
           const SizedBox(height: 20),
-          Text('Phone Number', style: textTheme.labelLarge),
+          Text('Phone number', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: phoneController,
@@ -388,7 +388,7 @@ class _ProfileStep extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           PrimaryButton(
-            label: 'Create Account',
+            label: 'Create account',
             onPressed: onSubmit,
             loading: loading,
           ),

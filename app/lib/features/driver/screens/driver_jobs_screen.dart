@@ -251,7 +251,7 @@ class _JobCard extends ConsumerWidget {
                   onPressed: () =>
                       _openMaps(address.isEmpty ? clientName : address),
                   icon: const Icon(Icons.navigation_outlined, size: 18),
-                  label: const Text('Start Navigation'),
+                  label: const Text('Navigate'),
                 ),
               ),
             ],
@@ -274,7 +274,7 @@ class _DriverStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final (label, color) = switch (status) {
-      JobStatus.inProgress => ('In Progress', AppColors.statusWarning),
+      JobStatus.inProgress => ('In progress', AppColors.statusWarning),
       JobStatus.collected => ('Collected — to facility', AppColors.statusWarning),
       JobStatus.completed => ('Completed', AppColors.statusSuccess),
       JobStatus.cancelled => ('Cancelled', AppColors.statusError),

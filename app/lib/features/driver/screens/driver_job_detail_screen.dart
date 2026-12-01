@@ -49,7 +49,7 @@ class DriverJobDetailScreen extends ConsumerWidget {
               ? context.pop()
               : context.go('/driver/jobs'),
         ),
-        title: const Text('Job Details'),
+        title: const Text('Job'),
       ),
       body: job.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -134,10 +134,11 @@ class _JobDetailBody extends ConsumerWidget {
                           : AppColors.statusSuccessBg,
                       borderRadius: BorderRadius.circular(999),
                     ),
+                    // Same chip as the job list ("Pickup", not "PICKUP").
                     child: Text(
-                      job.type.label.toUpperCase(),
-                      style: tt.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      job.type.label,
+                      style: tt.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: pickup || supplyRun
                             ? AppColors.accentDeep
                             : AppColors.statusSuccess,
@@ -291,7 +292,9 @@ class _JobDetailBody extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
+                  // No side padding: the icon lines up with the cards above.
                   child: TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
                     onPressed: () =>
                         context.push('/driver/report-issue?jobId=${job.id}'),
                     icon: const Icon(Icons.report_problem_outlined, size: 18),
