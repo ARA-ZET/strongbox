@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { boxFrom } = await getPrices();
   return pageMeta({
     title: `Storage Prices in Cape Town, From R${boxFrom} a Box`,
-    description: `Pay per box or item, per month, from R${boxFrom}. No contract, no minimum term and no paying for empty space. See every price and build your own quote.`,
+    description: `Pay per box or item, per month, from R${boxFrom}. No minimum term, cancel any time, and no paying for empty space. See every price and build your own quote.`,
     path: "/pricing",
   });
 }
@@ -44,8 +44,8 @@ export default async function PricingPage() {
         title="Storage prices in Cape Town"
         lead={
           <p>
-            You pay per box or item, per month, from R{boxFrom}. There is no contract, no
-            minimum term, and nothing to pay for space you are not using.
+            You pay per box or item, per month, from R{boxFrom}. There is no minimum term,
+            you can cancel any time, and there is nothing to pay for space you are not using.
           </p>
         }
       >
