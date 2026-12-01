@@ -37,11 +37,14 @@ service firebase.storage {
     // documents folder: invoices, receipts and signed contracts are filed
     // only by Cloud Functions (functions/src/filing.js), never by an app,
     // and only admins (and the client) read them, not drivers.
-    match /{tenantId}/{allPaths=**} {
+    // The top folder is its own single-segment wildcard, a plain string: a
+    // recursive one ({x=**}) is a path, and calling .matches() on it errors,
+    // which Storage treats as a refusal — every staff upload was refused.
+    match /{tenantId}/{folder}/{allPaths=**} {
       allow read: if inTenant(tenantId) && isStaff() &&
-        (!allPaths.matches('documents/.*') || me().role == 'admin');
+        (folder != 'documents' || me().role == 'admin');
       allow write: if inTenant(tenantId) && isStaff() &&
-        !allPaths.matches('documents/.*');
+        folder != 'documents';
     }
     // A client sees only the photos of their own units and orders
     // (driver captures, their signature) — never another client's.

@@ -91,3 +91,19 @@ test("staff still write job files outside the documents folder",
           `${TENANT}/jobs/job-1/driver-signature.png`),
       new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { contentType: "image/png" }));
     });
+
+test("drivers upload and read back the photos they take; admins too",
+    async () => {
+      const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+      const jpeg = { contentType: "image/jpeg" };
+      // A box's photo straight after its scan (StoragePaths.jobPhoto).
+      const shot = `${TENANT}/jobs/job-1/driver-photos/1764590000000.jpg`;
+      await assertSucceeds(uploadBytes(ref(storageAs("driver"), shot), JPEG,
+          jpeg));
+      await assertSucceeds(getBytes(ref(storageAs("driver"), shot)));
+      await assertSucceeds(uploadBytes(ref(storageAs("admin"),
+          `${TENANT}/storageUnits/unit-1/exterior/a.jpg`), JPEG, jpeg));
+      // Another tenant's folder stays shut.
+      await assertFails(uploadBytes(ref(storageAs("driver"),
+          `other-tenant/jobs/job-1/driver-photos/x.jpg`), JPEG, jpeg));
+    });
