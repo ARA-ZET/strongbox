@@ -82,6 +82,7 @@ test.beforeEach(async () => {
     type: "pickup", status: "completed", onceOffZar: 300,
     invoicedIn: "client-1_2026-10", recipientName: "Cee Client",
     clientSignatureUrl: "https://x/sig.png", accessNotes: "Gate 1234#",
+    clientName: "Cee Client", clientPhone: "071 000 0000",
     address: { line1: "3 Kloof Rd", city: "Gardens" }, isDeleted: false });
   await db.doc("invoices/client-1_2026-10").set({ tenantId: TENANT,
     clientId: "client-1", status: "paid", amount: 449, isDeleted: false });
@@ -189,6 +190,8 @@ test("closing removes the login and personal details, keeps records",
       assert.equal(job.address.line1, "");
       assert.equal(job.address.city, "Gardens");
       assert.equal(job.accessNotes, null);
+      assert.equal(job.clientPhone, null);
+      assert.equal(job.clientName, "Cee Client"); // kept
       assert.equal(job.clientSignatureUrl, "https://x/sig.png"); // kept
       assert.equal((await get("storageUnits/u1")).description,
           "Grandma's letters"); // kept
@@ -230,6 +233,7 @@ test("after five years the remaining records are purged", async () => {
   const job = await get("jobs/j1");
   assert.equal(job.clientSignatureUrl, null);
   assert.equal(job.recipientName, null);
+  assert.equal(job.clientName, null);
   assert.equal((await get("photos/p1")).storagePath, "");
   assert.deepEqual(deleted.sort(), [`${TENANT}/documents/client-1/`,
     `${TENANT}/jobs/j1/`, `${TENANT}/storageUnits/u1/`]);
