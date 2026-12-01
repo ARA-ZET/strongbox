@@ -217,14 +217,23 @@ Settings → Notifications → StrongBox:
 | Updates (`updates`) | Default — notification bar + sound | everything else (also the manifest's fallback channel) |
 
 ### Turning them on (`PushPermissionBanner`)
-- **Android app:** asks at sign-in (Android 13+: `POST_NOTIFICATIONS`).
+- **Android app:** asks at sign-in and at each launch until allowed (Android 13+:
+  `POST_NOTIFICATIONS`). firebase_messaging on Android only ever reports *authorized* or
+  *denied*, never "not asked yet", so the app reads *denied* there as "not granted yet"
+  (`FirebasePushRepository.statusFor`) — otherwise it never asks and never registers the
+  phone. Android itself stops showing the prompt after two refusals.
 - **Website:** browsers only prompt from a tap, so a "Turn on notifications" card sits atop the
   client dashboard, the driver's Jobs and the admin dashboard (with **Not now** — hidden until
   the app is next opened, `pushPromptDismissedProvider`) and on each Notifications page.
 - **Website on an iPhone:** Safari allows notifications only from a Home Screen app, so the
   card explains *Share → Add to Home Screen* and opening StrongBox from there
   (`SystemNotificationRepository.needsHomeScreenInstall`).
-- **Blocked:** the Notifications page says where to turn them back on.
+- **Blocked:** the Notifications page says where to turn them back on. Coming back to the app
+  after switching them on in Settings registers the device at once
+  (`PushNotifications.recheck`, on resume — never prompts).
+- **No device registered = no push.** `onNotificationCreated` pushes only to
+  `users/{uid}.fcmTokens`, saved once permission is granted. A phone that never allowed
+  notifications gets them in the in-app bell only.
 
 ### While the app is open
 FCM hands the push to the app instead of showing it (`onForegroundMessage`). `PushListener`

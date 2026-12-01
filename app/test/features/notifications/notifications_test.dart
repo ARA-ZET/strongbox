@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -513,6 +514,35 @@ void main() {
     });
   });
 
+  group('FirebasePushRepository.statusFor', () {
+    // firebase_messaging on Android only ever reports authorized or denied.
+    test('Android: "denied" means not granted yet, so the app may ask', () {
+      expect(
+          FirebasePushRepository.statusFor(AuthorizationStatus.denied,
+              android: true),
+          PushPermission.notDetermined);
+      expect(
+          FirebasePushRepository.statusFor(AuthorizationStatus.authorized,
+              android: true),
+          PushPermission.granted);
+    });
+
+    test('browsers and iPhones say what they mean', () {
+      expect(
+          FirebasePushRepository.statusFor(AuthorizationStatus.denied,
+              android: false),
+          PushPermission.denied);
+      expect(
+          FirebasePushRepository.statusFor(AuthorizationStatus.notDetermined,
+              android: false),
+          PushPermission.notDetermined);
+      expect(
+          FirebasePushRepository.statusFor(AuthorizationStatus.provisional,
+              android: false),
+          PushPermission.granted);
+    });
+  });
+
   group('PushNotifications', () {
     late _FakePushRepository push;
     late _FakeUserRepository users;
@@ -566,6 +596,24 @@ void main() {
       make(PushPermission.denied);
       expect(await signIn('u1'), PushPermission.denied);
       expect(users.tokens, isEmpty);
+    });
+
+    test('turned on in the phone settings: registered on return to the app',
+        () async {
+      make(PushPermission.denied);
+      expect(await signIn('u1'), PushPermission.denied);
+      final notifier = container.read(pushNotificationsProvider.notifier);
+
+      await notifier.recheck(); // back, still off: nothing, and no prompt
+      expect(users.tokens, isEmpty);
+      expect(push.prompts, 0);
+
+      push.status = PushPermission.granted; // switched on in Settings
+      await notifier.recheck();
+      expect(users.tokens, {'token-1'});
+      expect(container.read(pushNotificationsProvider).valueOrNull,
+          PushPermission.granted);
+      expect(push.prompts, 0);
     });
 
     test('signing out forgets this device', () async {
