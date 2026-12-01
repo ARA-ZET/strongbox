@@ -26,12 +26,18 @@ abstract class SubscriptionRepository {
   Future<Uri> startPayment(Invoice invoice, {String? returnUrl});
 
   /// Records that an open invoice was paid.
-  Future<void> markPaid(Invoice invoice,
-      {required String actorId, String? note});
+  Future<void> markPaid(
+    Invoice invoice, {
+    required String actorId,
+    String? note,
+  });
 
   /// Cancels an open invoice that should not be paid (billed in error).
-  Future<void> voidInvoice(Invoice invoice,
-      {required String actorId, required String reason});
+  Future<void> voidInvoice(
+    Invoice invoice, {
+    required String actorId,
+    required String reason,
+  });
 }
 
 class FirestoreSubscriptionRepository
@@ -47,11 +53,9 @@ class FirestoreSubscriptionRepository
   Future<Uri> startPayment(Invoice invoice, {String? returnUrl}) async {
     const fallback = 'Could not start the payment. Try again, or pay by EFT.';
     try {
-      final result =
-          await functions.httpsCallable('createInvoicePayment').call({
-        'invoiceId': invoice.id,
-        if (returnUrl != null) 'returnUrl': returnUrl,
-      });
+      final result = await functions.httpsCallable('createInvoicePayment').call(
+        {'invoiceId': invoice.id, 'returnUrl': ?returnUrl},
+      );
       final data = Map<String, dynamic>.from(result.data as Map);
       final uri = Uri.tryParse(data['authorizationUrl'] as String? ?? '');
       if (uri == null || uri.scheme != 'https') {
@@ -78,35 +82,47 @@ class FirestoreSubscriptionRepository
           .where('clientId', isEqualTo: clientId)
           .snapshots()
           .map((snap) {
-        final invoices = snap.docs
-            .map(Invoice.fromFirestore)
-            .where((invoice) => !invoice.isDeleted)
-            .toList()
-          ..sort((a, b) => (b.periodStart ?? b.createdAt ?? DateTime(0))
-              .compareTo(a.periodStart ?? a.createdAt ?? DateTime(0)));
-        return invoices;
-      });
-
-  @override
-  Future<void> markPaid(Invoice invoice,
-          {required String actorId, String? note}) =>
-      _settle(invoice, PaymentStatus.paid,
-          actorId: actorId,
-          action: AuditAction.invoicePaid,
-          fields: {
-            'paidAt': FieldValue.serverTimestamp(),
-            'paidBy': actorId,
-            if (note != null && note.trim().isNotEmpty)
-              'paymentNote': note.trim(),
+            final invoices =
+                snap.docs
+                    .map(Invoice.fromFirestore)
+                    .where((invoice) => !invoice.isDeleted)
+                    .toList()
+                  ..sort(
+                    (a, b) => (b.periodStart ?? b.createdAt ?? DateTime(0))
+                        .compareTo(a.periodStart ?? a.createdAt ?? DateTime(0)),
+                  );
+            return invoices;
           });
 
   @override
-  Future<void> voidInvoice(Invoice invoice,
-          {required String actorId, required String reason}) =>
-      _settle(invoice, PaymentStatus.voided,
-          actorId: actorId,
-          action: AuditAction.invoiceVoided,
-          fields: {'voidReason': reason.trim()});
+  Future<void> markPaid(
+    Invoice invoice, {
+    required String actorId,
+    String? note,
+  }) => _settle(
+    invoice,
+    PaymentStatus.paid,
+    actorId: actorId,
+    action: AuditAction.invoicePaid,
+    fields: {
+      'paidAt': FieldValue.serverTimestamp(),
+      'paidBy': actorId,
+      if (note != null && note.trim().isNotEmpty) 'paymentNote': note.trim(),
+    },
+  );
+
+  @override
+  Future<void> voidInvoice(
+    Invoice invoice, {
+    required String actorId,
+    required String reason,
+  }) => _settle(
+    invoice,
+    PaymentStatus.voided,
+    actorId: actorId,
+    action: AuditAction.invoiceVoided,
+    fields: {'voidReason': reason.trim()},
+  );
 
   /// Moves an open invoice to [status] with its audit event, in one
   /// transaction that re-checks it is still open (rules 6, 7).
@@ -116,35 +132,36 @@ class FirestoreSubscriptionRepository
     required String actorId,
     required AuditAction action,
     required Map<String, dynamic> fields,
-  }) =>
-      guardRepo(() => db.runTransaction((tx) async {
-            final ref = col(Collections.invoices).doc(invoice.id);
-            final current = await tx.get(ref);
-            if (current.data()?['status'] != PaymentStatus.open.name) {
-              throw const AppException(
-                code: 'failed-precondition',
-                message: 'This invoice is no longer open.',
-              );
-            }
-            tx.update(ref, {
-              ...fields,
-              'status': status.name,
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-            tx.set(
-              auditDoc(),
-              auditEventData(
-                tenantId: invoice.tenantId,
-                actorId: actorId,
-                action: action,
-                entityType: 'client',
-                entityId: invoice.clientId,
-                metadata: {
-                  'invoiceId': invoice.id,
-                  'reference': invoice.reference,
-                  'amount': invoice.amount,
-                },
-              ),
-            );
-          }));
+  }) => guardRepo(
+    () => db.runTransaction((tx) async {
+      final ref = col(Collections.invoices).doc(invoice.id);
+      final current = await tx.get(ref);
+      if (current.data()?['status'] != PaymentStatus.open.name) {
+        throw const AppException(
+          code: 'failed-precondition',
+          message: 'This invoice is no longer open.',
+        );
+      }
+      tx.update(ref, {
+        ...fields,
+        'status': status.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      tx.set(
+        auditDoc(),
+        auditEventData(
+          tenantId: invoice.tenantId,
+          actorId: actorId,
+          action: action,
+          entityType: 'client',
+          entityId: invoice.clientId,
+          metadata: {
+            'invoiceId': invoice.id,
+            'reference': invoice.reference,
+            'amount': invoice.amount,
+          },
+        ),
+      );
+    }),
+  );
 }
