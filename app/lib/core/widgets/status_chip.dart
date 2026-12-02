@@ -43,7 +43,7 @@ class StatusChip extends StatelessWidget {
   static const _pastDue = {'pastdue', 'pendingconfirmation'};
 
   /// Wording that reads better than the humanised enum name.
-  static const _labels = {'pendingconfirmation': 'Awaiting Confirmation'};
+  static const _labels = {'pendingconfirmation': 'Awaiting confirmation'};
 
   @override
   Widget build(BuildContext context) {
@@ -86,15 +86,16 @@ class StatusChip extends StatelessWidget {
     );
   }
 
-  /// "inStorage" / "in_storage" → "In Storage".
+  /// "inStorage" / "in_storage" → "In storage" (sentence case, like all
+  /// app copy).
   static String _humanise(String raw) {
-    final spaced = raw
+    final words = raw
         .replaceAll('_', ' ')
-        .replaceAllMapped(RegExp('([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}');
-    return spaced
+        .replaceAllMapped(RegExp('([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
         .split(' ')
         .where((w) => w.isNotEmpty)
-        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .map((w) => w.toLowerCase())
         .join(' ');
+    return words.isEmpty ? words : '${words[0].toUpperCase()}${words.substring(1)}';
   }
 }

@@ -4,8 +4,9 @@
 abstract final class ContactInfo {
   ContactInfo._();
 
-  /// Display text, kept exactly as given by the business.
-  static const phoneDisplay = '+27 071 909 0839';
+  /// Display text, as on the website (`web/lib/constants.ts`): "+27 071…"
+  /// mixes the country code with the trunk 0 and isn't dialable as shown.
+  static const phoneDisplay = '071 909 0839';
 
   /// `tel:` target — digits only, leading 0 dropped after the country code.
   static const phoneUri = 'tel:+27719090839';

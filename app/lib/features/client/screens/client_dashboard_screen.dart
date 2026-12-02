@@ -55,6 +55,7 @@ class ClientDashboardScreen extends ConsumerWidget {
             title: greeting,
             collapsedTitle: 'Home',
             largeTitle: true,
+            showBrand: true,
             actions: ClientHeaderActions.all,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,7 +224,7 @@ class _StartOrderCard extends ConsumerWidget {
     }
 
     final buttonStyle = ElevatedButton.styleFrom(
-      minimumSize: const Size(0, 48),
+      minimumSize: Size(0, context.buttonHeight),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     );
 
@@ -296,7 +297,7 @@ class _StartOrderCard extends ConsumerWidget {
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(0, context.buttonHeight),
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                   ),
@@ -360,8 +361,6 @@ class _TodoCard extends ConsumerWidget {
         color: AppColors.surface,
         borderRadius: AppRadius.md,
         boxShadow: AppShadow.card,
-        border: const Border(
-            left: BorderSide(color: AppColors.accent, width: 4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,9 +535,13 @@ class _StatCards extends ConsumerWidget {
       ),
       card(
         label: 'Balance due',
-        value: formatZarExact(balance.due),
+        // Whole Rand like the tile beside it ("R0", not "R0.00"); cents
+        // only when there are some.
+        value: balance.due % 1 == 0
+            ? formatZar(balance.due)
+            : formatZarExact(balance.due),
         caption: balance.overdue
-            ? 'Overdue — please pay'
+            ? 'Overdue — pay now'
             : balance.due > 0 && balance.nextDue != null
                 ? 'Due ${day.format(balance.nextDue!)}'
                 : 'All paid up',
@@ -589,8 +592,8 @@ class _ActiveOrders extends ConsumerWidget {
               boxShadow: AppShadow.card,
             ),
             child: Text(
-              'Nothing on the move right now. Store more items or get '
-              'something back with the buttons above.',
+              'Nothing on the move. Use the buttons above to store or get '
+              'items back.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ),

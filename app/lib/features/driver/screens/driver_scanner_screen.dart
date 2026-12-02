@@ -316,7 +316,6 @@ class _DriverScannerScreenState extends ConsumerState<DriverScannerScreen> {
                 ),
                 const SizedBox(height: 20),
                 SizedBox(
-                  height: 52,
                   child: ElevatedButton(
                     onPressed: () =>
                         Navigator.of(sheetContext).pop(job != null),
@@ -406,7 +405,6 @@ class _DriverScannerScreenState extends ConsumerState<DriverScannerScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                   child: SizedBox(
-                    height: 52,
                     child: ElevatedButton(
                       onPressed: () => Navigator.of(sheetContext).pop(),
                       child: const Text('Keep scanning'),

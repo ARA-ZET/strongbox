@@ -62,13 +62,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text('Account already exists'),
         content: Text(
-          '$message\n\nAfter linking you can sign in with either Google '
-          'or your email and password — both reach the same account.',
+          '$message\n\nAfterwards, Google and your password both open the '
+          'same account.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Go to Sign In'),
+            child: const Text('Go to sign in'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -215,8 +215,8 @@ class _MarketingPanel extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              "Cape Town's valet storage service. We collect, store and "
-              'return your belongings on demand — without you leaving home.',
+              "Cape Town storage that comes to you. We collect, store and "
+              "bring it back.",
               style: textTheme.bodyMedium
                   ?.copyWith(color: AppColors.onNavyVariant),
             ),
@@ -224,9 +224,8 @@ class _MarketingPanel extends ConsumerWidget {
             _FeatureBullet(
               icon: Icons.local_shipping_outlined,
               title: 'We collect',
-              description: 'From your door, anywhere in Cape Town. '
-                  'Transport from ${formatZar(prices.pickupFrom)} a trip: '
-                  'one to collect, one to bring it back.',
+              description: 'Anywhere in Cape Town. Transport from '
+                  '${formatZar(prices.pickupFrom)} a trip, each way.',
             ),
             const SizedBox(height: 24),
             _FeatureBullet(
@@ -331,7 +330,7 @@ class _ProfileStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Create Your Account', style: textTheme.displaySmall),
+          Text('Create your account', style: textTheme.displaySmall),
           const SizedBox(height: 8),
           Text(
             'Takes a minute — you\'ll go straight to your account.',
@@ -339,7 +338,7 @@ class _ProfileStep extends StatelessWidget {
                 textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 32),
-          Text('Full Name', style: textTheme.labelLarge),
+          Text('Full name', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: nameController,
@@ -349,7 +348,7 @@ class _ProfileStep extends StatelessWidget {
                 : null,
           ),
           const SizedBox(height: 20),
-          Text('Email Address', style: textTheme.labelLarge),
+          Text('Email address', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: emailController,
@@ -365,7 +364,7 @@ class _ProfileStep extends StatelessWidget {
             },
           ),
           const SizedBox(height: 20),
-          Text('Phone Number', style: textTheme.labelLarge),
+          Text('Phone number', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           TextFormField(
             controller: phoneController,
@@ -388,14 +387,14 @@ class _ProfileStep extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           PrimaryButton(
-            label: 'Create Account',
+            label: 'Create account',
             onPressed: onSubmit,
             loading: loading,
           ),
           const SizedBox(height: 12),
           Text(
-            'By creating an account you agree to StrongBox\'s Terms of '
-            'Service and Privacy Policy. Nothing is charged until we collect.',
+            'By signing up you agree to our Terms and Privacy Policy. '
+            'Nothing is charged until we collect.',
             textAlign: TextAlign.center,
             style: textTheme.bodySmall,
           ),

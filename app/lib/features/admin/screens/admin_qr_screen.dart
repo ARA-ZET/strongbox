@@ -12,6 +12,7 @@ import '../providers/qr_providers.dart';
 import '../../../core/utils/qr_label_pdf.dart';
 import '../widgets/unit_size_field.dart';
 import '../../../core/utils/qr_link.dart';
+import '../../../core/theme/responsive.dart';
 
 /// QR Codes Management: batch label generation and linking pre-printed
 /// codes to boxes. Design: admin_qr_management/screen.png.
@@ -51,11 +52,10 @@ class _AdminQrScreenState extends ConsumerState<AdminQrScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('QR Codes Management', style: textTheme.displaySmall),
+            Text('QR labels', style: textTheme.displaySmall),
             const SizedBox(height: 4),
             Text(
-              'Streamline asset tracking by generating batch labels or '
-              'linking hardware to specific logistics containers.',
+              'Print label batches and link labels to boxes.',
               style: textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),
             ),
@@ -70,8 +70,8 @@ class _AdminQrScreenState extends ConsumerState<AdminQrScreen>
               indicatorWeight: 3,
               labelStyle: textTheme.labelLarge,
               tabs: const [
-                Tab(text: 'Generate Batch'),
-                Tab(text: 'Link QR to Box'),
+                Tab(text: 'Print labels'),
+                Tab(text: 'Link a label'),
               ],
             ),
             const SizedBox(height: 24),
@@ -192,9 +192,9 @@ class _SettingsPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Batch Settings', style: textTheme.headlineSmall),
+          Text('Labels to print', style: textTheme.headlineSmall),
           const SizedBox(height: 20),
-          Text('Number of Labels', style: textTheme.labelLarge),
+          Text('How many labels', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -229,7 +229,7 @@ class _SettingsPanel extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          Text('Print Resolution', style: textTheme.labelLarge),
+          Text('Print resolution', style: textTheme.labelLarge),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: resolution,
@@ -259,7 +259,7 @@ class _SettingsPanel extends ConsumerWidget {
                           strokeWidth: 2, color: Colors.white),
                     )
                   : const Icon(Icons.print_outlined, size: 20),
-              label: const Text('Generate & Print PDF'),
+              label: const Text('Print labels'),
             ),
           ),
         ],
@@ -278,7 +278,6 @@ class _StepperButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 48,
-      height: 48,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
@@ -312,7 +311,7 @@ class _PreviewPanel extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Preview Grid', style: textTheme.headlineSmall),
+              Text('Preview', style: textTheme.headlineSmall),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -321,7 +320,7 @@ class _PreviewPanel extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  'Ready for Export',
+                  'Ready to print',
                   style: textTheme.bodySmall?.copyWith(
                       color: Colors.white, fontWeight: FontWeight.w600),
                 ),
@@ -524,7 +523,7 @@ class _LinkQrTabState extends ConsumerState<_LinkQrTab> {
               ),
             ),
             const SizedBox(height: 24),
-            Text('QR Code ID', style: textTheme.labelLarge),
+            Text('QR code ID', style: textTheme.labelLarge),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -542,7 +541,7 @@ class _LinkQrTabState extends ConsumerState<_LinkQrTab> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(0, context.buttonHeight),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
                   onPressed: _busy ? null : _check,
@@ -693,7 +692,7 @@ class _LinkQrTabState extends ConsumerState<_LinkQrTab> {
                   child: CircularProgressIndicator(
                       strokeWidth: 2, color: AppColors.accentDeep),
                 )
-              : const Text('Confirm Link'),
+              : const Text('Confirm link'),
         ),
       ),
     ];

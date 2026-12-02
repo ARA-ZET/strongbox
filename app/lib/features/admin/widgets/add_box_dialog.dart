@@ -97,7 +97,7 @@ class _AddBoxDialogState extends ConsumerState<AddBoxDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Add New Box', style: textTheme.headlineSmall),
+              Text('Add new box', style: textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text('Quickly register a new container into the system.',
                   style: textTheme.bodyMedium
@@ -123,7 +123,7 @@ class _AddBoxDialogState extends ConsumerState<AddBoxDialog> {
                 onChanged: (value) => setState(() => _priceKey = value),
               ),
               const SizedBox(height: 16),
-              Text('Box Type', style: textTheme.labelLarge),
+              Text('Box type', style: textTheme.labelLarge),
               const SizedBox(height: 6),
               SegmentedButton<UnitType>(
                 segments: const [

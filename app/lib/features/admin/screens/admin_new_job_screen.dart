@@ -17,6 +17,7 @@ import '../../../core/models/storage_unit.dart';
 import '../providers/clients_providers.dart';
 import '../providers/inventory_providers.dart';
 import '../providers/jobs_providers.dart';
+import '../../../core/theme/responsive.dart';
 
 /// 4-step Create New Job wizard: Type → Items → Schedule → Confirm.
 /// Designs: admin_create_new_job_step_1…4.
@@ -74,10 +75,10 @@ class _AdminNewJobScreenState extends ConsumerState<AdminNewJobScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Create New Job', style: textTheme.displaySmall),
+            Text('New job', style: textTheme.displaySmall),
             const SizedBox(height: 4),
             Text(
-              'Configure the service type and operational parameters.',
+              'Choose the type, items and day.',
               style: textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),
             ),
@@ -146,13 +147,12 @@ class _TypeStep extends ConsumerWidget {
               selected: draft.type == JobType.pickup,
               icon: Icons.forklift,
               iconBg: AppColors.navy,
-              title: 'Pickup Request',
+              title: 'Pickup',
               description:
-                  'Arrange for goods to be collected from a client or '
-                  'warehouse location. Best for inbound inventory management.',
+                  'Collect items from a client or warehouse for storage.',
               bullets: const [
-                'Quality control at source',
-                'Standard collection windows',
+                'Items are photographed and labelled',
+                'Booked in a time window',
               ],
               onTap: () =>
                   ref.read(newJobDraftProvider.notifier).setType(JobType.pickup),
@@ -161,13 +161,12 @@ class _TypeStep extends ConsumerWidget {
               selected: draft.type == JobType.delivery,
               icon: Icons.local_shipping,
               iconBg: AppColors.accent,
-              title: 'Delivery Request',
+              title: 'Delivery',
               description:
-                  'Schedule an outbound shipment back to the client. '
-                  'Optimized for speed and tracking.',
+                  'Bring stored items back to the client.',
               bullets: const [
-                'Real-time carrier tracking',
-                'Proof of delivery required',
+                'Items are scanned out of storage',
+                'The client signs on delivery',
               ],
               onTap: () =>
                   ref.read(newJobDraftProvider.notifier).setType(JobType.delivery),
@@ -217,17 +216,17 @@ class _TypeStep extends ConsumerWidget {
             TextButton.icon(
               onPressed: onCancel,
               icon: const Icon(Icons.close, size: 18),
-              label: const Text('Cancel Job'),
+              label: const Text('Cancel job'),
             ),
             const Spacer(),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(0, 48),
+                minimumSize: Size(0, context.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
               ),
               onPressed: draft.type == null ? null : onNext,
               icon: const Icon(Icons.arrow_forward, size: 18),
-              label: const Text('Next Step'),
+              label: const Text('Next step'),
             ),
           ],
         ),
@@ -360,7 +359,7 @@ class _ItemsStep extends ConsumerWidget {
     final selection = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Client Account', style: textTheme.labelLarge),
+        Text('Client account', style: textTheme.labelLarge),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           initialValue: draft.clientId,
@@ -386,7 +385,7 @@ class _ItemsStep extends ConsumerWidget {
                       : {});
                 },
               ),
-              Text('Select All Items', style: textTheme.labelLarge),
+              Text('Select all items', style: textTheme.labelLarge),
               const Spacer(),
               Text('Showing ${clientBoxes.length} items',
                   style: textTheme.bodySmall),
@@ -574,13 +573,13 @@ class _JobSummarySidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Job Summary',
+          Text('Job summary',
               style: textTheme.titleMedium?.copyWith(color: Colors.white)),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Selected Items',
+              Text('Selected items',
                   style:
                       textTheme.bodyMedium?.copyWith(color: Colors.white70)),
               Text('${selected.length}',
@@ -618,7 +617,7 @@ class _JobSummarySidebar extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: onNext,
               icon: const Icon(Icons.arrow_forward, size: 18),
-              label: const Text('Next Step: Logistics'),
+              label: const Text('Next: schedule'),
             ),
           ),
           const SizedBox(height: 8),
@@ -630,7 +629,7 @@ class _JobSummarySidebar extends StatelessWidget {
                 side: const BorderSide(color: Colors.white54),
               ),
               onPressed: onBack,
-              child: const Text('Back to Details'),
+              child: const Text('Back to details'),
             ),
           ),
         ],
@@ -671,7 +670,7 @@ class _ScheduleStep extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Job Schedule & Assignment', style: textTheme.headlineSmall),
+          Text('Job schedule & assignment', style: textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
             'Define when this operation should take place and assign the '
@@ -683,7 +682,7 @@ class _ScheduleStep extends ConsumerWidget {
           LayoutBuilder(builder: (context, constraints) {
             final wide = constraints.maxWidth > 640;
             final dateField = _labelled(
-              'Scheduled Date',
+              'Scheduled date',
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
@@ -716,7 +715,7 @@ class _ScheduleStep extends ConsumerWidget {
                   'Service area: ${settings.serviceArea}.',
             );
             final windowField = _labelled(
-              'Time Window',
+              'Time window',
               DropdownButtonFormField<TimeWindow>(
                 initialValue: draft.timeWindow,
                 items: [
@@ -745,7 +744,7 @@ class _ScheduleStep extends ConsumerWidget {
           }),
           const SizedBox(height: 20),
           _labelled(
-            'Driver Assignment',
+            'Driver assignment',
             Row(
               children: [
                 Expanded(
@@ -784,7 +783,7 @@ class _ScheduleStep extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           _labelled(
-            'Dispatch Notes & Special Instructions',
+            'Dispatch notes & special instructions',
             TextFormField(
               initialValue: draft.notes,
               maxLines: 4,
@@ -820,16 +819,16 @@ class _ScheduleStep extends ConsumerWidget {
               TextButton.icon(
                 onPressed: onBack,
                 icon: const Icon(Icons.arrow_back, size: 18),
-                label: const Text('Back to Items'),
+                label: const Text('Back to items'),
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                 ),
                 onPressed: draft.scheduledDate == null ? null : onNext,
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: const Text('Review & Confirm'),
+                label: const Text('Review & confirm'),
               ),
             ],
           ),
@@ -900,7 +899,7 @@ class _ConfirmStep extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Job Overview', style: textTheme.headlineSmall),
+              Text('Job overview', style: textTheme.headlineSmall),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -919,7 +918,7 @@ class _ConfirmStep extends ConsumerWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(pickup ? 'Pickup Request' : 'Delivery Request',
+                      Text(pickup ? 'Pickup' : 'Delivery',
                           style: textTheme.titleMedium),
                       Text(
                         'Client: ${clientNames[draft.clientId] ?? '—'}',
@@ -947,7 +946,7 @@ class _ConfirmStep extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Cargo & Items', style: textTheme.titleMedium),
+                  Text('Cargo & items', style: textTheme.titleMedium),
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 5),
@@ -1088,8 +1087,8 @@ class _ConfirmStep extends ConsumerWidget {
                     style: textTheme.bodySmall),
               ],
               const SizedBox(height: 6),
-              Text('From the price list. Storage is invoiced when the client signs '
-                  'for the pickup, then monthly.',
+              Text('From the price list. Billed when the client signs for '
+                  'the pickup, then monthly.',
                   style: textTheme.bodySmall),
             ],
           ),
@@ -1107,7 +1106,7 @@ class _ConfirmStep extends ConsumerWidget {
                         strokeWidth: 2, color: AppColors.accentDeep),
                   )
                 : const Icon(Icons.send, size: 18),
-            label: const Text('Submit Job'),
+            label: const Text('Submit job'),
           ),
         ),
       ],

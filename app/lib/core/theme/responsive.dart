@@ -13,6 +13,12 @@ extension ResponsiveContext on BuildContext {
 
   /// Inner padding for cards and panels: 16 on phones, 24 otherwise.
   double get cardPadding => isCompact ? AppSpacing.md : AppSpacing.lg;
+
+  /// The theme's button height: 44 on phones, 48 otherwise. For buttons
+  /// that set their own size (a width, or a `SizedBox` around them).
+  double get buttonHeight => isCompact
+      ? AppTheme.buttonHeightCompact
+      : AppTheme.buttonHeightRegular;
 }
 
 /// Applies [AppTheme.compact] on phone-width screens. Sits in

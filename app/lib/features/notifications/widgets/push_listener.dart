@@ -30,12 +30,17 @@ class PushListener extends ConsumerStatefulWidget {
 class _PushListenerState extends ConsumerState<PushListener> {
   final _subscriptions = <StreamSubscription<Object>>[];
   late final SystemNotificationRepository _system;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     final push = ref.read(pushRepositoryProvider);
     _system = ref.read(systemNotificationRepositoryProvider);
+    // Back from the phone's settings with notifications now on: register
+    // this device straight away, not at the next launch.
+    _lifecycle = AppLifecycleListener(
+        onResume: () => ref.read(pushNotificationsProvider.notifier).recheck());
     // Channels exist before the first push, foreground or background.
     _system.init();
     _subscriptions
@@ -52,6 +57,7 @@ class _PushListenerState extends ConsumerState<PushListener> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }

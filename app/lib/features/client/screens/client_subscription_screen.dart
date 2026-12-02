@@ -78,7 +78,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
       );
 
       final priceList = [
-        Text('Price List', style: tt.headlineSmall),
+        Text('Price list', style: tt.headlineSmall),
         const SizedBox(height: AppSpacing.sm + 4),
         const _PriceListCard(),
         const SizedBox(height: AppSpacing.lg),
@@ -113,6 +113,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
         return MobilePage(
           title: 'Billing',
           largeTitle: true,
+          showBrand: true,
           actions: ClientHeaderActions.all,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,8 +311,8 @@ class _PaymentPanel extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'If you have just paid, we are confirming it — this '
-                    'page updates by itself, usually within a minute.',
+                    'Just paid? We\'re confirming it. This updates within a '
+                    'minute.',
                     style: light,
                   ),
                 ),
@@ -395,7 +396,7 @@ class _MonthlySummary extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Monthly Storage', style: tt.titleMedium),
+          Text('Monthly storage', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

@@ -103,7 +103,7 @@ class _QuickScanDrawerState extends ConsumerState<QuickScanDrawer> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Quick Scan', style: textTheme.headlineSmall),
+                  Text('Quick scan', style: textTheme.headlineSmall),
                   IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
@@ -176,7 +176,7 @@ class _QuickScanDrawerState extends ConsumerState<QuickScanDrawer> {
                             strokeWidth: 2, color: AppColors.accentDeep),
                       )
                     : const Icon(Icons.search, size: 18),
-                label: const Text('Look Up'),
+                label: const Text('Look up'),
               ),
               const SizedBox(height: 24),
               if (_searched) _buildResult(textTheme),
@@ -230,7 +230,7 @@ class _QuickScanDrawerState extends ConsumerState<QuickScanDrawer> {
               Navigator.of(context).pop();
               context.go('/admin/inventory/${unit.id}');
             },
-            child: const Text('Open Unit Detail'),
+            child: const Text('Open unit detail'),
           ),
         ],
       ),

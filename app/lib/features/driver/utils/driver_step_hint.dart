@@ -46,7 +46,7 @@ String? driverStepHint(Job job) {
     return 'Take at least one photo before the client signs.';
   }
   return pickup
-      ? 'Go through the contract with the client: they sign on your '
-          'phone or theirs, then you countersign.'
+      ? 'Go through the contract. The client signs on your phone or theirs, '
+          'then you countersign.'
       : 'Hand your phone to the client to check the list and sign.';
 }

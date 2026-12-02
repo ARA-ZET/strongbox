@@ -75,6 +75,24 @@ class FirebasePushRepository implements PushRepository {
         AuthorizationStatus.notDetermined => PushPermission.notDetermined,
       };
 
+  /// What [status] from getNotificationSettings means on this device.
+  ///
+  /// On Android, firebase_messaging only ever says authorized or denied —
+  /// never "not asked yet" — so there "denied" just means "not granted
+  /// yet": the app may still ask. Android shows its prompt until the user
+  /// has refused twice, then answers "denied" by itself without asking.
+  @visibleForTesting
+  static PushPermission statusFor(AuthorizationStatus status,
+      {required bool android}) {
+    final permission = _map(status);
+    return android && permission == PushPermission.denied
+        ? PushPermission.notDetermined
+        : permission;
+  }
+
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static PushMessage _toPush(RemoteMessage message) => (
         id: message.data['notificationId'] as String?,
         title: message.notification?.title ?? '',
@@ -88,7 +106,7 @@ class FirebasePushRepository implements PushRepository {
     if (!await _supported()) return PushPermission.unsupported;
     try {
       final settings = await _messaging.getNotificationSettings();
-      return _map(settings.authorizationStatus);
+      return statusFor(settings.authorizationStatus, android: _isAndroid);
     } catch (error) {
       debugPrint('Push permission check failed: $error');
       return PushPermission.unsupported;

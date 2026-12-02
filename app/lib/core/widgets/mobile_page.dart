@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'brand_logo.dart';
 
 /// What sits at the start of a [MobilePage]'s bar.
 enum PageLeading {
@@ -45,6 +46,7 @@ class MobilePage extends StatelessWidget {
     ),
     this.bottomBar,
     this.floatingActionButton,
+    this.showBrand = false,
   });
 
   final String title;
@@ -72,6 +74,11 @@ class MobilePage extends StatelessWidget {
   final Widget? bottomBar;
 
   final Widget? floatingActionButton;
+
+  /// The app's own bar on a portal's home tabs: the StrongBox logo and name
+  /// on the left of the top bar (always shown, never centred), with
+  /// [actions] on the right and the large [title] below it.
+  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +111,7 @@ class MobilePage extends StatelessWidget {
               actions: actions,
               topPadding: top,
               centerTitle: _centerTitle(Theme.of(context).platform),
+              showBrand: showBrand,
             ),
           ),
           SliverPadding(
@@ -177,6 +185,7 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
     required this.actions,
     required this.topPadding,
     required this.centerTitle,
+    this.showBrand = false,
   });
 
   static const double _bar = 52;
@@ -192,6 +201,7 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
   final List<Widget> actions;
   final double topPadding;
   final bool centerTitle;
+  final bool showBrand;
 
   @override
   double get minExtent => topPadding + _bar;
@@ -217,14 +227,15 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
         large ? collapsedTitle : title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: tt.titleMedium?.copyWith(fontSize: 17),
+        // Same as AppBarTheme, so pages with their own AppBar match.
+        style: Theme.of(context).appBarTheme.titleTextStyle,
       ),
     );
 
     final bar = SizedBox(
       height: _bar,
       child: NavigationToolbar(
-        centerMiddle: centerTitle,
+        centerMiddle: centerTitle && !showBrand,
         middleSpacing: hasLeading ? 0 : AppSpacing.md,
         leading: hasLeading
             ? PageBackButton(
@@ -232,7 +243,15 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
                 onPressed: onLeading,
               )
             : null,
-        middle: Semantics(header: true, child: barTitle),
+        middle: showBrand
+            ? const Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: BrandLogo(fontSize: 20),
+                ),
+              )
+            : Semantics(header: true, child: barTitle),
         trailing: actions.isEmpty
             ? null
             : Padding(
@@ -307,5 +326,6 @@ class _PageHeader extends SliverPersistentHeaderDelegate {
       onLeading != old.onLeading ||
       actions != old.actions ||
       topPadding != old.topPadding ||
-      centerTitle != old.centerTitle;
+      centerTitle != old.centerTitle ||
+      showBrand != old.showBrand;
 }

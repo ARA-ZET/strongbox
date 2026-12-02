@@ -106,7 +106,7 @@ class _ClientDeliveryRequestScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('New Delivery Request', style: tt.displaySmall),
+            Text('Get items back', style: tt.displaySmall),
             const SizedBox(height: AppSpacing.md),
             ...steps,
           ],
@@ -154,7 +154,8 @@ class _ItemsStep extends ConsumerWidget {
                 crossAxisCount: columns,
                 mainAxisSpacing: AppSpacing.sm + 4,
                 crossAxisSpacing: AppSpacing.sm + 4,
-                mainAxisExtent: 104,
+                // Two lines of text + padding; taller rows read as empty.
+                mainAxisExtent: 72,
               ),
               itemCount: eligible.length,
               itemBuilder: (context, index) {
@@ -213,17 +214,11 @@ class _ItemsStep extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              Text('UNIT ${unit.qrCodeId}',
+                              Text(unit.qrCodeId,
                                   style: tt.bodySmall),
                             ],
                           ),
                         ),
-                        const Icon(Icons.check_circle_outline,
-                            size: 16, color: AppColors.statusSuccess),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text('In Storage',
-                            style: tt.bodySmall?.copyWith(
-                                color: AppColors.statusSuccess)),
                       ],
                     ),
                   ),
@@ -242,7 +237,7 @@ class _ItemsStep extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Job Summary', style: tt.titleMedium),
+          Text('Summary', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.sm + 4),
           if (selected.isEmpty)
             Text('No items selected yet.',
@@ -279,8 +274,7 @@ class _ItemsStep extends ConsumerWidget {
               const Icon(Icons.schedule,
                   size: 16, color: AppColors.textSecondary),
               const SizedBox(width: AppSpacing.xs),
-              Text('ESTIMATED: 1–2 BUSINESS DAYS',
-                  style: tt.bodySmall?.copyWith(letterSpacing: 0.5)),
+              Text('Usually 1–2 business days', style: tt.bodySmall),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -289,7 +283,7 @@ class _ItemsStep extends ConsumerWidget {
             child: ElevatedButton.icon(
               onPressed: selected.isEmpty ? null : onNext,
               icon: const Icon(Icons.arrow_forward, size: 18),
-              label: const Text('Continue to Date'),
+              label: const Text('Continue'),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -300,7 +294,7 @@ class _ItemsStep extends ConsumerWidget {
                   : () => ref
                       .read(deliveryRequestProvider.notifier)
                       .clearSelection(),
-              child: const Text('Clear Selection'),
+              child: const Text('Clear selection'),
             ),
           ),
         ],
@@ -325,9 +319,8 @@ class _ItemsStep extends ConsumerWidget {
         const SizedBox(width: AppSpacing.sm + 4),
         Expanded(
           child: Text(
-            'Select the units you wish to have delivered to your location.',
-            style: tt.bodySmall
-                ?.copyWith(fontStyle: FontStyle.italic),
+            'Tick what you want delivered.',
+            style: tt.bodySmall,
           ),
         ),
       ],
@@ -392,7 +385,7 @@ class _DateStep extends ConsumerWidget {
         children: [
           Text('Choose date & time window', style: tt.headlineSmall),
           const SizedBox(height: AppSpacing.lg),
-          Text('Delivery Date', style: tt.labelLarge),
+          Text('Delivery date', style: tt.labelLarge),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -421,7 +414,7 @@ class _DateStep extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Time Window', style: tt.labelLarge),
+          Text('Time window', style: tt.labelLarge),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm + 4,
@@ -448,7 +441,7 @@ class _DateStep extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Special Instructions', style: tt.labelLarge),
+          Text('Special instructions', style: tt.labelLarge),
           const SizedBox(height: AppSpacing.sm),
           TextFormField(
             initialValue: draft.instructions,
@@ -469,13 +462,13 @@ class _DateStep extends ConsumerWidget {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg),
                 ),
                 onPressed: draft.date == null ? null : onNext,
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: const Text('Continue to Address'),
+                label: const Text('Continue'),
               ),
             ],
           ),
@@ -633,7 +626,7 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg),
                 ),
@@ -642,7 +635,7 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
                     ? _continue
                     : null,
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: const Text('Review Request'),
+                label: const Text('Review request'),
               ),
             ],
           ),
@@ -744,8 +737,8 @@ class _ConfirmStep extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'StrongBox Guard Protection is active for all items '
-                    'in transit.',
+                    'Every item is scanned out of storage, and you sign '
+                    'when it arrives.',
                     style: tt.bodySmall,
                   ),
                 ),
@@ -763,7 +756,7 @@ class _ConfirmStep extends ConsumerWidget {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 52),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl),
                 ),
@@ -776,7 +769,7 @@ class _ConfirmStep extends ConsumerWidget {
                             strokeWidth: 2, color: AppColors.accentDeep),
                       )
                     : const Icon(Icons.check_circle_outline, size: 18),
-                label: const Text('Confirm Request'),
+                label: const Text('Confirm request'),
               ),
             ],
           ),

@@ -15,6 +15,7 @@ import '../../../core/widgets/storage_unit_card.dart';
 import '../providers/clients_providers.dart';
 import '../providers/inventory_providers.dart';
 import '../widgets/add_box_dialog.dart';
+import '../../../core/theme/responsive.dart';
 
 /// All Inventory, grouped by customer (A–Z), with client/status/type
 /// filters. Design: admin_all_inventory/screen.png.
@@ -76,7 +77,7 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
                   children: [
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
+                        minimumSize: Size(0, context.buttonHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                       ),
                       // Everything the filters show, grouped by client.
@@ -92,7 +93,7 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.navy,
                         foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 48),
+                        minimumSize: Size(0, context.buttonHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                       ),
                       onPressed: _addBox,
@@ -308,9 +309,9 @@ class _FilterRow extends ConsumerWidget {
   const _FilterRow();
 
   static const _statuses = [
-    ('all', 'All Status'),
-    ('inStorage', 'In Storage'),
-    ('inTransit', 'In Transit'),
+    ('all', 'All status'),
+    ('inStorage', 'In storage'),
+    ('inTransit', 'In transit'),
     ('pending', 'Pending'),
   ];
 
@@ -341,7 +342,7 @@ class _FilterRow extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(8),
                 items: [
                   const DropdownMenuItem(
-                      value: 'all', child: Text('All Clients')),
+                      value: 'all', child: Text('All clients')),
                   for (final client in clients)
                     DropdownMenuItem(
                         value: client.id, child: Text(client.displayName)),
@@ -381,7 +382,7 @@ class _FilterRow extends ConsumerWidget {
               value: typeFilter,
               borderRadius: BorderRadius.circular(8),
               items: const [
-                DropdownMenuItem(value: 'all', child: Text('All Types')),
+                DropdownMenuItem(value: 'all', child: Text('All types')),
                 DropdownMenuItem(value: 'closed', child: Text('Closed Box')),
                 DropdownMenuItem(value: 'open', child: Text('Open Box')),
               ],
@@ -434,7 +435,7 @@ class _AddBoxGhostCard extends StatelessWidget {
                   color: AppColors.accentDeep, size: 28),
             ),
             const SizedBox(height: 12),
-            Text('Add New Box',
+            Text('Add new box',
                 style: textTheme.titleMedium),
             const SizedBox(height: 4),
             Padding(

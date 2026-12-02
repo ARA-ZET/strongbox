@@ -59,9 +59,8 @@ class PushPermissionBanner extends ConsumerWidget {
         ref.watch(systemNotificationRepositoryProvider).needsHomeScreenInstall) {
       return _Prompt(
         icon: Icons.add_to_home_screen_outlined,
-        message: 'To get notifications on your iPhone, add StrongBox to your '
-            'Home Screen: tap the Share button, then "Add to Home Screen", '
-            'and open StrongBox from there.',
+        message: 'To get notifications on iPhone, add StrongBox to your Home '
+            'Screen (Share → Add to Home Screen) and open it from there.',
         // ignore: use_null_aware_elements — build_runner can't parse `?x` yet.
         actions: [if (notNow != null) notNow],
       );
@@ -70,8 +69,7 @@ class PushPermissionBanner extends ConsumerWidget {
       return const _Prompt(
         icon: Icons.notifications_off_outlined,
         message: 'Notifications are turned off for StrongBox on this device. '
-            'Turn them on in your phone or browser settings to get them in '
-            'the notification bar.',
+            'Turn them on in Settings.',
         actions: [],
       );
     }

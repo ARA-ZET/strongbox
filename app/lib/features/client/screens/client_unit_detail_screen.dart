@@ -29,7 +29,6 @@ import '../../admin/providers/notifications_providers.dart';
 import '../../../core/utils/public_ref.dart';
 import '../providers/client_providers.dart';
 import '../utils/client_orders.dart';
-import '../../../core/widgets/table_scroll.dart';
 import '../../../core/utils/qr_link.dart';
 import '../../../core/widgets/storage_image.dart';
 
@@ -99,6 +98,7 @@ class _OrderLink extends ConsumerWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: TextButton.icon(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
         onPressed: () => context.go('/client/orders/${job.id}'),
         icon: const Icon(Icons.local_shipping_outlined, size: 18),
         label: Text('${job.type.label} ${jobRef(job)} · '
@@ -149,6 +149,7 @@ class _UnitDetailBody extends ConsumerWidget {
         );
 
         final right = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _VaultSpecCard(unit: unit),
             const SizedBox(height: AppSpacing.lg),
@@ -367,8 +368,8 @@ class _PackingCardState extends ConsumerState<_PackingCard> {
           step('3', 'Photograph the sealed box with the label showing.'),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Your photos help you find things later and are the record of '
-            'how you packed. Your driver sees them at collection.',
+            'Photos help you find things later and show how you packed. Your '
+            'driver sees them.',
             style: tt.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -715,7 +716,7 @@ class _LocationBar extends ConsumerWidget {
                   children: [
                     Text(
                       unit.warehouseLocationId == null
-                          ? 'Secure StrongBox Facility'
+                          ? 'Secure StrongBox facility'
                           : 'Secure Facility, ${unit.warehouseLocationId}',
                       style: tt.titleMedium,
                     ),
@@ -731,7 +732,7 @@ class _LocationBar extends ConsumerWidget {
           );
           final button = ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 48),
+              minimumSize: Size(0, context.buttonHeight),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
             onPressed: canRequest
@@ -744,7 +745,7 @@ class _LocationBar extends ConsumerWidget {
                 : null,
             icon: const Icon(Icons.local_shipping_outlined, size: 18),
             label: Text(
-              canRequest ? 'Request This Back' : 'Already on the move',
+              canRequest ? 'Get this back' : 'Already on the move',
             ),
           );
 
@@ -780,9 +781,9 @@ class _JourneyCard extends StatelessWidget {
 
   static const _steps = [
     (StorageStatus.pendingPickup, 'Pickup'),
-    (StorageStatus.inTransit, 'In Transit'),
-    (StorageStatus.inStorage, 'In Storage'),
-    (StorageStatus.pendingDelivery, 'Pending Delivery'),
+    (StorageStatus.inTransit, 'In transit'),
+    (StorageStatus.inStorage, 'In storage'),
+    (StorageStatus.pendingDelivery, 'On its way back'),
     (StorageStatus.delivered, 'Delivered'),
   ];
 
@@ -802,68 +803,99 @@ class _JourneyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Current Journey Status', style: tt.titleMedium),
+          Text('Journey', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.md),
-          TableScroll(
-            minWidth: 560,
-            child: Row(
-              children: [
-                for (final (index, step) in _steps.indexed) ...[
-                  if (index > 0)
-                    Expanded(
-                      child: Container(
-                        height: 3,
-                        color: index <= current
-                            ? AppColors.accentDeep
-                            : AppColors.border,
-                      ),
-                    ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
+          // Equal columns that fit a phone (no sideways scroll): each draws
+          // the halves of the line either side of its circle, so the line
+          // runs through the circles' centres and labels centre under them.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (index, step) in _steps.indexed)
+                Expanded(
+                  child: Column(
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: index <= current
-                              ? AppColors.accentDeep
-                              : AppColors.surfaceContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          index < current
-                              ? Icons.check
-                              : index == current
-                              ? Icons.inventory_2_outlined
-                              : Icons.more_horiz,
-                          size: 18,
-                          color: index <= current
-                              ? Colors.white
-                              : AppColors.textHint,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _line(
+                              visible: index > 0,
+                              done: index <= current,
+                              gapAtEnd: true,
+                            ),
+                          ),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: index <= current
+                                  ? AppColors.accentDeep
+                                  : AppColors.surfaceContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              index < current
+                                  ? Icons.check
+                                  : index == current
+                                  ? Icons.inventory_2_outlined
+                                  : Icons.more_horiz,
+                              size: 16,
+                              color: index <= current
+                                  ? AppColors.onAccent
+                                  : AppColors.textHint,
+                            ),
+                          ),
+                          Expanded(
+                            child: _line(
+                              visible: index < _steps.length - 1,
+                              done: index < current,
+                              gapAtEnd: false,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: AppSpacing.sm - 2),
                       Text(
                         step.$2,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
                         style: tt.bodySmall?.copyWith(
                           fontWeight: index == current
-                              ? FontWeight.w700
+                              ? FontWeight.w600
                               : FontWeight.w400,
                           color: index <= current
-                              ? AppColors.accentDeep
+                              ? AppColors.textPrimary
                               : AppColors.textHint,
                         ),
                       ),
                     ],
                   ),
-                ],
-              ],
-            ),
+                ),
+            ],
           ),
         ],
       ),
     );
   }
+
+  /// Half of the line between two steps, with its gap on the circle's
+  /// side only so two halves meet as one line.
+  static Widget _line({
+    required bool visible,
+    required bool done,
+    required bool gapAtEnd,
+  }) =>
+      Container(
+        height: 2,
+        margin: gapAtEnd
+            ? const EdgeInsets.only(right: AppSpacing.xs)
+            : const EdgeInsets.only(left: AppSpacing.xs),
+        color: !visible
+            ? Colors.transparent
+            : done
+            ? AppColors.accentDeep
+            : AppColors.border,
+      );
 }
 
 // ------------------------------------------------------------- items inside
@@ -883,7 +915,7 @@ class _ItemsInside extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Items Inside (${items.length})', style: tt.headlineSmall),
+        Text('Items inside (${items.length})', style: tt.headlineSmall),
         const SizedBox(height: AppSpacing.sm + 4),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -966,10 +998,8 @@ class _VaultSpecCard extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final prices = ref.watch(priceCatalogProvider);
 
-    Widget label(String text) => Text(
-      text.toUpperCase(),
-      style: tt.bodySmall?.copyWith(letterSpacing: 0.8),
-    );
+    // Same small sentence-case labels as an order's Details card.
+    Widget label(String text) => Text(text, style: tt.bodySmall);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -981,7 +1011,7 @@ class _VaultSpecCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Vault Specifications', style: tt.titleMedium),
+          Text('Details', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.md),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1090,7 +1120,7 @@ class _VaultSpecCard extends ConsumerWidget {
           Text(
             unit.createdAt == null
                 ? '—'
-                : DateFormat('MMM d, y • HH:mm').format(unit.createdAt!),
+                : DateFormat('d MMM y, HH:mm').format(unit.createdAt!),
             style: tt.bodyMedium,
           ),
           if (unit.description?.isNotEmpty ?? false) ...[
@@ -1133,7 +1163,7 @@ class _ActivityCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Security & Activity', style: tt.titleMedium),
+          Text('Activity', style: tt.titleMedium),
           const SizedBox(height: AppSpacing.md),
           events.when(
             loading: () => const Center(child: CircularProgressIndicator()),

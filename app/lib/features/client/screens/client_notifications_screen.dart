@@ -186,7 +186,7 @@ class _ClientNotificationsScreenState
                                 color: AppColors.accentDeep),
                           )
                         : const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('Save Preferences'),
+                    label: const Text('Save preferences'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),

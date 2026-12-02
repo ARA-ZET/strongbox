@@ -26,7 +26,7 @@ class _NavItem {
 const _mainNav = [
   _NavItem('Dashboard', Icons.grid_view_outlined, '/admin/dashboard'),
   _NavItem('Inventory', Icons.inventory_2_outlined, '/admin/inventory'),
-  _NavItem('Job Tracking', Icons.local_shipping_outlined, '/admin/jobs',
+  _NavItem('Job tracking', Icons.local_shipping_outlined, '/admin/jobs',
       shortLabel: 'Jobs'),
   _NavItem('Fleet', Icons.directions_car_outlined, '/admin/fleet'),
   _NavItem('Clients', Icons.group_outlined, '/admin/clients'),
@@ -35,8 +35,8 @@ const _mainNav = [
 ];
 
 const _secondaryNav = [
-  _NavItem('QR Management', Icons.qr_code_2_outlined, '/admin/qr'),
-  _NavItem('Driver Issues', Icons.report_problem_outlined, '/admin/issues'),
+  _NavItem('QR labels', Icons.qr_code_2_outlined, '/admin/qr'),
+  _NavItem('Driver issues', Icons.report_problem_outlined, '/admin/issues'),
   _NavItem('Notifications', Icons.notifications_outlined,
       '/admin/notifications'),
   _NavItem('Settings', Icons.settings_outlined, '/admin/settings'),
@@ -128,7 +128,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                         ),
                       ),
                       Text(
-                        'Logistics Control',
+                        'Operations',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: Colors.white60,
@@ -157,7 +157,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                   child: ElevatedButton.icon(
                     onPressed: _openQuickScan,
                     icon: const Icon(Icons.qr_code_scanner, size: 20),
-                    label: const Text('Quick Scan'),
+                    label: const Text('Quick scan'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -234,7 +234,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       title: const BrandLogo(fontSize: 20),
       actions: [
         IconButton(
-          tooltip: 'Quick Scan',
+          tooltip: 'Quick scan',
           icon: const Icon(Icons.qr_code_scanner,
               color: AppColors.textSecondary),
           onPressed: _openQuickScan,

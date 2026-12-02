@@ -39,7 +39,7 @@ class _AdminIssuesScreenState extends ConsumerState<AdminIssuesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Driver Issues', style: tt.displaySmall),
+            Text('Driver issues', style: tt.displaySmall),
             const SizedBox(height: AppSpacing.xs),
             Text('Problems drivers reported on the road or at a job.',
                 style:

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -46,7 +45,6 @@ class DriverShiftScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text('Shift Status', style: tt.headlineSmall),
               const Spacer(),
               if (model != null)
                 Row(
@@ -62,7 +60,7 @@ class DriverShiftScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(model.onBreak ? 'On Break' : 'Active Now',
+                    Text(model.onBreak ? 'On break' : 'Active now',
                         style: tt.bodyMedium?.copyWith(
                           color: model.onBreak
                               ? AppColors.statusWarning
@@ -118,7 +116,7 @@ class _StartShiftCard extends ConsumerWidget {
             child: ElevatedButton(
               onPressed: () => reportFailure(context, 'Could not start shift',
                   () => ref.read(shiftActionsProvider.notifier).startShift()),
-              child: const Text('Start Shift'),
+              child: const Text('Start shift'),
             ),
           ),
         ],
@@ -180,10 +178,11 @@ class _ElapsedCardState extends ConsumerState<_ElapsedCard> {
           const SizedBox(height: 8),
           Text(
             _elapsed(),
-            style: GoogleFonts.robotoMono(
-              fontSize: 44,
-              fontWeight: FontWeight.w700,
+            // Tabular figures: the digits tick every second without the
+            // line shifting.
+            style: tt.displayLarge?.copyWith(
               color: Colors.white,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 16),
@@ -202,7 +201,7 @@ class _ElapsedCardState extends ConsumerState<_ElapsedCard> {
                           .read(shiftActionsProvider.notifier)
                           .endShift(shift.id)),
                   icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: const Text('End Shift'),
+                  label: const Text('End shift'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -272,7 +271,7 @@ class _EidCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Driver Name', style: tt.bodySmall),
+                    Text('Driver', style: tt.bodySmall),
                     Text(user?.name ?? 'Driver', style: tt.titleMedium),
                     const SizedBox(height: 8),
                     Text('Employee ID', style: tt.bodySmall),

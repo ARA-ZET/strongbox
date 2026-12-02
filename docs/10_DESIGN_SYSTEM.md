@@ -21,7 +21,7 @@ class AppColors {
   // Text
   static const textPrimary   = Color(0xFF1A1A2E);
   static const textSecondary = Color(0xFF44474E);
-  static const textHint      = Color(0xFF75777E);
+  static const textHint      = Color(0xFF586A84);
 
   // Border
   static const border = Color(0xFFC5C6CF);
@@ -34,10 +34,10 @@ class AppColors {
   static const statusPastDueBg = Color(0xFFFFF0D4);
 
   // Status — text/icon colours
-  static const statusSuccess = Color(0xFF00A858);
-  static const statusWarning = Color(0xFFE67E22);
+  static const statusSuccess = Color(0xFF00783F);
+  static const statusWarning = Color(0xFFAD4A00);
   static const statusError   = Color(0xFFBA1A1A);
-  static const statusPending = Color(0xFF44474E);
+  static const statusPending = Color(0xFF67696F);
   static const statusPastDue = Color(0xFF835500);
 
   // Overlays
@@ -57,7 +57,9 @@ Font: **Inter** via `google_fonts`. Load once in `app_theme.dart`.
 | display | 28px | 24px | Bold (700) | Page headlines (`displaySmall`) |
 | headline | 22px | 18px | Bold (700) | Section / card titles (`headlineSmall`) |
 | title | 16px | 16px | SemiBold (600) | Card and list titles (`titleMedium`) |
-| label | 14px | 14px | Medium (500) | Table headers, chips, buttons (`labelLarge`) |
+| label | 14px | 14px | Medium (500) | Table headers, chips, field labels (`labelLarge`) |
+| button | 15px | 14px | SemiBold (600) | Every button label — filled, outlined, text (token `font.size.button`) |
+| bar | 17px | 17px | SemiBold (600) | Slim page-bar titles: `MobilePage` and every `AppBar` (token `font.size.bar`) |
 | body | 14px | 14px | Regular (400) | Table rows, body text (`bodyMedium`) |
 | caption | 12px | 12px | Regular (400) | Timestamps, hints (`bodySmall`) |
 | overline | 11px | 11px | Medium (500) | ALL CAPS labels (`labelSmall`) |
@@ -66,6 +68,26 @@ Phone sizes come from `font.sizeCompact` in `packages/tokens/tokens.json`; `Resp
 applies them below 600px. Tracking: 0 for text sizes, slightly negative for display and
 headline (Inter). All 15 Material text styles are defined — none fall back to Material's
 larger, wider-tracked defaults.
+
+Figures are proportional: Inter's tabular "1" leaves gaps in static values ("R 1 5 1"). Opt in
+with `FontFeature.tabularFigures()` only for numbers that tick (the shift timer) or line up in
+columns.
+
+**Copy is sentence case** — buttons, headings, field labels, page titles: "Save changes",
+"Create account", "Email address". ALL CAPS only for small overline section labels
+("PERSONAL DETAILS"), never for buttons or chips.
+
+**Copy is short and plain.** Most people read it on a phone, so:
+
+- Helper text and hints: one or two short sentences, about 90 characters at most. Say what
+  happens next or what to do, not how the system works.
+- Don't repeat what the screen already shows (a button, a link, a price next to it).
+- Keep every fact a person acts on: when they are billed, what can't be undone, what they
+  must do. Cut the rest.
+- Plain words over formal ones: "Link them to keep tracking", not "Please assign them to
+  maintain tracking integrity".
+- Closure, privacy and contract wording carries legal promises. Shorten it only if every
+  promise stays (see `docs/05` and `web/app/privacy`).
 
 ```dart
 // Usage
@@ -128,31 +150,46 @@ class AppShadow {
 
 ## Buttons
 
-### Primary Button (amber)
-- Background: `AppColors.amber`
-- Text: `AppColors.amberDark`
-- Height: 48px
-- Border radius: 8px
-- Font: 14px SemiBold
-- Loading state: amber `CircularProgressIndicator` replaces label
+One spec for every button. On tablets and desktops it matches the site's
+`web/components/ui/Button.tsx`; on phones (< 600px) it is the size of the buttons in the apps
+people already use. It lives in `AppTheme` (button themes), so screens use plain
+`ElevatedButton` / `OutlinedButton` / `TextButton` and only override what differs. For an
+inline button use `minimumSize: Size(0, context.buttonHeight)` (Elevated and Outlined are
+full-width by default); never hard-code 48. Phones still get a 48px tap area
+(`MaterialTapTargetSize.padded`).
 
-### Secondary Button (navy outline)
-- Background: transparent
-- Border: 1.5px `AppColors.navy`
-- Text: `AppColors.navy`
-- Height: 48px
-- Border radius: 8px
+| | Primary (`ElevatedButton`, `PrimaryButton`) | Secondary (`OutlinedButton`, `SecondaryButton`) | Text (`TextButton`) |
+|---|---|---|---|
+| Fill | `AppColors.accent` | none | none |
+| Label | `onAccent`, 15px SemiBold (phone 14px) | `navyDeep`, 15px SemiBold (phone 14px) | `accentDeep`, 15px SemiBold (phone 14px) |
+| Border | — | 1px `borderStrong` (navy-deep 25%); `navyDeep` when pressed/hovered | — |
+| Height | 48px (phone 44px) | 48px (phone 44px) | 40px |
+| Padding | 20px sides (phone 16px) | 20px sides (phone 16px) | Material default |
+| Radius | 12px (`AppRadius.md`) | 12px | — |
+| Icon | 20px (phone 18px), 8px gap | 20px (phone 18px), 8px gap | 20px (phone 18px) |
 
-### Destructive Button (red)
-- Background: `AppColors.statusError`
-- Text: white
-- Height: 48px
-- Border radius: 8px
+- Destructive: `DestructiveButton` (red fill, white label), same size.
+- A text button that starts a column (an "Add items" link under a list) takes
+  `TextButton.styleFrom(padding: EdgeInsets.zero)` so its icon lines up with the content
+  above, not 12px in.
+- A text button in a card's title row is compact (`shrinkWrap` + `VisualDensity.compact`,
+  no padding) so the title sits where it does on cards without one.
 
-### Ghost Button (text only)
-- No background, no border
-- Text: `AppColors.navy` or `AppColors.amber`
-- Used for inline actions
+## Page bars
+
+`MobilePage` and `AppBarTheme` share one look, so pages with their own `AppBar` (driver job,
+sign-off, report issue) line up with the rest: 52px tall, a 48px back / close button with the
+title straight after it, 17px SemiBold `navyDeep`, mist (`scaffold`) at rest and white once
+content scrolls under it.
+
+A portal's home tabs (client: Home, My Storage, Orders, Billing, Account) pass
+`showBrand: true`: the bar shows the StrongBox logo and name on the left, the page's actions
+on the right, and the large page title below. Admin phones get the same bar from `AdminShell`.
+
+**Tables on phones.** A table whose columns don't fit a phone becomes a list below 600px
+(`context.isCompact`): one row per record, with what people scan for first. The admin jobs
+list and the dashboard's "Today's jobs" use `JobListTile`, which shows the client and status,
+then the type, reference and when, then the driver.
 
 ### FAB (floating action)
 - Background: `AppColors.amber`
@@ -187,9 +224,9 @@ Always use the `StatusChip` widget. Supported status strings:
 
 | Status string | Background | Text colour |
 |---|---|---|
-| `completed`, `active`, `delivered`, `inStorage`, `available` | `#E8F5F0` | `#00A858` |
-| `inProgress`, `inTransit`, `pendingDelivery`, `onJob` | `#FFF3E0` | `#E67E22` |
-| `scheduled`, `pending`, `pendingPickup`, `assigned` | `#F0F0F0` | `#44474E` |
+| `completed`, `active`, `delivered`, `inStorage`, `available` | `#E8F5F0` | `#00783F` |
+| `inProgress`, `inTransit`, `pendingDelivery`, `onJob` | `#FFF3E0` | `#AD4A00` |
+| `scheduled`, `pending`, `pendingPickup`, `assigned` | `#F0F0F0` | `#4A5A72` |
 | `cancelled`, `critical`, `archived` | `#FFEBEB` | `#BA1A1A` |
 | `pastDue`, `unpaid` | `#FFF0D4` | `#835500` |
 

@@ -188,9 +188,8 @@ class _ClientContractScreenState extends ConsumerState<ClientContractScreen> {
         icon: Icons.info_outline,
         color: AppColors.skyTint,
         iconColor: AppColors.accentDeep,
-        text: 'Your driver goes through the contract with you at the door, '
-            'once every item is scanned. You can sign on their phone, or '
-            'they can send it here for you to sign.',
+        text: 'Your driver goes through this with you at the door. Sign on '
+            'their phone, or they\'ll send it here.',
       );
     }
     return Column(
@@ -200,8 +199,8 @@ class _ClientContractScreenState extends ConsumerState<ClientContractScreen> {
             style: tt.headlineSmall),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Your driver is with you and has sent this to your phone. Read it '
-          'through, then sign at the bottom.',
+          'Your driver sent this to your phone. Read it, then sign at the '
+          'bottom.',
           style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),

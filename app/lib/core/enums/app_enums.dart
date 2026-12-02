@@ -193,9 +193,10 @@ String _title(String camel) {
   final spaced = camel.replaceAllMapped(
       RegExp('([A-Z])'), (m) => ' ${m[1]}');
   final trimmed = spaced.trim();
+  // Sentence case, like all app copy: "Pending pickup", not "Pending Pickup".
   return trimmed.isEmpty
       ? trimmed
-      : '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+      : '${trimmed[0].toUpperCase()}${trimmed.substring(1).toLowerCase()}';
 }
 
 extension UserRoleX on UserRole {
@@ -267,7 +268,7 @@ extension StorageStatusX on StorageStatus {
 
 extension JobStatusX on JobStatus {
   String get label => switch (this) {
-        JobStatus.pendingConfirmation => 'Awaiting Confirmation',
+        JobStatus.pendingConfirmation => 'Awaiting confirmation',
         JobStatus.collected => 'Collected',
         _ => _title(name),
       };
@@ -302,7 +303,7 @@ extension JobTypeX on JobType {
   String get label => switch (this) {
         JobType.pickup => 'Pickup',
         JobType.delivery => 'Delivery',
-        JobType.supplyDrop => 'Supply Drop-off',
+        JobType.supplyDrop => 'Supply drop-off',
       };
 }
 
@@ -315,8 +316,8 @@ extension UnitConditionX on UnitCondition {
 
 extension UnitTypeX on UnitType {
   String get label => switch (this) {
-        UnitType.closed => 'Closed Box',
-        UnitType.open => 'Open Box',
+        UnitType.closed => 'Closed box',
+        UnitType.open => 'Open box',
       };
 }
 
@@ -355,7 +356,7 @@ extension IssueTypeX on IssueType {
 extension IssueStatusX on IssueStatus {
   String get label => switch (this) {
         IssueStatus.open => 'Open',
-        IssueStatus.inReview => 'In Review',
+        IssueStatus.inReview => 'In review',
         IssueStatus.resolved => 'Resolved',
       };
 }
@@ -367,7 +368,7 @@ extension IssueStatusX on IssueStatus {
 extension ShiftStatusX on ShiftStatus {
   String get label => switch (this) {
         ShiftStatus.active => 'Active',
-        ShiftStatus.onBreak => 'On Break',
+        ShiftStatus.onBreak => 'On break',
         ShiftStatus.ended => 'Ended',
       };
 }

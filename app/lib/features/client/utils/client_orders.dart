@@ -297,8 +297,8 @@ List<ClientTodo> clientTodos({
         kind: TodoKind.packing,
         title: 'Get ${_count(toPack.length, 'item')} ready$when',
         detail:
-            'Label each one and photograph what you pack — '
-            '$photographed of ${toPack.length} photographed.',
+            'Label and photograph each one — $photographed of '
+            '${toPack.length} done.',
         route: '/client/orders/${job.id}',
       ),
     );

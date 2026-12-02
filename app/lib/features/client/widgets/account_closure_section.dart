@@ -64,9 +64,9 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
       context,
       title: 'Close your account?',
       message:
-          'It closes in $closureGraceDays days, once your items are '
-          'back with you and your invoices are settled. Then your sign-in '
-          'and contact details are deleted. You can cancel until then.',
+          'It closes in $closureGraceDays days, once your items are back and '
+          'invoices are paid. Then your sign-in and contact details are '
+          'deleted. You can cancel until then.',
       confirmLabel: 'Close my account',
       isDestructive: true,
     );
@@ -141,9 +141,8 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
           Text(
             blockers.isEmpty
                 ? "Everything's done. We'll close it on that date."
-                : "Before then, finish these. If anything's still "
-                      "outstanding on the day, we close it as soon as "
-                      "it's done.",
+                : "Finish these first. If anything is still open on the day, "
+                    "we close once it's done.",
             style: tt.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -237,9 +236,8 @@ class _AccountClosureSectionState extends ConsumerState<AccountClosureSection> {
                         children: [
                           Text(
                             'Your account closes $closureGraceDays days '
-                            'after you ask. That leaves time to get your '
-                            'items back and settle any invoices, and you '
-                            'can change your mind until then.',
+                            'after you ask, so you can get your items back '
+                            'and settle invoices. You can cancel until then.',
                             style: tt.bodyMedium?.copyWith(
                               color: AppColors.textSecondary,
                             ),

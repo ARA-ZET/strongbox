@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -215,27 +218,28 @@ class _HeaderCard extends StatelessWidget {
     final actions = client.isClosed
         ? const StatusChip(status: 'archived', label: 'Closed')
         : Wrap(
-      spacing: 12,
-      runSpacing: 8,
+      // 8, not 12: Edit, New job and ⋮ then fit one line on a phone.
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            minimumSize: Size(0, context.buttonHeight),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
           onPressed: () => ClientFormDialog.show(context, existing: client),
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          label: const Text('Edit Profile'),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit profile'),
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            minimumSize: Size(0, context.buttonHeight),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
           onPressed: () => context.go('/admin/jobs/new'),
-          icon: const Icon(Icons.add_box_outlined, size: 18),
-          label: const Text('New Job'),
+          icon: const Icon(Icons.add),
+          label: const Text('New job'),
         ),
         if (!client.isClosing)
           PopupMenuButton<String>(
@@ -257,11 +261,12 @@ class _HeaderCard extends StatelessWidget {
     );
 
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
+      // 16 on phones like every other card, so the actions fit one line.
+      padding: EdgeInsets.all(context.cardPadding),
+      decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [AppTheme.cardShadow],
+        borderRadius: AppRadius.md,
+        boxShadow: [AppTheme.cardShadow],
       ),
       child: desktop
           ? Row(children: [Expanded(child: identity), actions])
@@ -442,7 +447,7 @@ class _InsightCard extends StatelessWidget {
               const Icon(Icons.insights, color: AppColors.sky, size: 22),
               const SizedBox(width: 10),
               Text(
-                'Logistics Insight',
+                'Notes',
                 style: textTheme.titleMedium
                     ?.copyWith(color: AppColors.sky),
               ),
@@ -451,8 +456,7 @@ class _InsightCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             insight ??
-                'No insight recorded for this client yet. Notes added by '
-                    'operations will appear here.',
+                'No notes about this client yet.',
             style: textTheme.bodyMedium
                 ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
           ),
@@ -498,7 +502,7 @@ class _StoredInventoryCardState extends ConsumerState<_StoredInventoryCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Stored Inventory', style: textTheme.titleMedium),
+                    Text('Stored inventory', style: textTheme.titleMedium),
                     Text('Active boxes under custody',
                         style: textTheme.bodySmall),
                   ],
@@ -690,7 +694,7 @@ class _JobHistoryCard extends ConsumerWidget {
               children: [
                 Expanded(
                     child:
-                        Text('Job History', style: textTheme.headlineSmall)),
+                        Text('Job history', style: textTheme.headlineSmall)),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
@@ -699,7 +703,7 @@ class _JobHistoryCard extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   onPressed: () => context.go('/admin/jobs'),
-                  child: const Text('View All Jobs'),
+                  child: const Text('View all jobs'),
                 ),
               ],
             ),
@@ -789,8 +793,8 @@ class _JobHistoryCard extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             job.type == JobType.pickup
-                                ? 'Pickup Service'
-                                : 'Delivery Service',
+                                ? 'Pickup service'
+                                : 'Delivery service',
                             style: textTheme.bodyMedium,
                           ),
                         ],

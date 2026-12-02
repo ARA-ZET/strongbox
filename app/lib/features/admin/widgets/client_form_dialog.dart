@@ -95,23 +95,23 @@ class _ClientFormDialogState extends ConsumerState<ClientFormDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(editing ? 'Edit Client' : 'New Client',
+                Text(editing ? 'Edit client' : 'New client',
                     style: textTheme.headlineSmall),
                 const SizedBox(height: 20),
-                _field('Full Name', _name,
+                _field('Full name', _name,
                     validator: (value) => (value ?? '').trim().isEmpty
                         ? 'Name is required'
                         : null),
-                _field('Email Address', _email,
+                _field('Email address', _email,
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) =>
                         (value ?? '').contains('@') ? null : 'Enter a valid email'),
-                _field('Phone Number', _phone,
+                _field('Phone number', _phone,
                     keyboardType: TextInputType.phone),
                 _field('Address', _address, maxLines: 2),
                 const SizedBox(height: 8),
                 DialogActions(
-                saving: _saving, onSave: _save, saveLabel: editing ? 'Save Changes' : 'Create Client'),
+                saving: _saving, onSave: _save, saveLabel: editing ? 'Save changes' : 'Create client'),
               ],
             ),
           ),

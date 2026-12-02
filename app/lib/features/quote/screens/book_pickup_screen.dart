@@ -17,6 +17,7 @@ import '../../../core/widgets/mobile_page.dart';
 import '../../client/providers/client_providers.dart';
 import '../providers/quote_providers.dart';
 import '../widgets/quote_widgets.dart';
+import '../../../core/theme/responsive.dart';
 
 final _day = DateFormat('EEEE d MMMM');
 
@@ -182,14 +183,13 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                 ),
                 const _NextStep(
                   number: 2,
-                  text: 'Print the labels from your order and stick one on '
-                      'each item. No printer? Your driver brings them.',
+                  text: 'Stick a label on each item. No printer? Your driver '
+                      'brings them.',
                 ),
                 _NextStep(
                   number: 3,
-                  text: 'On the day, check the list on the driver\'s phone '
-                      'and sign. Billing starts then: '
-                      '${formatZar(booked.monthlyZar)}/month, plus '
+                  text: 'On the day, check the list and sign. Billing starts '
+                      'then: ${formatZar(booked.monthlyZar)}/month plus '
                       '${formatZar(booked.onceOffZar)} once-off.',
                 ),
               ],
@@ -371,7 +371,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                   children: [
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
+                        minimumSize: Size(0, context.buttonHeight),
                       ),
                       onPressed: _pickDate,
                       icon: const Icon(Icons.event_outlined),
@@ -396,8 +396,8 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
               const SizedBox(height: AppSpacing.md),
               QuoteSection(
                 title: 'Packing supplies',
-                subtitle: 'Need empty boxes and wrapping before pickup day? '
-                    'We\'ll drop them off first — free with your booking.',
+                subtitle: 'Need boxes or wrapping before pickup day? We\'ll '
+                    'drop them off first — free.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -420,7 +420,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                     if (_suppliesFirst && _canSupplyFirst) ...[
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
+                          minimumSize: Size(0, context.buttonHeight),
                         ),
                         onPressed: _pickSupplyDate,
                         icon: const Icon(Icons.event_outlined),
@@ -569,8 +569,8 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Nothing is charged now. We confirm your booking first; '
-              'you\'re invoiced monthly once your items are collected.',
+              'Nothing is charged now. We\'ll confirm your booking, then '
+              'bill monthly from collection.',
               textAlign: TextAlign.center,
               style: tt.bodySmall,
             ),
@@ -597,8 +597,8 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                 form,
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Nothing is charged now. We confirm your booking first; '
-                  'you\'re invoiced monthly once your items are collected.',
+                  'Nothing is charged now. We\'ll confirm your booking, then '
+                  'bill monthly from collection.',
                   textAlign: TextAlign.center,
                   style: tt.bodySmall,
                 ),
@@ -732,7 +732,7 @@ class _ConfirmBar extends StatelessWidget {
               ElevatedButton(
                 // The theme's disabled colours vanish on navy.
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   disabledBackgroundColor: AppColors.navySoft,
                   disabledForegroundColor: AppColors.onNavyVariant,
                 ),

@@ -23,6 +23,7 @@ import '../../../core/utils/public_ref.dart';
 import '../../../core/widgets/stat_grid.dart';
 import '../../notifications/widgets/important_alerts.dart';
 import '../../notifications/widgets/push_permission_banner.dart';
+import '../widgets/job_list_tile.dart';
 
 /// Admin landing page: alert banner, summary counts, today's jobs table and
 /// the recent activity feed. Design: admin_portal_dashboard/screen.png.
@@ -95,8 +96,8 @@ class _UnlinkedQrBanner extends ConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Attention: $count unlinked QR codes detected. Please assign '
-              'them to boxes to maintain tracking integrity.',
+              '$count QR labels aren\'t linked to a box yet. Link them to '
+              'keep tracking.',
               style: textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
@@ -233,27 +234,24 @@ class _SummaryRow extends ConsumerWidget {
       SummaryCard(
         icon: Icons.inventory_2_outlined,
         value: '$units',
-        label: 'Units in Storage',
-        trend: '+4%',
+        label: 'Units in storage',
       ),
       SummaryCard(
         icon: Icons.assignment_outlined,
         value: '$active',
-        label: 'Active Jobs Today',
-        trend: 'Ongoing',
+        label: 'Active jobs today',
       ),
       SummaryCard(
         icon: Icons.upload_outlined,
         value: '$pickupsCount',
-        label: 'Pending Pickups',
-        trend: pickupsCount > 3 ? 'High Priority' : null,
+        label: 'Pending pickups',
+        trend: pickupsCount > 3 ? 'High priority' : null,
         trendPositive: false,
       ),
       SummaryCard(
         icon: Icons.local_shipping_outlined,
         value: '$deliveries',
-        label: 'Pending Deliveries',
-        trend: 'Sch. Today',
+        label: 'Pending deliveries',
       ),
     ];
 
@@ -299,7 +297,7 @@ class _TodaysJobsCardState extends ConsumerState<_TodaysJobsCard> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text("Today's Jobs", style: textTheme.headlineSmall),
+                  child: Text("Today's jobs", style: textTheme.headlineSmall),
                 ),
                 if (context.isCompact)
                   IconButton(
@@ -326,7 +324,7 @@ class _TodaysJobsCardState extends ConsumerState<_TodaysJobsCard> {
                   ),
                   onPressed: () => context.go('/admin/jobs/new'),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('New Job'),
+                  label: const Text('New job'),
                 ),
               ],
             ),
@@ -360,6 +358,25 @@ class _TodaysJobsCardState extends ConsumerState<_TodaysJobsCard> {
 
     return Column(
       children: [
+        if (context.isCompact)
+          Column(
+            children: [
+              for (final (i, job) in visible.indexed) ...[
+                const Divider(height: 1),
+                JobListTile(
+                  job: job,
+                  // Never show a Firebase id on screen.
+                  clientName: clientNames[job.clientId] ?? 'Client',
+                  driverName:
+                      job.driverId == null ? null : driverNames[job.driverId],
+                  when: settings.windowLabel(job.timeWindow),
+                  onTap: () => context.go('/admin/jobs?job=${job.id}'),
+                ),
+                if (i == visible.length - 1) const Divider(height: 1),
+              ],
+            ],
+          )
+        else
         TableScroll(
   minWidth: 640,
   child: Column(
@@ -560,7 +577,7 @@ class _RecentActivityCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Recent Activity', style: textTheme.headlineSmall),
+          Text('Recent activity', style: textTheme.headlineSmall),
           const SizedBox(height: 16),
           activity.when(
             loading: () => const Center(
@@ -588,7 +605,7 @@ class _RecentActivityCard extends ConsumerWidget {
               style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppColors.border)),
               onPressed: () => context.go('/admin/reports'),
-              child: const Text('View Full Audit Log'),
+              child: const Text('View full audit log'),
             ),
           ),
         ],

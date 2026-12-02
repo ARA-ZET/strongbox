@@ -7,6 +7,8 @@ import '../../../core/constants/contact_info.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/contact_us_card.dart';
@@ -15,7 +17,7 @@ import '../providers/auth_provider.dart';
 
 /// Login — navy full-screen background.
 /// Desktop (>768px): centred 480px card + stats chips below.
-/// Mobile: accent logo header + "Welcome Back" card.
+/// Mobile: accent logo header + "Welcome back" card.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -506,7 +508,7 @@ class _SignInCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text('Email Address', style: textTheme.labelLarge),
+            Text('Email address', style: textTheme.labelLarge),
             const SizedBox(height: 6),
             _EmailField(controller: emailController),
             const SizedBox(height: 16),
@@ -539,7 +541,7 @@ class _SignInCard extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             PrimaryButton(
-              label: 'Sign In',
+              label: 'Sign in',
               onPressed: onSignIn,
               loading: loading,
             ),
@@ -653,84 +655,100 @@ class _MobileLayout extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: const BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.md,
               ),
               child: Form(
                 key: formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Same words and label style as the desktop form and
+                    // the sign-up page.
+                    Text('Welcome back', style: textTheme.displaySmall),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Welcome Back',
-                      style: textTheme.displaySmall?.copyWith(
-                        color: AppColors.navy,
+                      'Sign in to manage your storage.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'EMAIL',
-                      style: textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text('Email address', style: textTheme.labelLarge),
+                    const SizedBox(height: 6),
                     _EmailField(controller: emailController),
-                    const SizedBox(height: 20),
-                    Text(
-                      'PASSWORD',
-                      style: textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.md),
+                    Text('Password', style: textTheme.labelLarge),
+                    const SizedBox(height: 6),
                     _PasswordField(
                       controller: passwordController,
                       obscure: obscurePassword,
                       onToggleObscure: onToggleObscure,
                       onSubmitted: onSignIn,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.xs),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Checkbox(
-                              value: rememberDevice,
-                              onChanged: onToggleRemember,
+                        // The box sits flush with the fields' left edge
+                        // (a bare Checkbox pads itself to a 48px target);
+                        // the whole row is the tap target instead.
+                        InkWell(
+                          onTap: () => onToggleRemember(!rememberDevice),
+                          borderRadius: AppRadius.sm,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.sm + 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox.square(
+                                  dimension: 20,
+                                  child: Checkbox(
+                                    value: rememberDevice,
+                                    onChanged: onToggleRemember,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  'Remember device',
+                                  style: textTheme.bodyMedium,
+                                ),
+                              ],
                             ),
-                            Text(
-                              'Remember device',
-                              style: textTheme.bodyMedium,
-                            ),
-                          ],
+                          ),
                         ),
                         InkWell(
                           onTap: onForgotPassword,
-                          child: Text(
-                            'Forgot password?',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.accentDeep,
-                              fontWeight: FontWeight.w600,
+                          borderRadius: AppRadius.sm,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.sm + 4),
+                            child: Text(
+                              'Forgot password?',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: AppColors.accentDeep,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.sm),
                     PrimaryButton(
-                      label: 'SIGN IN',
+                      label: 'Sign in',
                       onPressed: onSignIn,
                       loading: loading,
                     ),
-                    const SizedBox(height: 24),
-                    const _OrDivider(label: 'OR'),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.lg),
+                    const _OrDivider(label: 'or'),
+                    const SizedBox(height: AppSpacing.lg),
                     _GoogleButton(onPressed: onGoogle),
                   ],
                 ),
@@ -886,7 +904,6 @@ class _GoogleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(

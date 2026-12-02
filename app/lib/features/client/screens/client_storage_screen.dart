@@ -111,7 +111,7 @@ class ClientStorageScreen extends ConsumerWidget {
               if (stored.isNotEmpty) Builder(
                 builder: (context) {
                   final search = AppSearchBar(
-                    hint: 'Search storage units, items, or IDs...',
+                    hint: 'Search your items',
                     onChanged: (value) => ref
                         .read(storageSearchQueryProvider.notifier)
                         .set(value),
@@ -247,6 +247,7 @@ class ClientStorageScreen extends ConsumerWidget {
           return MobilePage(
             title: 'My Storage',
             largeTitle: true,
+            showBrand: true,
             actions: [
               if (stored.isNotEmpty)
                 IconButton(
@@ -345,7 +346,7 @@ class _UnitRow extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    unit.label.isEmpty ? 'Storage Unit' : unit.label,
+                    unit.label.isEmpty ? 'Storage unit' : unit.label,
                     style: tt.titleSmall?.copyWith(fontSize: 15),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -454,7 +455,7 @@ class _ClientUnitCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    unit.label.isEmpty ? 'Storage Unit' : unit.label,
+                    unit.label.isEmpty ? 'Storage unit' : unit.label,
                     style: tt.titleMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

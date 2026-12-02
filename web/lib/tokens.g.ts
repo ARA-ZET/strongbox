@@ -17,20 +17,21 @@ export const tokens = {
     "surfaceContainer": "#E3ECF7",
     "textPrimary": "#10203A",
     "textSecondary": "#4A5A72",
-    "textHint": "#6B7F9C",
+    "textHint": "#586A84",
     "onNavy": "#DCE9FA",
     "onNavyVariant": "#9FB8DA",
     "border": "#C3D2E6",
+    "borderStrong": "#0A1A3340",
     "overlay": "#0A1A3380",
     "cardShadow": "#0A1A330A",
     "cardShadowStrong": "#0A1A3314",
-    "statusSuccess": "#00A858",
+    "statusSuccess": "#00783F",
     "statusSuccessBg": "#E8F5F0",
-    "statusWarning": "#E67E22",
+    "statusWarning": "#AD4A00",
     "statusWarningBg": "#FFF3E0",
     "statusError": "#BA1A1A",
     "statusErrorBg": "#FFEBEB",
-    "statusPending": "#75777E",
+    "statusPending": "#67696F",
     "statusPendingBg": "#F0F0F0",
     "statusPastDue": "#835500",
     "statusPastDueBg": "#FFF0D4"
@@ -57,7 +58,9 @@ export const tokens = {
       "title": 16,
       "label": 14,
       "body": 14,
-      "caption": 12
+      "caption": 12,
+      "button": 15,
+      "bar": 17
     },
     "$sizeCompactComment": "Phone widths (< 600px): a tighter scale so page titles, section headings and card titles step down clearly on small screens.",
     "sizeCompact": {
@@ -66,7 +69,9 @@ export const tokens = {
       "title": 16,
       "label": 14,
       "body": 14,
-      "caption": 12
+      "caption": 12,
+      "button": 14,
+      "bar": 17
     },
     "weight": {
       "regular": 400,
@@ -91,20 +96,21 @@ export const cssVariables = `:root {
   --color-surface-container: #E3ECF7;
   --color-text-primary: #10203A;
   --color-text-secondary: #4A5A72;
-  --color-text-hint: #6B7F9C;
+  --color-text-hint: #586A84;
   --color-on-navy: #DCE9FA;
   --color-on-navy-variant: #9FB8DA;
   --color-border: #C3D2E6;
+  --color-border-strong: rgba(10, 26, 51, 0.251);
   --color-overlay: rgba(10, 26, 51, 0.502);
   --color-card-shadow: rgba(10, 26, 51, 0.039);
   --color-card-shadow-strong: rgba(10, 26, 51, 0.078);
-  --color-status-success: #00A858;
+  --color-status-success: #00783F;
   --color-status-success-bg: #E8F5F0;
-  --color-status-warning: #E67E22;
+  --color-status-warning: #AD4A00;
   --color-status-warning-bg: #FFF3E0;
   --color-status-error: #BA1A1A;
   --color-status-error-bg: #FFEBEB;
-  --color-status-pending: #75777E;
+  --color-status-pending: #67696F;
   --color-status-pending-bg: #F0F0F0;
   --color-status-past-due: #835500;
   --color-status-past-due-bg: #FFF0D4;
@@ -124,10 +130,14 @@ export const cssVariables = `:root {
   --font-label: 14px;
   --font-body: 14px;
   --font-caption: 12px;
+  --font-button: 15px;
+  --font-bar: 17px;
   --font-display-compact: 24px;
   --font-headline-compact: 18px;
   --font-title-compact: 16px;
   --font-label-compact: 14px;
   --font-body-compact: 14px;
   --font-caption-compact: 12px;
+  --font-button-compact: 14px;
+  --font-bar-compact: 17px;
 }`;

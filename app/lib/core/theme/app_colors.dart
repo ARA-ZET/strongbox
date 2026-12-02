@@ -44,6 +44,10 @@ class AppColors {
   // Border
   static const border = DesignTokens.border;
 
+  /// Secondary-button outline: navy-deep at 25%, the site's
+  /// `border-navy-deep/25`.
+  static const borderStrong = DesignTokens.borderStrong;
+
   // Overlays
   static const overlay = DesignTokens.overlay; // 50% navy-deep
   static const cardShadow = DesignTokens.cardShadow; // 4% navy-deep

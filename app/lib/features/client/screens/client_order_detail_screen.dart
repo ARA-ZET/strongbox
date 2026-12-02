@@ -231,7 +231,22 @@ class _Card extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(title, style: tt.titleMedium)),
-              if (action != null) action!,
+              if (action != null)
+                Theme(
+                // A compact, flush-right action, so the title sits where it
+                // does on cards without one.
+                data: Theme.of(context).copyWith(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  textButtonTheme: TextButtonThemeData(
+                    style: Theme.of(context).textButtonTheme.style?.copyWith(
+                          padding: const WidgetStatePropertyAll(
+                              EdgeInsets.zero),
+                        ),
+                  ),
+                ),
+                child: action!,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm + 4),
@@ -415,10 +430,9 @@ class _ItemsCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    '1. Print the labels and stick one on each box or item '
-                    '(no printer? your driver brings them).\n'
-                    '2. Tap each item to photograph what you pack and note '
-                    'what\'s inside.',
+                    '1. Stick a label on each item. No printer? Your driver '
+                    'brings them.\n2. Tap each item to photograph it and '
+                    'note what\'s inside.',
                     style: tt.bodySmall,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -455,7 +469,9 @@ class _ItemsCard extends ConsumerWidget {
           if (canAmend)
             Align(
               alignment: Alignment.centerLeft,
+              // No side padding: the icon lines up with the items above.
               child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: () => AddPickupItemsDialog.show(context,
                     job: job, editor: PickupEditor.client),
                 icon: const Icon(Icons.add, size: 18),
@@ -467,13 +483,11 @@ class _ItemsCard extends ConsumerWidget {
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Text(
                 canAmend
-                    ? '${formatZarMonthly(monthly)} for these items. You can '
-                        'add, remove or change them until your driver '
-                        'arrives; you confirm the final list when you sign '
-                        'at pickup, and billing starts then.'
+                    ? '${formatZarMonthly(monthly)} for these items. Change '
+                        'them until your driver arrives. Billing starts when '
+                        'you sign at pickup.'
                     : '${formatZarMonthly(monthly)} for these items. Your '
-                        'driver can still update the list with you before '
-                        'you sign.',
+                        'driver can still update the list before you sign.',
                 style: tt.bodySmall,
               ),
             ),
@@ -763,9 +777,8 @@ class _SignContractCard extends StatelessWidget {
           Text('Sign your storage contract', style: tt.titleMedium),
           const SizedBox(height: 2),
           Text(
-            '$driver sent it to your phone. Check the items they collected '
-            'and the monthly price, then sign. They countersign to finish '
-            'the pickup.',
+            '$driver sent it to your phone. Check the items and price, then '
+            'sign.',
             style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.sm + 4),
@@ -927,9 +940,8 @@ class _InvoiceCard extends ConsumerWidget {
                         'pickup and emailed to you.'
                   : itemised.isNotEmpty
                   ? 'Billed on your next invoice once the job is done.'
-                  : 'Includes transport (the collection and your return '
-                        'delivery) and any packing help. Billed '
-                        'on your next monthly invoice once the job is done.',
+                  : 'Transport both ways and any packing help. On your next '
+                      'invoice after the job.',
               style: tt.bodySmall,
             ),
           ],

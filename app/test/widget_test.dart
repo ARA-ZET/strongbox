@@ -12,7 +12,7 @@ void main() {
         home: Scaffold(body: StatusChip(status: 'in_transit')),
       ),
     );
-    expect(find.text('In Transit'), findsOneWidget);
+    expect(find.text('In transit'), findsOneWidget);
   });
 
   testWidgets('PrimaryButton shows spinner when loading', (tester) async {

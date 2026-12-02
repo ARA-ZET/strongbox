@@ -452,8 +452,8 @@ class _TeamSection extends ConsumerWidget {
     return _Card(
       title: 'Team & roles',
       subtitle:
-          'Admins run operations; drivers get the driver app. People '
-          'sign up in the app first, then you give them access here.',
+          'Admins run operations; drivers use the driver app. They sign up '
+          'first, then you give access here.',
       action: TextButton.icon(
         onPressed: () async {
           final picked = await _AddMemberDialog.show(context);
@@ -654,8 +654,8 @@ class _AddMemberDialogState extends ConsumerState<_AddMemberDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'They need a StrongBox account first — ask them to sign up in '
-              'the app, then enter the same email here.',
+              'Ask them to sign up in the app first, then enter that email '
+              'here.',
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -785,9 +785,7 @@ class _BusinessSectionState extends ConsumerState<_BusinessSection>
     return _Card(
       title: 'Business details',
       subtitle:
-          'The contact details on the login screen and the "Need help? '
-          'Contact us" cards in the client app, and how clients pay '
-          'their invoices.',
+          'Contact details shown to clients, and how they pay invoices.',
       child: Form(
         key: formKey,
         child: Column(
@@ -799,7 +797,7 @@ class _BusinessSectionState extends ConsumerState<_BusinessSection>
                 _field(
                   _phone,
                   'Contact phone',
-                  hint: '+27 071 909 0839',
+                  hint: '071 909 0839',
                   keyboardType: TextInputType.phone,
                   validator: _required,
                 ),
@@ -946,8 +944,8 @@ class _OperationsSectionState extends ConsumerState<_OperationsSection>
     return _Card(
       title: 'Operations',
       subtitle:
-          'Shown when admins create jobs and clients book a delivery. '
-          'Jobs already booked keep their window.',
+          'Offered when booking jobs and deliveries. Booked jobs keep their '
+          'window.',
       child: Form(
         key: formKey,
         child: Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/responsive.dart';
 
 /// Cancel + primary action row for the bottom of a custom [Dialog].
 ///
@@ -42,7 +43,7 @@ class DialogActions extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.sm + 4),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(minimumSize: const Size(96, 48)),
+          style: ElevatedButton.styleFrom(minimumSize: Size(96, context.buttonHeight)),
           onPressed: saving ? null : onSave,
           child: saving
               ? const SizedBox(

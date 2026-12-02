@@ -133,6 +133,20 @@ class PushNotifications extends _$PushNotifications {
     state = AsyncData(status);
   }
 
+  /// Picks up notifications turned on in the phone's or browser's settings
+  /// (what the Notifications page tells someone who refused to do) when
+  /// the app comes back to the front. Never prompts: only a refusal from
+  /// this session is looked at again, so the prompt's own pause and resume
+  /// can't loop.
+  Future<void> recheck() async {
+    final uid = _uid;
+    if (uid == null || state.valueOrNull != PushPermission.denied) return;
+    final status = await ref.read(pushRepositoryProvider).permission();
+    if (status != PushPermission.granted || _uid != uid) return;
+    await _register(uid);
+    state = const AsyncData(PushPermission.granted);
+  }
+
   /// Forgets this device's token so the next person to sign in here does
   /// not receive the previous user's pushes. Never throws.
   Future<void> unregister() async {

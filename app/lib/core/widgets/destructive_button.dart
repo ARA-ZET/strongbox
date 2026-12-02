@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
+import '../theme/responsive.dart';
 
 /// Red button for dangerous actions (doc 11).
 class DestructiveButton extends StatelessWidget {
@@ -23,7 +24,7 @@ class DestructiveButton extends StatelessWidget {
     final style = ElevatedButton.styleFrom(
       backgroundColor: AppColors.statusError,
       foregroundColor: Colors.white,
-      minimumSize: Size(fullWidth ? double.infinity : 0, 48),
+      minimumSize: Size(fullWidth ? double.infinity : 0, context.buttonHeight),
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
     );
 

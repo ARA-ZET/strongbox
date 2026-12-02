@@ -81,19 +81,25 @@ test("closing clears contact details but keeps name and email", () => {
   assert.equal(user.isDeleted, true);
 });
 
-test("closing an order keeps the suburb, drops the street and notes", () => {
-  const patch = closedJobPatch({
-    address: { line1: "3 Kloof Rd", line2: "Flat 2", city: "Gardens",
-      postCode: "8001", country: "ZA", lat: -33.9, lng: 18.4 },
-    accessNotes: "Gate 1234#", notes: "Ring twice",
-  });
-  assert.deepEqual(patch.address, { line1: "", line2: null, city: "Gardens",
-    state: null, postCode: "", country: "ZA", lat: null, lng: null });
-  assert.equal(patch.accessNotes, null);
-  assert.equal(patch.notes, null);
-  assert.ok(!("clientSignatureUrl" in patch)); // kept until purge
-  assert.ok(!("photoIds" in patch));
-});
+test("closing an order keeps the suburb, drops the street, notes and phone",
+    () => {
+      const patch = closedJobPatch({
+        address: { line1: "3 Kloof Rd", line2: "Flat 2", city: "Gardens",
+          postCode: "8001", country: "ZA", lat: -33.9, lng: 18.4 },
+        accessNotes: "Gate 1234#", notes: "Ring twice",
+        clientName: "Cee Client", clientPhone: "082 555 0101",
+      });
+      assert.deepEqual(patch.address, { line1: "", line2: null,
+        city: "Gardens", state: null, postCode: "", country: "ZA", lat: null,
+        lng: null });
+      assert.equal(patch.accessNotes, null);
+      assert.equal(patch.notes, null);
+      // Copied onto the order for the driver; the client's phone goes now.
+      assert.equal(patch.clientPhone, null);
+      assert.ok(!("clientName" in patch)); // kept until purge
+      assert.ok(!("clientSignatureUrl" in patch)); // kept until purge
+      assert.ok(!("photoIds" in patch));
+    });
 
 test("purging leaves only the account number and QR codes", () => {
   assert.deepEqual(purgedClientPatch("client-1"),
@@ -102,7 +108,7 @@ test("purging leaves only the account number and QR codes", () => {
     label: "Grandma's letters" }),
   { label: "SBX-1234-A1", description: null, tags: [], photoIds: [] });
   assert.equal(purgedUnitPatch({}).label, "Unit");
-  assert.deepEqual(purgedJobPatch(), { recipientName: null,
+  assert.deepEqual(purgedJobPatch(), { clientName: null, recipientName: null,
     clientSignatureUrl: null, photoIds: [], driverNotes: null,
     contractPath: null });
   // Invoice records stay; the PDFs naming the client go.

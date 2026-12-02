@@ -79,6 +79,8 @@ class QuoteScreen extends ConsumerWidget {
                     CustomItemQuoteRow(index: i),
                   if (catalog.offersMeasured)
                     TextButton.icon(
+                      // No side padding: lines up with the rows above.
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
                       onPressed: () => CustomItemDialog.show(context),
                       icon: const Icon(Icons.straighten),
                       label: const Text('Add your own item by size'),
@@ -90,8 +92,8 @@ class QuoteScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               QuoteSection(
                 title: 'Packing & supplies (optional)',
-                subtitle: 'Empty boxes come free with every box you store. '
-                    'Add wrapping, or a packer to help on the day — once-off.',
+                subtitle: 'Boxes are free with storage. Wrapping and a '
+                    'packer are once-off extras.',
                 child: Column(
                   children: [
                     for (final supply in catalog.activeSupplies)
@@ -105,9 +107,8 @@ class QuoteScreen extends ConsumerWidget {
             const QuoteSection(
               title: 'Pickup vehicle',
               subtitle:
-                  'Priced per trip: one to collect, one for your return '
-                  'delivery, both paid at collection. Pick the size that '
-                  'fits your load.',
+                  'Two trips (collect and return), paid at collection. Pick '
+                  'a size that fits your load.',
               child: VehicleChoice(),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -141,8 +142,7 @@ class QuoteScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               inPortal
-                  ? 'Add the boxes and items you want us to store, choose a '
-                        'pickup vehicle, then book your collection.'
+                  ? 'Add what you want stored, pick a vehicle, then book.'
                   : 'We collect, store and bring your things back when you '
                         'ask. No minimum term.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),

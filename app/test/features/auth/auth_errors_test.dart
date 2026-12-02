@@ -34,7 +34,7 @@ void main() {
     test('no Google account on the phone says how to fix it', () {
       final error = google(GoogleSignInExceptionCode.unknownError,
           'No credential available: no accounts');
-      expect(error.message, contains('no Google account'));
+      expect(error.message, contains('No Google account'));
     });
 
     test('misconfiguration points to email sign-in, not raw SDK text', () {

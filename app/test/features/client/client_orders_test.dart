@@ -170,7 +170,7 @@ void main() {
       expect(todos[1].urgent, isTrue);
       // u3 is already collected — two left to pack, one photographed.
       expect(todos[2].title, 'Get 2 items ready for Thu 12 Nov');
-      expect(todos[2].detail, contains('1 of 2 photographed'));
+      expect(todos[2].detail, contains('1 of 2 done'));
     });
 
     test('nothing to do when all is quiet', () {

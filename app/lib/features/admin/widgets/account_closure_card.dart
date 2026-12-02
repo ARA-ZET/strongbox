@@ -14,6 +14,7 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/destructive_button.dart';
 import '../../../core/widgets/dialog_actions.dart';
 import '../providers/account_closure_providers.dart';
+import '../../../core/theme/responsive.dart';
 
 final _date = DateFormat('d MMMM y');
 
@@ -175,8 +176,8 @@ class _AccountClosureCardState extends ConsumerState<AccountClosureCard> {
 
     return [
       Text(
-        '$who$when. It closes automatically on that date once everything '
-        'below is done, or later, as soon as it is.',
+        '$who$when. It closes on that date if everything below is done, '
+        'otherwise as soon as it is.',
         style: tt.bodyMedium,
       ),
       if (closure.reason != null && closure.reason!.isNotEmpty) ...[
@@ -194,7 +195,7 @@ class _AccountClosureCardState extends ConsumerState<AccountClosureCard> {
         runSpacing: AppSpacing.sm,
         children: [
           OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            style: OutlinedButton.styleFrom(minimumSize: Size(0, context.buttonHeight)),
             onPressed: _busy ? null : _cancel,
             child: const Text('Cancel closure'),
           ),
@@ -298,10 +299,9 @@ class _StartClosureDialogState extends ConsumerState<StartClosureDialog> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'For a client who asked by email or phone. It closes in '
-                '$closureGraceDays days, once their items are back and '
-                'invoices are settled. They are emailed and can cancel '
-                'until then.',
+                'For a client who asked by email or phone. Closes in '
+                '$closureGraceDays days, once items are back and invoices '
+                'settled. They\'re emailed and can cancel until then.',
                 style: tt.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.sm),

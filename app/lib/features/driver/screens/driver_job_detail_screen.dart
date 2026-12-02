@@ -25,6 +25,7 @@ import '../utils/driver_step_hint.dart';
 import '../utils/job_address.dart';
 import '../../../core/widgets/storage_image.dart';
 import '../../../core/widgets/mobile_page.dart';
+import '../../../core/theme/responsive.dart';
 
 /// Driver's single job: where, what, and the next step — start, check in,
 /// scan, photograph, sign off and (pickups) receive at the facility.
@@ -49,7 +50,7 @@ class DriverJobDetailScreen extends ConsumerWidget {
               ? context.pop()
               : context.go('/driver/jobs'),
         ),
-        title: const Text('Job Details'),
+        title: const Text('Job'),
       ),
       body: job.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -134,10 +135,11 @@ class _JobDetailBody extends ConsumerWidget {
                           : AppColors.statusSuccessBg,
                       borderRadius: BorderRadius.circular(999),
                     ),
+                    // Same chip as the job list ("Pickup", not "PICKUP").
                     child: Text(
-                      job.type.label.toUpperCase(),
-                      style: tt.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      job.type.label,
+                      style: tt.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: pickup || supplyRun
                             ? AppColors.accentDeep
                             : AppColors.statusSuccess,
@@ -164,7 +166,7 @@ class _JobDetailBody extends ConsumerWidget {
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
+                          minimumSize: Size(0, context.buttonHeight),
                           backgroundColor: AppColors.navy,
                           foregroundColor: AppColors.onAccent,
                         ),
@@ -178,7 +180,7 @@ class _JobDetailBody extends ConsumerWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
+                            minimumSize: Size(0, context.buttonHeight),
                             side: const BorderSide(color: AppColors.navy),
                             foregroundColor: AppColors.navy,
                           ),
@@ -291,7 +293,9 @@ class _JobDetailBody extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
+                  // No side padding: the icon lines up with the cards above.
                   child: TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
                     onPressed: () =>
                         context.push('/driver/report-issue?jobId=${job.id}'),
                     icon: const Icon(Icons.report_problem_outlined, size: 18),
@@ -454,10 +458,8 @@ class _ManifestTile extends ConsumerWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Not collecting ${box.displayCode}?',
-      message: "Use this when the client doesn't have this item to hand "
-          "over. It's removed from the pickup and they won't be charged "
-          "for it. This can't be undone here — ask the office if it was a "
-          'mistake.',
+      message: "For an item the client can't hand over. It's removed and not "
+          "charged. To undo, ask the office.",
       confirmLabel: 'Not collected',
       cancelLabel: 'Back',
       isDestructive: true,
@@ -636,7 +638,6 @@ class _BottomBar extends ConsumerWidget {
 
     Widget button(String label, IconData icon, VoidCallback? onPressed) =>
         SizedBox(
-          height: 56,
           child: ElevatedButton.icon(
             onPressed: busy ? null : onPressed,
             icon: Icon(icon),
@@ -807,7 +808,7 @@ class _BottomBar extends ConsumerWidget {
         () => context.push('/driver/scan?jobId=${job.id}&photo=1'),
       );
     }
-    return button('Get Client Sign-Off', Icons.draw_outlined, signOff);
+    return button('Get client sign-off', Icons.draw_outlined, signOff);
   }
 }
 

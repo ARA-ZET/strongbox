@@ -81,7 +81,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Client Directory', style: textTheme.displaySmall),
+        Text('Client directory', style: textTheme.displaySmall),
         const SizedBox(height: 4),
         Text(
           'Manage relationships and storage subscriptions for $total clients.',
@@ -106,9 +106,9 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               borderRadius: BorderRadius.circular(8),
               items: const [
-                DropdownMenuItem(value: 'all', child: Text('All Clients')),
+                DropdownMenuItem(value: 'all', child: Text('All clients')),
                 DropdownMenuItem(value: 'active', child: Text('Active')),
-                DropdownMenuItem(value: 'pastDue', child: Text('Past Due')),
+                DropdownMenuItem(value: 'pastDue', child: Text('Past due')),
                 DropdownMenuItem(
                     value: 'cancelled', child: Text('Cancelled')),
                 DropdownMenuItem(value: 'closing', child: Text('Closing')),
@@ -373,7 +373,7 @@ class _ClientRowState extends ConsumerState<_ClientRow> {
                   onSelected: (action) => _handleAction(action, client),
                   itemBuilder: (_) => const [
                     PopupMenuItem(
-                        value: 'view', child: Text('View Details')),
+                        value: 'view', child: Text('View details')),
                     PopupMenuItem(value: 'edit', child: Text('Edit')),
                     PopupMenuItem(
                         value: 'deactivate', child: Text('Deactivate')),

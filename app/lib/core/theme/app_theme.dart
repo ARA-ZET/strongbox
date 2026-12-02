@@ -21,6 +21,10 @@ class AppTheme {
   /// window class — every phone in portrait).
   static const double compactBreakpoint = 600;
 
+  /// Button height on phones and on larger screens.
+  static const double buttonHeightCompact = 44;
+  static const double buttonHeightRegular = 48;
+
   /// Web `shadow-tactile`.
   static const cardShadow = BoxShadow(
     blurRadius: 20,
@@ -37,6 +41,24 @@ class AppTheme {
 
   static ThemeData _build({required bool compact}) {
     final textTheme = _textTheme(compact: compact);
+
+    // One button for every variant — filled, outlined and text alike — with
+    // 12px corners and a semibold label. Tablets and desktops match the site
+    // (web/components/ui/Button.tsx): 48px tall, 20px side padding, 15px
+    // label, 20px icons. Phones use the size of the buttons in the apps
+    // people already use: 44px tall, 16px side padding, 14px label, 18px
+    // icons. Flutter still gives them a 48px tap area on phones
+    // (MaterialTapTargetSize.padded), so they stay easy to hit.
+    final buttonText = textTheme.labelLarge?.copyWith(
+      fontSize:
+          compact ? DesignTokens.fontButtonCompact : DesignTokens.fontButton,
+      fontWeight: FontWeight.w600,
+      height: 1.2,
+    );
+    final buttonHeight = compact ? buttonHeightCompact : buttonHeightRegular;
+    final buttonPadding = EdgeInsets.symmetric(
+        horizontal: compact ? AppSpacing.md : AppSpacing.md + AppSpacing.xs);
+    final buttonIconSize = compact ? 18.0 : 20.0;
 
     return ThemeData(
       useMaterial3: true,
@@ -71,8 +93,9 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.scaffold,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // 48px fields on phones, 52px on larger screens.
+        contentPadding: EdgeInsets.symmetric(
+            horizontal: 16, vertical: compact ? 12 : 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: AppColors.border),
@@ -100,33 +123,53 @@ class AppTheme {
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.onAccent,
           elevation: 0,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: Size.fromHeight(buttonHeight),
+          padding: buttonPadding,
+          iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: buttonText,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.onAccent,
-          minimumSize: const Size(64, 48),
+          minimumSize: Size(64, buttonHeight),
+          padding: buttonPadding,
+          iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: buttonText,
         ),
       ),
+      // The site's secondary button: a soft navy-deep/25 outline that firms
+      // up to solid navy-deep when pressed or hovered.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.navy,
-          side: const BorderSide(color: AppColors.navy, width: 1.5),
-          minimumSize: const Size.fromHeight(48),
+          foregroundColor: AppColors.navyDeep,
+          minimumSize: Size.fromHeight(buttonHeight),
+          padding: buttonPadding,
+          iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
-          textStyle: textTheme.labelLarge,
+          textStyle: buttonText,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.disabled)
+                  ? AppColors.border
+                  : states.contains(WidgetState.pressed) ||
+                          states.contains(WidgetState.hovered) ||
+                          states.contains(WidgetState.focused)
+                      ? AppColors.navyDeep
+                      : AppColors.borderStrong,
+            ),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accentDeep,
-          textStyle: textTheme.labelLarge,
+          iconSize: buttonIconSize,
+          textStyle: buttonText,
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -134,14 +177,45 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      // Matches MobilePage's slim bar, so screens with their own AppBar
+      // (driver job, sign-off…) line up with the rest: 52px tall, a 48px
+      // back button with the title right after it, 17px semibold, mist at
+      // rest and white once content scrolls under it.
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder)
+              ? AppColors.surface
+              : AppColors.scaffold,
+        ),
         foregroundColor: AppColors.navyDeep,
         surfaceTintColor: Colors.transparent,
+        shadowColor: AppColors.cardShadowStrong,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        titleTextStyle:
-            textTheme.titleMedium?.copyWith(color: AppColors.textPrimary),
+        scrolledUnderElevation: 1,
+        toolbarHeight: 52,
+        leadingWidth: 48,
+        titleSpacing: 0,
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          fontSize: compact ? DesignTokens.fontBarCompact : DesignTokens.fontBar,
+          color: AppColors.navyDeep,
+        ),
+      ),
+      // iOS-style: white thumb on a grey track, accent when on — no outline.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) &&
+                  !states.contains(WidgetState.selected)
+              ? AppColors.scaffold
+              : AppColors.surface,
+        ),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          final on = states.contains(WidgetState.selected);
+          if (states.contains(WidgetState.disabled)) {
+            return on ? AppColors.sky : AppColors.surfaceContainer;
+          }
+          return on ? AppColors.accent : AppColors.border;
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
@@ -263,15 +337,15 @@ class AppTheme {
 
     // Inter is drawn for 0 tracking at text sizes; large sizes tighten
     // slightly, as the site's headings do (Tailwind `tracking-tight`).
-    // Display and headline sizes carry the big numbers (R845, 5 items):
-    // tabular figures keep them from shifting as values change.
+    // Figures stay proportional: Inter's tabular "1" is padded to the width
+    // of an "8", which leaves gaps in static values ("R 1 5 1"). Numbers
+    // that tick (the shift timer) or line up in columns opt in per widget.
     TextStyle style(
       double size,
       FontWeight weight,
       Color color, {
       required double height,
       double tracking = 0,
-      bool tabular = false,
     }) =>
         GoogleFonts.inter(
           fontSize: size,
@@ -279,8 +353,6 @@ class AppTheme {
           color: color,
           height: height,
           letterSpacing: size * tracking,
-          fontFeatures:
-              tabular ? const [FontFeature.tabularFigures()] : null,
         );
 
     const bold = FontWeight.w700;
@@ -291,17 +363,17 @@ class AppTheme {
 
     return TextTheme(
       displayLarge: style(display + 8, bold, heading,
-          height: 1.15, tracking: -0.025, tabular: true),
+          height: 1.15, tracking: -0.025),
       displayMedium: style(display + 4, bold, heading,
-          height: 1.2, tracking: -0.02, tabular: true),
+          height: 1.2, tracking: -0.02),
       displaySmall: style(display, bold, heading,
-          height: 1.2, tracking: -0.02, tabular: true),
+          height: 1.2, tracking: -0.02),
       headlineLarge: style(headline + 4, bold, heading,
-          height: 1.25, tracking: -0.015, tabular: true),
+          height: 1.25, tracking: -0.015),
       headlineMedium: style(headline + 2, bold, heading,
-          height: 1.25, tracking: -0.015, tabular: true),
+          height: 1.25, tracking: -0.015),
       headlineSmall: style(headline, bold, heading,
-          height: 1.3, tracking: -0.01, tabular: true),
+          height: 1.3, tracking: -0.01),
       titleLarge: style(title + 2, semibold, heading, height: 1.35),
       titleMedium: style(title, semibold, heading, height: 1.4),
       titleSmall: style(title - 2, semibold, heading, height: 1.4),

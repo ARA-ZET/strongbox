@@ -160,7 +160,7 @@ class _ResendInviteButtonState extends ConsumerState<_ResendInviteButton> {
       ),
       onPressed: _sending ? null : _resend,
       icon: const Icon(Icons.forward_to_inbox_outlined, size: 18),
-      label: Text(_sending ? 'Sending…' : 'Resend Invite'),
+      label: Text(_sending ? 'Sending…' : 'Resend invite'),
     );
   }
 }
@@ -305,7 +305,7 @@ class _HeaderCard extends StatelessWidget {
           ),
           onPressed: () => context.go('/admin/jobs/new'),
           icon: const Icon(Icons.assignment_outlined, size: 18),
-          label: const Text('Assign to Job'),
+          label: const Text('Assign to job'),
         ),
         if (driver.invited) _ResendInviteButton(driver: driver),
         OutlinedButton.icon(
@@ -318,7 +318,7 @@ class _HeaderCard extends StatelessWidget {
             builder: (_) => _SendMessageDialog(driver: driver),
           ),
           icon: const Icon(Icons.chat_bubble_outline, size: 18),
-          label: const Text('Send Message'),
+          label: const Text('Send message'),
         ),
       ],
     );
@@ -400,10 +400,10 @@ class _StatsRow extends StatelessWidget {
     // Rating and on-time tracking wire up once driver sign-offs flow in
     // Stage 5; jobs-completed is live.
     final cards = [
-      card(Icons.star_outline, '—', 'Average Rating', AppColors.accentDeep),
-      card(Icons.schedule, '—', 'On-time Rate', AppColors.statusSuccess),
+      card(Icons.star_outline, '—', 'Average rating', AppColors.accentDeep),
+      card(Icons.schedule, '—', 'On-time rate', AppColors.statusSuccess),
       card(Icons.check_circle_outline, completed?.toString() ?? '…',
-          'Jobs Completed', AppColors.navy),
+          'Jobs completed', AppColors.navy),
     ];
 
     if (desktop) {
@@ -448,7 +448,7 @@ class _ActiveAssignmentCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Active Assignment',
+          Text('Active assignment',
               style: textTheme.titleMedium?.copyWith(color: Colors.white)),
           const SizedBox(height: 20),
           if (current == null)
@@ -460,7 +460,7 @@ class _ActiveAssignmentCard extends ConsumerWidget {
                     size: 40, color: Colors.white.withValues(alpha: 0.4)),
                 const SizedBox(height: 12),
                 Center(
-                  child: Text('Waiting for Assignment',
+                  child: Text('Waiting for a job',
                       style: textTheme.titleMedium
                           ?.copyWith(color: Colors.white)),
                 ),
@@ -478,7 +478,7 @@ class _ActiveAssignmentCard extends ConsumerWidget {
                 Center(
                   child: ElevatedButton(
                     onPressed: () => context.go('/admin/jobs/new'),
-                    child: const Text('Open Dispatch Board'),
+                    child: const Text('Open dispatch board'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -523,7 +523,7 @@ class _ActiveAssignmentCard extends ConsumerWidget {
                 side: const BorderSide(color: Colors.white54),
               ),
               onPressed: () => context.go('/admin/jobs'),
-              child: const Text('View in Jobs List'),
+              child: const Text('View in jobs list'),
             ),
           ],
         ],
@@ -583,10 +583,10 @@ class _ComplianceCard extends StatelessWidget {
         children: [
           Text('Compliance', style: textTheme.titleMedium),
           const SizedBox(height: 8),
-          row('CDL License', 'Verification pending onboarding'),
-          row('Hazmat Endorsement', 'Verification pending onboarding'),
-          row('Medical Certificate', 'Verification pending onboarding'),
-          row('D.O.T. Physical', 'Records arrive with driver onboarding',
+          row('CDL license', 'Verification pending onboarding'),
+          row('Hazmat endorsement', 'Verification pending onboarding'),
+          row('Medical certificate', 'Verification pending onboarding'),
+          row('D.O.T. physical', 'Records arrive with driver onboarding',
               warning: true),
         ],
       ),
@@ -619,11 +619,11 @@ class _RecentHistoryCard extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                    child: Text('Recent History',
+                    child: Text('Recent history',
                         style: textTheme.headlineSmall)),
                 TextButton(
                   onPressed: () => context.go('/admin/jobs'),
-                  child: const Text('View All →'),
+                  child: const Text('View all →'),
                 ),
               ],
             ),

@@ -20,7 +20,7 @@ void main() {
   testWidgets('goes straight from the form to account creation',
       (tester) async {
     await pump(tester);
-    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Continue to Billing'), findsNothing);
     expect(find.text('Billing'), findsNothing);
     expect(find.text('Review'), findsNothing);
@@ -29,7 +29,7 @@ void main() {
   testWidgets('validates the form before creating the account',
       (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Create Account'));
+    await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.text('Name is required'), findsOneWidget);
     expect(find.text('Email is required'), findsOneWidget);

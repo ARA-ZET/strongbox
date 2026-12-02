@@ -342,18 +342,22 @@ surface        #FFFFFF   ← cards, modals
 surfaceContainer #E3ECF7 ← table rows, progress track
 textPrimary    #10203A
 textSecondary  #4A5A72
-textHint       #6B7F9C
+textHint       #586A84
 border         #C3D2E6
 ```
 
 Buttons and cards use 12px radius (`AppRadius.md`), inputs 8px (`AppRadius.sm`).
+Every button is the site's: 48px, 15px semibold label, 20px icons (phones: 44px, 14px,
+18px; use `context.buttonHeight`, never a hard-coded 48); secondary = 1px `borderStrong`
+outline. Fields are 52px (phones 48px). Copy is sentence case ("Save changes", not "Save Changes" / "SAVE").
+See `docs/10_DESIGN_SYSTEM.md` → Buttons, Page bars.
 Shadows are navy-tinted: use `AppShadow.card` / `AppTheme.cardShadow`.
 
 ### Status Chip Colours
 ```
-completed / active / delivered / inStorage  → bg #E8F5F0  text #00A858
-inProgress / inTransit / pendingDelivery    → bg #FFF3E0  text #E67E22
-scheduled / pending / pendingPickup         → bg #F0F0F0  text #44474E
+completed / active / delivered / inStorage  → bg #E8F5F0  text #00783F
+inProgress / inTransit / pendingDelivery    → bg #FFF3E0  text #AD4A00
+scheduled / pending / pendingPickup         → bg #F0F0F0  text #4A5A72
 cancelled / critical                        → bg #FFEBEB  text #BA1A1A
 pastDue / unpaid                            → bg #FFF0D4  text #835500
 ```

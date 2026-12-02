@@ -81,7 +81,7 @@ class ClientOrdersScreen extends ConsumerWidget {
                 )
               else if (jobs.hasError && list.isEmpty)
                 Text(
-                  'Could not load your orders. Please try again.',
+                  'Couldn\'t load your orders. Try again.',
                   style: tt.bodyMedium?.copyWith(color: AppColors.statusError),
                 )
               else if (shown.isEmpty)
@@ -90,8 +90,8 @@ class ClientOrdersScreen extends ConsumerWidget {
                   title: past ? 'No past orders yet' : 'No active orders',
                   subtitle: past
                       ? 'Finished pickups and deliveries will show here.'
-                      : 'Book a pickup to store more, or get items back from '
-                            'storage — progress shows here in real time.',
+                      : 'Book a pickup or get items back. Progress shows '
+                          'here live.',
                 )
               else
                 for (final job in shown) OrderTile(job: job),
@@ -103,6 +103,7 @@ class ClientOrdersScreen extends ConsumerWidget {
           return MobilePage(
             title: 'Orders',
             largeTitle: true,
+            showBrand: true,
             actions: ClientHeaderActions.all,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -30,13 +30,13 @@ void main() {
   testWidgets('both buttons render under the app theme', (tester) async {
     var saved = 0;
     await pump(tester,
-        DialogActions(saveLabel: 'Send Invite', onSave: () => saved++));
+        DialogActions(saveLabel: 'Send invite', onSave: () => saved++));
     expect(tester.takeException(), isNull);
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Send Invite'), findsOneWidget);
+    expect(find.text('Send invite'), findsOneWidget);
     expect(tester.getSize(find.byType(ElevatedButton)).width,
         lessThan(300)); // a normal button, not full-width
-    await tester.tap(find.text('Send Invite'));
+    await tester.tap(find.text('Send invite'));
     expect(saved, 1);
   });
 

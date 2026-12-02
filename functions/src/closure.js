@@ -156,8 +156,9 @@ function closedUserPatch() {
 }
 
 /**
- * An order at closing: the street address and instructions go; the suburb
- * stays for area reports. Dates, items, charges, the driver, photos and the
+ * An order at closing: the street address, instructions and the client's
+ * phone (copied on for the driver) go; the suburb stays for area reports.
+ * Dates, items, charges, the driver, the client's name, photos and the
  * signature stay as the service record.
  */
 function closedJobPatch(job) {
@@ -167,6 +168,7 @@ function closedJobPatch(job) {
       postCode: "", country: address.country || "ZA", lat: null, lng: null },
     accessNotes: null,
     notes: null,
+    clientPhone: null,
   };
 }
 
@@ -201,9 +203,13 @@ function purgedItemPatch(item) {
     photoIds: [] };
 }
 
-/** An order at purge: who signed, the signature, photos and contract go. */
+/**
+ * An order at purge: the client's name, who signed, the signature, photos
+ * and contract go.
+ */
 function purgedJobPatch() {
   return {
+    clientName: null,
     recipientName: null,
     clientSignatureUrl: null,
     photoIds: [],
