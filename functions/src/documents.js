@@ -1,6 +1,6 @@
 /**
- * The PDFs a client keeps — invoices, receipts and the signed storage
- * contract. Pure renderers (data in, PDF bytes out) built with pdfkit and
+ * The PDFs a client keeps — invoices, receipts, the signed storage
+ * contract and notices of a price change. Pure renderers (data in, PDF bytes out) built with pdfkit and
  * its built-in Helvetica, so no fonts are bundled. index.js files them in
  * Storage under `{tenantId}/documents/{clientId}/…` (documentPath) and
  * attaches them to the client's email; the app opens the filed copy.
@@ -568,9 +568,100 @@ function contractPdf({ job, jobId, units, client, business, signatures,
   });
 }
 
+// ----------------------------------------------------------- price notice
+
+/** The opening paragraph of a price notice, by its direction. */
+function noticeIntro(notice) {
+  const days = notice.noticeDays || 30;
+  const up = "Your new price starts on each item's first payment at least " +
+    `${days} days from this notice, on the date shown. Until then you pay ` +
+    "what you pay now.";
+  const down = "A lower price starts at the item's next payment, on the " +
+    "date shown.";
+  switch (notice.direction) {
+    case "increase":
+      return "We're changing the monthly storage price of the items " +
+        `below. ${up}`;
+    case "decrease":
+      return "We're lowering the monthly storage price of the items below. " +
+        down.replace("the item's", "each item's");
+    case "mixed":
+      return "We're changing the monthly storage price of the items below. " +
+        `Where it goes up: ${up.charAt(0).toLowerCase()}${up.slice(1)} ` +
+        down;
+    default:
+      return "A price change we told you about earlier won't happen. The " +
+        "items below stay at the price you pay now.";
+  }
+}
+
+/**
+ * A formal notice that the storage price of items a client has stored is
+ * changing (src/repricing.js).
+ * @param {object} notice the priceNotices/{id} doc
+ * @param {object} client the clients/{id} doc (+ `id`)
+ * @param {object} business tenants/{tenantId} (BusinessSettings)
+ * @return {Promise<Buffer>}
+ */
+function priceNoticePdf(notice, client, business) {
+  const lines = notice.lines || [];
+  const withdrawn = lines.filter((line) => line.withdrawn);
+  return render({ title: notice.reference || "Price notice",
+    author: business.name || "StrongBox Logistics" }, (doc) => {
+    header(doc, business, "PRICE NOTICE", [notice.reference]);
+    billedTo(doc, client, [
+      `Issued ${formatDay(notice.issuedAt)}`,
+      notice.effectiveFrom &&
+        `First change ${formatDay(notice.effectiveFrom)}`,
+    ]);
+    body(doc, noticeIntro(notice));
+    doc.moveDown(0.8);
+    table(doc, [
+      { title: "ITEM", width: 0.2 },
+      { title: "DESCRIPTION", width: 0.32 },
+      { title: "NOW", width: 0.14, align: "right" },
+      { title: "NEW", width: 0.14, align: "right" },
+      { title: "FROM", width: 0.2, align: "right" },
+    ], lines.map((line) => [
+      line.qrCodeId || "",
+      line.label || "Item",
+      formatZar(Number(line.oldRateZar) || 0),
+      line.withdrawn ? "No change" : formatZar(Number(line.newRateZar) || 0),
+      line.withdrawn ? "—" : formatDay(line.effectiveFrom),
+    ]));
+    total(doc, "Per month now",
+        formatZar(Number(notice.currentMonthlyZar) || 0));
+    total(doc, "Per month once the new prices apply",
+        formatZar(Number(notice.newMonthlyZar) || 0));
+    body(doc, "Monthly prices include 15% VAT.",
+        { size: 8, color: COLORS.textSecondary, align: "right" });
+    doc.moveDown(1.5);
+    if (withdrawn.length && withdrawn.length < lines.length) {
+      body(doc, "Items marked \"No change\" had a price change we told " +
+        "you about earlier. It won't happen: they stay at the price you " +
+        "pay now.", { size: 9 });
+      doc.moveDown(1);
+    }
+    ensureSpace(doc, 90);
+    label(doc, "Your options");
+    body(doc, "You don't need to do anything. There is no minimum term: if " +
+      "you'd rather not pay a new price, ask for the item back in the " +
+      "StrongBox app before that price starts. The return trip was paid " +
+      "for when we collected it.");
+    const contact = [business.contactPhone, business.contactEmail]
+        .filter(Boolean).join(" or ");
+    if (contact) {
+      doc.moveDown(0.6);
+      body(doc, `Questions? Contact us on ${contact}.`);
+    }
+  });
+}
+
 module.exports = {
   COLORS,
   invoicePdf,
+  priceNoticePdf,
+  noticeIntro,
   receiptPdf,
   contractPdf,
   receiptNumber,

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/models/app_user.dart';
 import '../../../core/models/client.dart';
-import '../../../core/models/value_objects.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
@@ -19,6 +18,7 @@ import '../../../core/widgets/secondary_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/client_providers.dart';
 import '../widgets/account_closure_section.dart';
+import '../widgets/address_book.dart';
 import '../widgets/client_shell.dart';
 import '../../../core/utils/public_ref.dart';
 
@@ -35,7 +35,6 @@ class ClientAccountScreen extends ConsumerStatefulWidget {
 class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _address = TextEditingController();
   bool _seeded = false;
   bool _saving = false;
 
@@ -43,18 +42,15 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _address.dispose();
     super.dispose();
   }
 
   void _seed() {
     if (_seeded) return;
     final user = ref.read(currentUserProvider).valueOrNull;
-    final client = ref.read(currentClientProvider).valueOrNull;
     if (user == null) return;
     _name.text = user.name;
     _phone.text = user.phone ?? '';
-    _address.text = client?.address.line1 ?? '';
     _seeded = true;
   }
 
@@ -64,7 +60,6 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
       final actions = ref.read(accountActionsProvider.notifier);
       await actions.updateProfile(
           name: _name.text.trim(), phone: _phone.text.trim());
-      await actions.updateAddress(Address(line1: _address.text.trim()));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Changes saved')),
@@ -198,8 +193,6 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                 }),
                 const SizedBox(height: AppSpacing.md),
                 _field('Phone number', _phone, tt),
-                const SizedBox(height: AppSpacing.md),
-                _field('Default delivery address', _address, tt),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -234,6 +227,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+          const AddressBookSection(),
           // Security ---------------------------------------------------------
           Container(
             padding: EdgeInsets.all(context.cardPadding),
@@ -395,8 +389,6 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                     _lockedField('Email address', user?.email ?? '', tt),
                     const SizedBox(height: AppSpacing.md),
                     _field('Phone number', _phone, tt),
-                    const SizedBox(height: AppSpacing.md),
-                    _field('Default delivery address', _address, tt),
                     const SizedBox(height: AppSpacing.lg),
                     Row(
                       children: [
@@ -431,6 +423,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
               ),
             ],
           ),
+          const AddressBookSection(),
           GroupedSection(
             title: 'Preferences',
             children: [

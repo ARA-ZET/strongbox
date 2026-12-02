@@ -104,6 +104,9 @@ enum AuditAction {
   // The pickup contract: sent to the client's phone; signed there.
   contractSent,
   contractSigned,
+  // A notice of new prices for items a client has stored
+  // (functions/src/repricing.js).
+  priceNoticeSent,
 }
 
 enum PaymentStatus { paid, open, voided, uncollectible }

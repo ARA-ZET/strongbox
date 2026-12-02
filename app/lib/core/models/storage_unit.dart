@@ -22,9 +22,9 @@ class StorageUnit with _$StorageUnit {
     /// (packages/pricing/pricing.json), e.g. `medium` or `dining-table`.
     String? priceKey,
 
-    /// Monthly rate in Rand recorded when the unit was registered, so a
-    /// later price-list change never re-prices goods already in storage.
-    /// 0 when the unit predates pricing — see [StorageBill].
+    /// Monthly rate in Rand recorded when the unit was registered. A later
+    /// price-list change reaches it only through a price notice
+    /// ([rateChange]). 0 when the unit predates pricing — see [StorageBill].
     @Default(0) int monthlyRateZar,
     @Default('') String label,
     String? description,
@@ -49,6 +49,17 @@ class StorageUnit with _$StorageUnit {
     Map<String, int>? dimensionsCm,
     double? volumeM3,
     @NullableTimestampConverter() DateTime? receivedAt,
+
+    /// The day its monthly cycle began and the day its paid month runs out
+    /// — its next renewal. Written by the billing functions; null until it
+    /// is first billed.
+    @NullableTimestampConverter() DateTime? billingStart,
+    @NullableTimestampConverter() DateTime? billedThrough,
+
+    /// A new monthly rate the client has been given notice of, and the
+    /// renewal it starts on (functions/src/repricing.js). Billing makes it
+    /// [monthlyRateZar] on that day.
+    RateChange? rateChange,
     @Default(false) bool isDeleted,
     @NullableTimestampConverter() DateTime? deletedAt,
     @NullableTimestampConverter() DateTime? createdAt,
@@ -61,6 +72,19 @@ class StorageUnit with _$StorageUnit {
   factory StorageUnit.fromFirestore(DocumentSnapshot doc) =>
       StorageUnit.fromJson(
           {...doc.data()! as Map<String, dynamic>, 'id': doc.id});
+}
+
+/// A noticed change to a unit's monthly rate.
+@freezed
+class RateChange with _$RateChange {
+  const factory RateChange({
+    @Default(0) int rateZar,
+    @NullableTimestampConverter() DateTime? effectiveFrom,
+    String? noticeId,
+  }) = _RateChange;
+
+  factory RateChange.fromJson(Map<String, dynamic> json) =>
+      _$RateChangeFromJson(json);
 }
 
 extension StorageUnitLabelX on StorageUnit {

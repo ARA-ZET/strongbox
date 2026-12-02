@@ -259,6 +259,9 @@ function createStore(db) {
         txn.update(db.collection(COL.storageUnits).doc(line.unitId), {
           billingStart: Timestamp.fromDate(line.billingStart),
           billedThrough: Timestamp.fromDate(line.periodEnd),
+          // A noticed price change has started: it's the unit's rate now.
+          ...(line.rateChanged ? { monthlyRateZar: line.rateZar,
+            rateChange: FieldValue.delete() } : {}),
           updatedAt: stamp,
         });
       }

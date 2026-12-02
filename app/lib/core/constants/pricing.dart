@@ -15,8 +15,9 @@ class StorageBill {
   });
 
   /// Sums the monthly rate of every billable unit. A unit's rate is the one
-  /// recorded when it was registered, so a later price change never
-  /// re-prices goods already in storage; units registered before pricing
+  /// recorded when it was registered (or set since by a price notice that
+  /// has started), so a new list doesn't re-price goods already in storage
+  /// on its own; units registered before pricing
   /// existed fall back to [catalog]'s current list price, and are counted in
   /// [unpricedUnits] when they have no size at all.
   factory StorageBill.fromUnits(

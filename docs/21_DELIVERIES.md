@@ -2,8 +2,11 @@
 
 > **As built (journey v5)** — see [`docs/journey/JOURNEY.md`](journey/JOURNEY.md); where this spec differs, that file and the code win.
 > - Clients request deliveries through the `requestDelivery` function (checks the units are theirs
->   and `inStorage`, tomorrow → +30 days). Units move to `pendingDelivery` and the job is
->   `pendingConfirmation` until an admin confirms it.
+>   and `inStorage`, tomorrow → 3 calendar months ahead). Units move to `pendingDelivery` and the
+>   job is `pendingConfirmation` until an admin confirms it. Units keep billing until they're
+>   delivered: the request shows what the chosen items still renew for before the day.
+> - The address is picked from the client's saved addresses or entered and saved (see
+>   `15_CLIENT_PORTAL.md`).
 > - Driver: Start (at the facility) → **scan out** each unit (`inTransit`) → "Loaded — on my way"
 >   → "Arrived" → **handover scan** each unit → photos → client signs → `completed`, units
 >   `delivered`. The client sees the driver's name and E-ID.

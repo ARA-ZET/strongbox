@@ -1169,6 +1169,43 @@ class _MyPackingPhotosProviderElement
   String get unitId => (origin as MyPackingPhotosProvider).unitId;
 }
 
+String _$myPriceNoticesHash() => r'ed9812acfdf4bd7304d6cd47c09cd0094de88750';
+
+/// The client's price notices, newest first.
+///
+/// Copied from [myPriceNotices].
+@ProviderFor(myPriceNotices)
+final myPriceNoticesProvider =
+    AutoDisposeStreamProvider<List<PriceNotice>>.internal(
+  myPriceNotices,
+  name: r'myPriceNoticesProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$myPriceNoticesHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef MyPriceNoticesRef = AutoDisposeStreamProviderRef<List<PriceNotice>>;
+String _$selectedReturnUnitsHash() =>
+    r'3ae4025665f5fe2169a6798216c480c1146609a5';
+
+/// The units ticked in the delivery request, as stored now.
+///
+/// Copied from [selectedReturnUnits].
+@ProviderFor(selectedReturnUnits)
+final selectedReturnUnitsProvider =
+    AutoDisposeProvider<List<StorageUnit>>.internal(
+  selectedReturnUnits,
+  name: r'selectedReturnUnitsProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$selectedReturnUnitsHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef SelectedReturnUnitsRef = AutoDisposeProviderRef<List<StorageUnit>>;
 String _$storageSearchQueryHash() =>
     r'3673d098bdc1678f78884f7c035738984168e103';
 
@@ -1245,7 +1282,7 @@ final contractSigningProvider =
 );
 
 typedef _$ContractSigning = AsyncNotifier<void>;
-String _$deliveryRequestHash() => r'ce9894d221c39a44ee405153343179b5308e22ea';
+String _$deliveryRequestHash() => r'e6a5724afcdb060a90d4964292d6662ef3d0711f';
 
 /// See also [DeliveryRequest].
 @ProviderFor(DeliveryRequest)
@@ -1261,7 +1298,7 @@ final deliveryRequestProvider =
 );
 
 typedef _$DeliveryRequest = AutoDisposeNotifier<DeliveryRequestData>;
-String _$accountActionsHash() => r'513c58e9023d026d28b7f7068003a8873781cd8b';
+String _$accountActionsHash() => r'd273e4301a0ff48ecaf88b48ce1fdae513829c0d';
 
 /// Profile, address, prefs and account-deletion writes for the client.
 ///

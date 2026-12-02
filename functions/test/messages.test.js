@@ -246,6 +246,8 @@ test("routes open a screen each role can see", () => {
   const job = { entityType: "job", entityId: "j1" };
   assert.equal(routeFor("driver", job), "/driver/jobs/j1");
   assert.equal(routeFor("client", job), "/client/orders/j1");
+  assert.equal(routeFor("client", { entityType: "priceNotice",
+    entityId: "n1" }), "/client/subscription");
   assert.equal(routeFor("client", { entityType: "job" }), "/client/orders");
   assert.equal(
     routeFor("client", { ...job, type: "contractToSign" }),

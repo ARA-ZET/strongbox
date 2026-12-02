@@ -21,7 +21,8 @@ app never computes an invoice, changes an amount, or marks its own invoice paid.
 ## Model (matches the website)
 
 - Storage is charged **per unit per month**. Each `StorageUnit` records `priceKey` and
-  `monthlyRateZar` when registered, so later price changes never re-price stored goods.
+  `monthlyRateZar` when registered, so a price change reaches stored goods only through a
+  **price notice** (see *Price changes* below).
 - Billable statuses: `inTransit`, `inStorage`, `pendingDelivery` (`StorageStatusX.isBillable`).
 - Units with no recorded rate fall back to the current price list (`priceLists/{tenantId}`, or
   the generated defaults); units with no size are not billed and are counted as *unpriced*.
@@ -31,7 +32,7 @@ app never computes an invoice, changes an amount, or marks its own invoice paid.
   the rate; both rounded up to the Rand and worked out whenever an admin saves the list. Anything
   not on the list is priced the same way from the size the client gives (checked, and re-measured
   if need be, by the driver at pickup). The rate is recorded on the unit like any other, so a new
-  rate only applies to units registered afterwards.
+  rate applies to units registered afterwards, and to stored ones after a price notice.
 - Why R185: the facility is a 3 × 2 × 6 m unit (36 m³) at R2,000 a month. About 60% of it
   (21.6 m³) can be rented once there is a walkway and safe stacking height, so cost is R92.59/m³;
   R185 doubles it (100% markup). Break-even is about 10.8 m³ rented.
@@ -222,6 +223,36 @@ colours from the design tokens, tested); `functions/src/filing.js` files and sen
   admins read all, drivers none. The app opens them through `DocumentRepository.link()`.
 - Account closure purges the folder with the rest after the 5-year retention
   (`purgedJobPatch` / `purgedInvoicePatch`, `src/closure.js`).
+
+## Price changes
+
+`functions/src/repricing.js` (`announcePriceChange`), `src/filing.js` (`filePriceNotice`).
+
+```
+admin saves the list      new orders use it at once (each unit records its rate at booking)
+Admin → Pricing           "Items in storage are on older prices": N items at M clients, how
+                          many go up / down (announcePriceChange, preview)
+Send price notices        per client, one transaction: priceNotices/{id} + each unit's
+                          rateChange {rateZar, effectiveFrom, noticeId} + AuditEvent
+                          priceNoticeSent
+onPriceNoticeCreated      notice PDF → {tenantId}/documents/{clientId}/notices/{id}.pdf,
+                          pdfPath; in-app notice priceChange (→ Billing); email with the PDF —
+                          always, like the contract
+renewal on/after the day  buildInvoice bills rateChange.rateZar; issueDueInvoice makes it the
+                          unit's monthlyRateZar and clears rateChange
+```
+
+- **When a new price starts, per item:** higher — its first renewal at least
+  `PRICE_NOTICE_DAYS` (30) days after the notice; lower — its next renewal. Items move on
+  their own cycles, so one notice can list several dates.
+- Only stored, billed items with a recorded rate are re-priced (`inTransit`, `inStorage`,
+  `pendingDelivery` with `billedThrough`). Booked pickups keep the price they were quoted;
+  a later notice picks them up once they're stored.
+- A change announced and then reversed before it starts is **withdrawn** on the next notice
+  ("No change"); a change already announced isn't announced again.
+- Clients see current notices on Billing (`PriceNoticeCard`, with the PDF) until a month after
+  the last change starts. The returns screen's *Still to pay* uses the noticed rate.
+- The storage contract (terms version 2026-12-02) and strongbox.co.za/terms state this.
 
 ## Online payments (Paystack)
 

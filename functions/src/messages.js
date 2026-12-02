@@ -500,7 +500,9 @@ function routeFor(role, n) {
       if (n.entityType === "job") {
         return id ? `/client/orders/${id}` : "/client/orders";
       }
-      if (n.entityType === "invoice") return "/client/subscription";
+      if (n.entityType === "invoice" || n.entityType === "priceNotice") {
+        return "/client/subscription";
+      }
       if (n.entityType === "unit" && id) return `/client/storage/${id}`;
       if (n.entityType === "account") return "/client/account";
       return "/client/notifications";

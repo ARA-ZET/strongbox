@@ -85,4 +85,5 @@ const _$AuditActionEnumMap = {
   AuditAction.accountRecordsPurged: 'accountRecordsPurged',
   AuditAction.contractSent: 'contractSent',
   AuditAction.contractSigned: 'contractSigned',
+  AuditAction.priceNoticeSent: 'priceNoticeSent',
 };

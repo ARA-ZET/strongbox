@@ -4,7 +4,7 @@ rules_version = '2';
 //   {tenantId}/storageUnits/{unitId}/exterior|interior/…   ops photos
 //   {tenantId}/storageUnits/{unitId}/client/…              client packing photos
 //   {tenantId}/jobs/{jobId}/…                              driver captures, signatures
-//   {tenantId}/documents/{clientId}/invoices|receipts|contracts/…
+//   {tenantId}/documents/{clientId}/invoices|receipts|contracts|notices/…
 //                                                          PDFs filed by Cloud Functions
 service firebase.storage {
   match /b/{bucket}/o {

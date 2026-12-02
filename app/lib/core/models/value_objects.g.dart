@@ -30,6 +30,22 @@ Map<String, dynamic> _$$AddressImplToJson(_$AddressImpl instance) =>
       'lng': instance.lng,
     };
 
+_$SavedAddressImpl _$$SavedAddressImplFromJson(Map<String, dynamic> json) =>
+    _$SavedAddressImpl(
+      id: json['id'] as String,
+      label: json['label'] as String? ?? '',
+      address: json['address'] == null
+          ? const Address()
+          : Address.fromJson(json['address'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$$SavedAddressImplToJson(_$SavedAddressImpl instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'label': instance.label,
+      'address': instance.address.toJson(),
+    };
+
 _$SupplyLineImpl _$$SupplyLineImplFromJson(Map<String, dynamic> json) =>
     _$SupplyLineImpl(
       id: json['id'] as String,

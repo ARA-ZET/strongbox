@@ -16,6 +16,7 @@ import '../../../core/models/invoice.dart';
 import '../../../core/models/item.dart';
 import '../../../core/models/job.dart';
 import '../../../core/models/photo.dart';
+import '../../../core/models/price_notice.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/models/value_objects.dart';
 import '../../../core/providers/price_catalog_provider.dart';
@@ -274,16 +275,18 @@ class DeliveryRequestData extends Equatable {
     this.date,
     this.timeWindow = TimeWindow.morning,
     this.instructions = '',
-    this.useSavedAddress = true,
     this.address = const Address(),
+    this.addressToSave,
   });
 
   final Set<String> selectedUnitIds;
   final DateTime? date;
   final TimeWindow timeWindow;
   final String instructions;
-  final bool useSavedAddress;
   final Address address;
+
+  /// A new address the client asked to save once the request is made.
+  final SavedAddress? addressToSave;
 
   static const _unset = Object();
 
@@ -292,16 +295,18 @@ class DeliveryRequestData extends Equatable {
     Object? date = _unset,
     TimeWindow? timeWindow,
     String? instructions,
-    bool? useSavedAddress,
     Address? address,
+    Object? addressToSave = _unset,
   }) =>
       DeliveryRequestData(
         selectedUnitIds: selectedUnitIds ?? this.selectedUnitIds,
         date: identical(date, _unset) ? this.date : date as DateTime?,
         timeWindow: timeWindow ?? this.timeWindow,
         instructions: instructions ?? this.instructions,
-        useSavedAddress: useSavedAddress ?? this.useSavedAddress,
         address: address ?? this.address,
+        addressToSave: identical(addressToSave, _unset)
+            ? this.addressToSave
+            : addressToSave as SavedAddress?,
       );
 
   @override
@@ -310,9 +315,30 @@ class DeliveryRequestData extends Equatable {
         date,
         timeWindow,
         instructions,
-        useSavedAddress,
         address,
+        addressToSave,
       ];
+}
+
+/// The client's price notices, newest first.
+@riverpod
+Stream<List<PriceNotice>> myPriceNotices(Ref ref) {
+  final client = ref.watch(currentClientProvider).valueOrNull;
+  if (client == null) return Stream.value(const []);
+  return ref
+      .watch(priceNoticeRepositoryProvider)
+      .watchForClient(client.tenantId, client.id);
+}
+
+/// The units ticked in the delivery request, as stored now.
+@riverpod
+List<StorageUnit> selectedReturnUnits(Ref ref) {
+  final ids = ref.watch(deliveryRequestProvider).selectedUnitIds;
+  final units = ref.watch(myUnitsProvider).valueOrNull ?? const [];
+  return [
+    for (final unit in units)
+      if (ids.contains(unit.id)) unit,
+  ];
 }
 
 @riverpod
@@ -334,11 +360,10 @@ class DeliveryRequest extends _$DeliveryRequest {
   void setInstructions(String value) =>
       state = state.copyWith(instructions: value);
 
-  void setUseSavedAddress(bool value) =>
-      state = state.copyWith(useSavedAddress: value);
-
-  void setAddress(Address address) =>
-      state = state.copyWith(address: address);
+  /// The address chosen in the address step (an [AddressChoice] from the
+  /// address picker): where to deliver, and whether to save it.
+  void setAddress(Address address, {SavedAddress? save}) =>
+      state = state.copyWith(address: address, addressToSave: save);
 
   void reset() => state = const DeliveryRequestData();
 
@@ -356,10 +381,18 @@ class DeliveryRequest extends _$DeliveryRequest {
           unitIds: data.selectedUnitIds.toList(),
           date: date,
           timeWindow: data.timeWindow,
-          address: data.useSavedAddress ? client.address : data.address,
+          // Their default address unless they chose another.
+          address: data.address.isComplete ? data.address : client.address,
           notes: data.instructions,
         );
     reset();
+    final save = data.addressToSave;
+    if (save != null) {
+      // Saving it is a convenience: the request is made either way.
+      try {
+        await ref.read(accountActionsProvider.notifier).saveAddress(save);
+      } catch (_) {}
+    }
     return jobId;
   }
 }
@@ -393,14 +426,71 @@ class AccountActions extends _$AccountActions {
     state.throwIfError();
   }
 
-  Future<void> updateAddress(Address address) async {
+  /// A new id for a saved address.
+  static String newAddressId() =>
+      DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  /// Adds [saved] to the client's addresses, or updates the one with its
+  /// id. The first address saved, or one saved with [makeDefault], becomes
+  /// the default. An address already saved isn't added twice.
+  Future<void> saveAddress(SavedAddress saved, {bool makeDefault = false}) =>
+      _writeAddresses((client) {
+        final before = client.savedAddresses;
+        final list = [...before];
+        final index = list.indexWhere((a) => a.id == saved.id);
+        if (index >= 0) {
+          list[index] = saved;
+        } else if (!list.any((a) => a.address.samePlace(saved.address))) {
+          if (list.length >= SavedAddressX.max) {
+            throw StateError('You can save up to ${SavedAddressX.max} '
+                'addresses. Remove one first.');
+          }
+          list.add(saved);
+        }
+        final wasDefault = index >= 0 && client.isDefault(before[index]);
+        final isDefault = makeDefault || wasDefault || list.length == 1;
+        return (list, isDefault ? saved.address : client.address);
+      });
+
+  /// Removes a saved address. If it was the default, the next one is.
+  Future<void> removeAddress(String id) => _writeAddresses((client) {
+        final removed = client.savedAddresses.where((a) => a.id == id);
+        final list = [
+          for (final a in client.savedAddresses)
+            if (a.id != id) a,
+        ];
+        final wasDefault = removed.isNotEmpty && client.isDefault(removed.first);
+        return (
+          list,
+          wasDefault
+              ? (list.isEmpty ? const Address() : list.first.address)
+              : client.address,
+        );
+      });
+
+  /// Makes a saved address the default.
+  Future<void> setDefaultAddress(String id) => _writeAddresses((client) {
+        final list = client.savedAddresses;
+        final chosen = list.where((a) => a.id == id);
+        return (list, chosen.isEmpty ? client.address : chosen.first.address);
+      });
+
+  Future<void> _writeAddresses(
+      (List<SavedAddress>, Address) Function(Client client) change) async {
     final actorId = ref.read(currentActorIdProvider);
     final client = ref.read(currentClientProvider).valueOrNull;
     if (client == null) return;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => ref
-        .read(clientRepositoryProvider)
-        .update(client.id, {'address': address.toJson()}, actorId: actorId));
+    state = await AsyncValue.guard(() {
+      final (list, defaultAddress) = change(client);
+      return ref.read(clientRepositoryProvider).update(
+          client.id,
+          {
+            'addresses': [for (final a in list) a.toJson()],
+            'address': defaultAddress.toJson(),
+          },
+          actorId: actorId);
+    });
     state.throwIfError();
   }
 

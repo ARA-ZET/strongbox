@@ -108,6 +108,11 @@ Implemented in `functions/src/closure.js`; the patch functions there list every 
 
 ## Billing (as built — see `23_BILLING.md`)
 - There are no plans and no Stripe. Storage is charged per unit per month at the rate recorded when the unit was registered.
+- **Price changes.** A new price list applies to new orders at once. Items already stored change
+  price only after a **price notice** (Admin → Pricing → *Send price notices*): a higher price
+  starts on each item's first renewal **at least 30 days** after the notice, a lower one at its
+  next renewal. Each client gets a notice letter (PDF), an in-app notice and an email, always.
+  The storage contract and the website terms say so (contract terms version 2026-12-02).
 - Billing starts when the client **signs for the pickup**: what the driver scanned is invoiced for its first month, with the pickup's once-off charges.
 - **Transport is charged once, on the pickup, for both trips:** the vehicle's one-way price (set by admins) × 2 — the collection and the return delivery. Delivery requests carry no fee. (`PriceList.pickupTransportTrips`, generated from `packages/pricing/pricing.json`.) A booked item that isn't there is marked **not collected** and never billed.
 - Each unit renews monthly on the day it was collected. No pro-rating (open decision — see the TODO in `functions/src/billing.js`).

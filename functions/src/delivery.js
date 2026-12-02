@@ -1,8 +1,10 @@
 /**
  * Client delivery requests — the `requestDelivery` callable.
  *
- * The client picks units they have in storage, a day (tomorrow to 30 days
- * out, SAST), a time window and an address. The server checks every unit
+ * The client picks units they have in storage, a day (tomorrow to 3
+ * months out, SAST — a return can be booked well ahead, e.g. for a move),
+ * a time window and an address. The units stay in storage, and keep being
+ * billed, until then. The server checks every unit
  * is theirs and in storage, then — in one transaction — creates the
  * delivery job `pendingConfirmation` and moves the units to
  * `pendingDelivery`. An admin confirms it and dispatches a driver.
@@ -13,11 +15,12 @@ const logger = require("firebase-functions/logger");
 
 const { COL } = require("./constants");
 const { sastDay } = require("./booking");
+const { addMonths, sastDayStart } = require("./billing");
 const { orderingClient } = require("./store");
 
 const WINDOWS = new Set(["morning", "afternoon", "evening"]);
-const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_DAYS_AHEAD = 30;
+/** How far ahead a return can be booked, in calendar months. */
+const MAX_MONTHS_AHEAD = 3;
 const MAX_UNITS = 200;
 
 function bad(message) {
@@ -45,8 +48,9 @@ function planDelivery(data, now) {
   if (sastDay(scheduledDate) <= sastDay(now)) {
     throw bad("Deliveries need a day's notice — pick tomorrow or later.");
   }
-  if (sastDay(scheduledDate) > sastDay(now) + MAX_DAYS_AHEAD) {
-    throw bad(`Pick a date within the next ${MAX_DAYS_AHEAD} days.`);
+  if (sastDay(scheduledDate) >
+      sastDay(addMonths(sastDayStart(now), MAX_MONTHS_AHEAD))) {
+    throw bad(`Pick a date within the next ${MAX_MONTHS_AHEAD} months.`);
   }
   const timeWindow = String(data.timeWindow || "");
   if (!WINDOWS.has(timeWindow)) throw bad("Choose a time window.");
@@ -152,4 +156,4 @@ function createDelivery(db) {
   return { requestDelivery };
 }
 
-module.exports = { createDelivery, planDelivery };
+module.exports = { createDelivery, planDelivery, MAX_MONTHS_AHEAD };

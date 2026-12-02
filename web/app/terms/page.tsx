@@ -30,6 +30,7 @@ const sections: LegalSection[] = [
     heading: "Pricing and billing",
     body: [
       "Storage is billed monthly in advance, priced by the boxes and loose items you have with us. Transport is a once-off charge, quoted when you book a collection and set by the vehicle your load needs. It covers the collection and the return delivery of those items.",
+      "We may change our storage prices. New prices apply to new collections straight away. For items already in storage we will give you written notice, by email and in your account: a higher price starts on each item's first monthly payment at least 30 days after the notice, and a lower price at its next payment. You can ask for any item back before its new price starts.",
       "There is no minimum term and no lock-in. Cancel at any time and we will return your items within two business days of the final collection charge being settled.",
       "If an account falls more than 30 days past due we may suspend deliveries until it is brought current. We will contact you before taking any further step.",
     ],
@@ -95,7 +96,7 @@ export default function TermsPage() {
       <JsonLd data={breadcrumbJsonLd([{ name: "Terms of Service", path: "/terms" }])} />
       <LegalPage
         title="Terms of Service"
-        updated="19 November 2026"
+        updated="2 December 2026"
         intro="Plain terms for a simple service: we collect your things, we look after them, and we bring them back when you ask. This page sets out what that means for both of us."
         sections={sections}
       />
