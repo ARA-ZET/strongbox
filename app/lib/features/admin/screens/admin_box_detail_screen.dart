@@ -70,7 +70,7 @@ class _BoxDetailBody extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text('Edit Label'),
+        title: const Text('Edit label'),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -214,7 +214,7 @@ class _BoxDetailBody extends ConsumerWidget {
                     ),
                     onPressed: () => _editLabel(context, ref),
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit Label'),
+                    label: const Text('Edit label'),
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -322,14 +322,14 @@ class _PhotosCard extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Inspection Photos', style: textTheme.headlineSmall),
+              Text('Inspection photos', style: textTheme.headlineSmall),
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.accentDeep,
                 ),
                 onPressed: () => _addPhotos(context, ref),
                 icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                label: const Text('Add New'),
+                label: const Text('Add new'),
               ),
             ],
           ),
@@ -387,7 +387,7 @@ class _ItemsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Items Inside', style: textTheme.headlineSmall),
+          Text('Items inside', style: textTheme.headlineSmall),
           const SizedBox(height: 16),
           items.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -506,7 +506,7 @@ class _AddItemGhost extends ConsumerWidget {
           children: [
             const Icon(Icons.add, color: AppColors.accentDeep),
             const SizedBox(width: 8),
-            Text('Add Item', style: Theme.of(context).textTheme.labelLarge),
+            Text('Add item', style: Theme.of(context).textTheme.labelLarge),
           ],
         ),
       ),
@@ -573,7 +573,7 @@ class _AddItemDialogState extends ConsumerState<_AddItemDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Add Item', style: textTheme.headlineSmall),
+              Text('Add item', style: textTheme.headlineSmall),
               const SizedBox(height: 20),
               Text('Description', style: textTheme.labelLarge),
               const SizedBox(height: 6),
@@ -591,11 +591,11 @@ class _AddItemDialogState extends ConsumerState<_AddItemDialog> {
                 items: const [
                   DropdownMenuItem(
                     value: StorageStatus.inStorage,
-                    child: Text('In Storage'),
+                    child: Text('In storage'),
                   ),
                   DropdownMenuItem(
                     value: StorageStatus.inTransit,
-                    child: Text('In Transit'),
+                    child: Text('In transit'),
                   ),
                   DropdownMenuItem(
                     value: StorageStatus.delivered,
@@ -617,7 +617,7 @@ class _AddItemDialogState extends ConsumerState<_AddItemDialog> {
               DialogActions(
                 saving: _saving,
                 onSave: _save,
-                saveLabel: 'Add Item',
+                saveLabel: 'Add item',
               ),
             ],
           ),
@@ -640,7 +640,7 @@ class _DetailsCard extends ConsumerWidget {
     final priceKey = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Set Size'),
+        title: const Text('Set size'),
         content: SizedBox(
           width: 360,
           child: Column(
@@ -729,7 +729,7 @@ class _DetailsCard extends ConsumerWidget {
             ),
           ),
           row(
-            'Created Date',
+            'Created date',
             Text(
               DateFormat('MMM d, y').format(box.createdAt ?? DateTime.now()),
               style: textTheme.bodyMedium,
@@ -767,7 +767,7 @@ class _DetailsCard extends ConsumerWidget {
             ),
           ),
           row(
-            'Monthly Rate',
+            'Monthly rate',
             Text(
               rate == null ? '—' : '${formatZar(rate)}/mo',
               style: textTheme.bodyMedium?.copyWith(
@@ -776,7 +776,7 @@ class _DetailsCard extends ConsumerWidget {
             ),
           ),
           row(
-            'Security Seal',
+            'Security seal',
             Row(
               children: [
                 const Icon(
@@ -821,7 +821,7 @@ class _ScannerPromoCard extends StatelessWidget {
           const Icon(Icons.qr_code_scanner, color: AppColors.sky, size: 32),
           const SizedBox(height: 12),
           Text(
-            'Need an Update?',
+            'Need an update?',
             style: textTheme.titleMedium?.copyWith(color: Colors.white),
           ),
           const SizedBox(height: 6),
@@ -837,7 +837,7 @@ class _ScannerPromoCard extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () => context.go('/admin/qr?tab=link'),
-              child: const Text('Open Mobile Scanner'),
+              child: const Text('Open scanner'),
             ),
           ),
         ],
@@ -869,7 +869,7 @@ class _JobHistoryTimeline extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Job History', style: textTheme.headlineSmall),
+          Text('Job history', style: textTheme.headlineSmall),
           const SizedBox(height: 16),
           jobs.when(
             loading: () => const Center(child: CircularProgressIndicator()),

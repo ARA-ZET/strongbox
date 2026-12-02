@@ -309,9 +309,9 @@ class _FilterRow extends ConsumerWidget {
   const _FilterRow();
 
   static const _statuses = [
-    ('all', 'All Status'),
-    ('inStorage', 'In Storage'),
-    ('inTransit', 'In Transit'),
+    ('all', 'All status'),
+    ('inStorage', 'In storage'),
+    ('inTransit', 'In transit'),
     ('pending', 'Pending'),
   ];
 
@@ -342,7 +342,7 @@ class _FilterRow extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(8),
                 items: [
                   const DropdownMenuItem(
-                      value: 'all', child: Text('All Clients')),
+                      value: 'all', child: Text('All clients')),
                   for (final client in clients)
                     DropdownMenuItem(
                         value: client.id, child: Text(client.displayName)),
@@ -382,7 +382,7 @@ class _FilterRow extends ConsumerWidget {
               value: typeFilter,
               borderRadius: BorderRadius.circular(8),
               items: const [
-                DropdownMenuItem(value: 'all', child: Text('All Types')),
+                DropdownMenuItem(value: 'all', child: Text('All types')),
                 DropdownMenuItem(value: 'closed', child: Text('Closed Box')),
                 DropdownMenuItem(value: 'open', child: Text('Open Box')),
               ],
@@ -435,7 +435,7 @@ class _AddBoxGhostCard extends StatelessWidget {
                   color: AppColors.accentDeep, size: 28),
             ),
             const SizedBox(height: 12),
-            Text('Add New Box',
+            Text('Add new box',
                 style: textTheme.titleMedium),
             const SizedBox(height: 4),
             Padding(

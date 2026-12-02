@@ -124,7 +124,7 @@ class _DriverPhotoCaptureScreenState
         ),
         title: Column(
           children: [
-            Text('Cargo Verification',
+            Text('Cargo verification',
                 style: tt.titleMedium?.copyWith(color: Colors.white)),
             Text('Box capture',
                 style: tt.bodySmall?.copyWith(color: Colors.white70)),

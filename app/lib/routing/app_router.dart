@@ -539,7 +539,7 @@ class _SplashError extends StatelessWidget {
           SizedBox(
             width: 240,
             child: PrimaryButton(
-              label: 'Sign Out and Try Again',
+              label: 'Sign out and try again',
               icon: null,
               onPressed: onRetry,
             ),

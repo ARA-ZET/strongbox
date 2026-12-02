@@ -68,7 +68,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Go to Sign In'),
+            child: const Text('Go to sign in'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),

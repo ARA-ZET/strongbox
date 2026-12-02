@@ -83,7 +83,7 @@ void main() {
     await tester.enterText(fields.at(0), 'Dee Driver');
     await tester.enterText(fields.at(1), 'dee@x.co');
     await tester.enterText(fields.at(2), '0710000000');
-    await tester.tap(find.text('Send Invite'));
+    await tester.tap(find.text('Send invite'));
     // The "sending" spinner never settles, so pump through the dialogs.
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -122,7 +122,7 @@ void main() {
 
     expect(find.textContaining('Settings → Team'), findsOneWidget);
     expect(find.text('Driver invited'), findsNothing);
-    expect(find.text('Invite Driver'), findsOneWidget); // dialog stays open
+    expect(find.text('Invite driver'), findsOneWidget); // dialog stays open
   });
 
   testWidgets('a failed email says why and points to the link',

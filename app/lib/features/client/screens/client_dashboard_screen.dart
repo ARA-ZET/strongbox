@@ -55,6 +55,7 @@ class ClientDashboardScreen extends ConsumerWidget {
             title: greeting,
             collapsedTitle: 'Home',
             largeTitle: true,
+            showBrand: true,
             actions: ClientHeaderActions.all,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -540,7 +541,7 @@ class _StatCards extends ConsumerWidget {
             ? formatZar(balance.due)
             : formatZarExact(balance.due),
         caption: balance.overdue
-            ? 'Overdue — please pay'
+            ? 'Overdue — pay now'
             : balance.due > 0 && balance.nextDue != null
                 ? 'Due ${day.format(balance.nextDue!)}'
                 : 'All paid up',

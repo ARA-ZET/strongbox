@@ -261,7 +261,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Password', style: tt.labelLarge),
-                          Text('Reset via a secure email link',
+                          Text('We\'ll email you a reset link',
                               style: tt.bodySmall),
                         ],
                       ),
@@ -286,7 +286,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                             runSpacing: AppSpacing.xs,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('Two-Factor Authentication',
+                              Text('Two-factor authentication',
                                   style: tt.labelLarge?.copyWith(
                                       color: AppColors.textHint)),
                               Container(
@@ -350,6 +350,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
     return MobilePage(
       title: 'Account',
       largeTitle: true,
+      showBrand: true,
       actions: const [NotificationBell()],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

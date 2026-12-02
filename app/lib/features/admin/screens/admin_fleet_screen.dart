@@ -205,7 +205,7 @@ class _AdminFleetScreenState extends ConsumerState<AdminFleetScreen> {
             child: Row(
               children: [
                 Expanded(
-                    child: Text('Active Fleet Registry',
+                    child: Text('Drivers',
                         style: textTheme.titleMedium)),
               ],
             ),
@@ -318,7 +318,7 @@ class _SummaryRow extends StatelessWidget {
     }
 
     final cards = [
-      card('Total Drivers', '${drivers.length}'),
+      card('Total drivers', '${drivers.length}'),
       card('Available', '$available',
           accent: AppColors.statusSuccess,
           extra: Text(
@@ -327,11 +327,11 @@ class _SummaryRow extends StatelessWidget {
                 : 'Active readiness ${(available / drivers.length * 100).round()}%',
             style: Theme.of(context).textTheme.bodySmall,
           )),
-      card('On Job', '$onJob',
+      card('On job', '$onJob',
           accent: AppColors.accentDeep,
           extra: Text('Active transits',
               style: Theme.of(context).textTheme.bodySmall)),
-      card('Avg. Rating', '4.8',
+      card('Avg. rating', '4.8',
           extra: Row(children: [
             const Icon(Icons.star, size: 16, color: AppColors.accentDeep),
             const SizedBox(width: 4),
@@ -544,7 +544,7 @@ class _AddDriverDialogState extends ConsumerState<_AddDriverDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Invite Driver', style: textTheme.headlineSmall),
+                Text('Invite driver', style: textTheme.headlineSmall),
                 const SizedBox(height: 4),
                 Text(
                   'We\'ll email them a link to set a password and open the '
@@ -552,7 +552,7 @@ class _AddDriverDialogState extends ConsumerState<_AddDriverDialog> {
                   style: textTheme.bodySmall,
                 ),
                 const SizedBox(height: 20),
-                _field('Full Name', _name,
+                _field('Full name', _name,
                     validator: (value) => (value ?? '').trim().isEmpty
                         ? 'Name is required'
                         : null),
@@ -565,7 +565,7 @@ class _AddDriverDialogState extends ConsumerState<_AddDriverDialog> {
                     keyboardType: TextInputType.phone),
                 const SizedBox(height: 8),
                 DialogActions(
-                saving: _saving, onSave: _save, saveLabel: 'Send Invite'),
+                saving: _saving, onSave: _save, saveLabel: 'Send invite'),
               ],
             ),
           ),
@@ -660,9 +660,9 @@ class _EditDriverDialogState extends ConsumerState<_EditDriverDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Edit Driver', style: textTheme.headlineSmall),
+              Text('Edit driver', style: textTheme.headlineSmall),
               const SizedBox(height: 20),
-              Text('Full Name', style: textTheme.labelLarge),
+              Text('Full name', style: textTheme.labelLarge),
               const SizedBox(height: 6),
               TextField(controller: _name),
               const SizedBox(height: 16),

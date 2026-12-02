@@ -113,6 +113,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
         return MobilePage(
           title: 'Billing',
           largeTitle: true,
+          showBrand: true,
           actions: ClientHeaderActions.all,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

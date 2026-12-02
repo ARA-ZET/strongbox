@@ -20,14 +20,14 @@ class AdminReportsScreen extends ConsumerWidget {
     final volume = ref.read(monthlyJobVolumeProvider);
 
     final buffer = StringBuffer()
-      ..writeln('Monthly Job Volume')
+      ..writeln('Monthly job volume')
       ..writeln('Month,Completed,Total');
     for (final month in volume) {
       buffer.writeln('${month.label},${month.completed},${month.total}');
     }
     buffer
       ..writeln()
-      ..writeln('Top Clients by Volume')
+      ..writeln('Top clients by volume')
       ..writeln('Client,Boxes Stored,Jobs MTD,Monthly Storage');
     for (final row in rows) {
       buffer.writeln(
@@ -60,7 +60,7 @@ class AdminReportsScreen extends ConsumerWidget {
               runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Reports & Analytics', style: textTheme.displaySmall),
+                Text('Reports', style: textTheme.displaySmall),
                 const Spacer(),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -137,12 +137,12 @@ class _VolumeChartCard extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Monthly Job Volume', style: textTheme.titleMedium),
+              Text('Monthly job volume', style: textTheme.titleMedium),
               Row(
                 children: [
                   _legendDot(AppColors.accent, 'Completed', textTheme),
                   const SizedBox(width: 12),
-                  _legendDot(AppColors.skyTint, 'All Jobs', textTheme),
+                  _legendDot(AppColors.skyTint, 'All jobs', textTheme),
                 ],
               ),
             ],
@@ -265,7 +265,7 @@ class _RevenueCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Monthly Storage Revenue',
+          Text('Monthly storage revenue',
               style: textTheme.titleMedium?.copyWith(color: Colors.white)),
           const SizedBox(height: 16),
           Text(
@@ -335,7 +335,7 @@ class _FleetEfficiencyCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Fleet Efficiency', style: textTheme.titleMedium),
+          Text('Fleet efficiency', style: textTheme.titleMedium),
           const SizedBox(height: 20),
           Center(
             child: SizedBox(
@@ -373,7 +373,7 @@ class _FleetEfficiencyCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Drivers On Job', style: textTheme.bodySmall),
+                    Text('Drivers on job', style: textTheme.bodySmall),
                     Text(
                       '${fleet.onJob}/${fleet.total}',
                       style: textTheme.titleMedium,
@@ -432,7 +432,7 @@ class _TopClientsCard extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                    child: Text('Top Clients by Volume',
+                    child: Text('Top clients by volume',
                         style: textTheme.titleMedium)),
               ],
             ),

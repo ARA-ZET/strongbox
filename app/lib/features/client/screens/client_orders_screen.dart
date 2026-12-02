@@ -81,7 +81,7 @@ class ClientOrdersScreen extends ConsumerWidget {
                 )
               else if (jobs.hasError && list.isEmpty)
                 Text(
-                  'Could not load your orders. Please try again.',
+                  'Couldn\'t load your orders. Try again.',
                   style: tt.bodyMedium?.copyWith(color: AppColors.statusError),
                 )
               else if (shown.isEmpty)
@@ -103,6 +103,7 @@ class ClientOrdersScreen extends ConsumerWidget {
           return MobilePage(
             title: 'Orders',
             largeTitle: true,
+            showBrand: true,
             actions: ClientHeaderActions.all,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

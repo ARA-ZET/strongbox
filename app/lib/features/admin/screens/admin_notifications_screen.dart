@@ -70,8 +70,8 @@ class _CategoryRail extends ConsumerWidget {
   final bool compact;
 
   static const _categories = [
-    ('all', 'All Notifications', Icons.inbox_outlined),
-    ('critical', 'Critical Alerts', Icons.error_outline),
+    ('all', 'All notifications', Icons.inbox_outlined),
+    ('critical', 'Critical alerts', Icons.error_outline),
     ('operational', 'Operational', Icons.local_shipping_outlined),
     ('system', 'System', Icons.dns_outlined),
   ];
@@ -405,7 +405,7 @@ class _HealthPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Operational Health', style: textTheme.titleMedium),
+          Text('Operational health', style: textTheme.titleMedium),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(16),
@@ -420,7 +420,7 @@ class _HealthPanel extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Fleet On Job', style: textTheme.bodyMedium),
+                    Text('Fleet on job', style: textTheme.bodyMedium),
                     Text('${(utilisation * 100).round()}%',
                         style: textTheme.titleMedium),
                   ],
@@ -455,7 +455,7 @@ class _HealthPanel extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Need Assistance?',
+                Text('Need assistance?',
                     style: textTheme.titleMedium
                         ?.copyWith(color: Colors.white)),
                 const SizedBox(height: 6),
@@ -475,7 +475,7 @@ class _HealthPanel extends ConsumerWidget {
                           content: Text('Dispatch line: +1 (555) 010-0199')),
                     ),
                     icon: const Icon(Icons.phone, size: 18),
-                    label: const Text('Call Dispatch'),
+                    label: const Text('Call dispatch'),
                   ),
                 ),
               ],

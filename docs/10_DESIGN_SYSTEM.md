@@ -182,6 +182,15 @@ sign-off, report issue) line up with the rest: 52px tall, a 48px back / close bu
 title straight after it, 17px SemiBold `navyDeep`, mist (`scaffold`) at rest and white once
 content scrolls under it.
 
+A portal's home tabs (client: Home, My Storage, Orders, Billing, Account) pass
+`showBrand: true`: the bar shows the StrongBox logo and name on the left, the page's actions
+on the right, and the large page title below. Admin phones get the same bar from `AdminShell`.
+
+**Tables on phones.** A table whose columns don't fit a phone becomes a list below 600px
+(`context.isCompact`): one row per record, with what people scan for first. The admin jobs
+list and the dashboard's "Today's jobs" use `JobListTile`, which shows the client and status,
+then the type, reference and when, then the driver.
+
 ### FAB (floating action)
 - Background: `AppColors.amber`
 - Icon: white

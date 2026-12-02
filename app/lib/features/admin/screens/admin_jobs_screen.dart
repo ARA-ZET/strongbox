@@ -30,6 +30,7 @@ import '../../billing/providers/billing_providers.dart';
 import '../../billing/utils/invoice_status.dart';
 import '../../billing/widgets/invoice_documents.dart';
 import '../../../core/theme/responsive.dart';
+import '../widgets/job_list_tile.dart';
 
 const _pageSize = 10;
 
@@ -125,10 +126,10 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Jobs List', style: textTheme.displaySmall),
+                      Text('Jobs', style: textTheme.displaySmall),
                       const SizedBox(height: 4),
                       Text(
-                        'Manage and monitor active logistics tasks across the fleet.',
+                        'Every pickup, delivery and supply drop-off.',
                         style: textTheme.bodyMedium
                             ?.copyWith(color: AppColors.textSecondary),
                       ),
@@ -142,13 +143,13 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
                   ),
                   onPressed: () => context.go('/admin/jobs/new'),
                   icon: const Icon(Icons.add, size: 20),
-                  label: const Text('New Job'),
+                  label: const Text('New job'),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             AppSearchBar(
-              hint: 'Search job ID...',
+              hint: 'Search by reference',
               controller: _searchController,
               onChanged: (value) => _updateFilter(
                   ref.read(jobsFilterStateProvider).copyWith(query: value)),
@@ -209,6 +210,28 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
       ),
       child: Column(
         children: [
+          if (context.isCompact)
+            Column(
+              children: [
+                for (final (i, job) in visible.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  JobListTile(
+                    job: job,
+                    clientName: clientNames[job.clientId] ?? '—',
+                    driverName: job.driverId == null
+                        ? null
+                        : driverNames[job.driverId],
+                    when: [
+                      if (job.scheduledDate != null)
+                        DateFormat('EEE d MMM').format(job.scheduledDate!),
+                      settings.windowLabel(job.timeWindow),
+                    ].join(' · '),
+                    onTap: () => showJobSheet(context, job),
+                  ),
+                ],
+              ],
+            )
+          else
           TableScroll(
   minWidth: 860,
   child: Column(
@@ -334,7 +357,7 @@ class _FilterBar extends ConsumerWidget {
               // Values are JobStatus names — what filteredJobs compares.
               items: [
                 const DropdownMenuItem(
-                    value: 'all', child: Text('All Statuses')),
+                    value: 'all', child: Text('All statuses')),
                 for (final status in JobStatus.values)
                   DropdownMenuItem(
                       value: status.name, child: Text(status.label)),
@@ -369,7 +392,7 @@ class _FilterBar extends ConsumerWidget {
             icon: const Icon(Icons.calendar_today_outlined, size: 16),
             label: Text(
               filter.dateRange == null
-                  ? 'All Dates'
+                  ? 'All dates'
                   : '${DateFormat('MMM d').format(filter.dateRange!.start)} - '
                       '${DateFormat('MMM d, y').format(filter.dateRange!.end)}',
             ),
@@ -386,7 +409,7 @@ class _FilterBar extends ConsumerWidget {
               borderRadius: BorderRadius.circular(8),
               items: [
                 const DropdownMenuItem(
-                    value: 'all', child: Text('All Drivers')),
+                    value: 'all', child: Text('All drivers')),
                 for (final driver in drivers)
                   DropdownMenuItem(
                       value: driver.id, child: Text(driver.name)),
@@ -1099,7 +1122,7 @@ class _DispatchActionsState extends ConsumerState<_DispatchActions> {
                   'under way.',
           ].join(' '),
       },
-      confirmLabel: 'Cancel Job',
+      confirmLabel: 'Cancel job',
       cancelLabel: 'Keep',
       isDestructive: true,
     );
@@ -1145,7 +1168,7 @@ class _DispatchActionsState extends ConsumerState<_DispatchActions> {
         ),
         const SizedBox(height: 12),
         PrimaryButton(
-          label: assigned ? 'Update Dispatch' : 'Assign Driver',
+          label: assigned ? 'Update dispatch' : 'Assign driver',
           icon: null,
           loading: _busy,
           onPressed: driverId == null || !changed || _busy
@@ -1158,7 +1181,7 @@ class _DispatchActionsState extends ConsumerState<_DispatchActions> {
         ),
         const SizedBox(height: 8),
         DestructiveButton(
-          label: 'Cancel Job',
+          label: 'Cancel job',
           fullWidth: true,
           onPressed: _busy ? null : _cancel,
         ),

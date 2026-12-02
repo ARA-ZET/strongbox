@@ -716,7 +716,7 @@ class _LocationBar extends ConsumerWidget {
                   children: [
                     Text(
                       unit.warehouseLocationId == null
-                          ? 'Secure StrongBox Facility'
+                          ? 'Secure StrongBox facility'
                           : 'Secure Facility, ${unit.warehouseLocationId}',
                       style: tt.titleMedium,
                     ),

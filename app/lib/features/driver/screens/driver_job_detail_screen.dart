@@ -808,7 +808,7 @@ class _BottomBar extends ConsumerWidget {
         () => context.push('/driver/scan?jobId=${job.id}&photo=1'),
       );
     }
-    return button('Get Client Sign-Off', Icons.draw_outlined, signOff);
+    return button('Get client sign-off', Icons.draw_outlined, signOff);
   }
 }
 

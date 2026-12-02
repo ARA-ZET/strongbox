@@ -737,8 +737,8 @@ class _ConfirmStep extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'StrongBox Guard Protection is active for all items '
-                    'in transit.',
+                    'Every item is scanned out of storage, and you sign '
+                    'when it arrives.',
                     style: tt.bodySmall,
                   ),
                 ),

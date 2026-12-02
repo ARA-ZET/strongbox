@@ -45,7 +45,6 @@ class DriverShiftScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text('Shift', style: tt.headlineSmall),
               const Spacer(),
               if (model != null)
                 Row(

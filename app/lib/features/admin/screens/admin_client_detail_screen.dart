@@ -447,7 +447,7 @@ class _InsightCard extends StatelessWidget {
               const Icon(Icons.insights, color: AppColors.sky, size: 22),
               const SizedBox(width: 10),
               Text(
-                'Logistics Insight',
+                'Notes',
                 style: textTheme.titleMedium
                     ?.copyWith(color: AppColors.sky),
               ),
@@ -456,8 +456,7 @@ class _InsightCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             insight ??
-                'No insight recorded for this client yet. Notes added by '
-                    'operations will appear here.',
+                'No notes about this client yet.',
             style: textTheme.bodyMedium
                 ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
           ),
@@ -503,7 +502,7 @@ class _StoredInventoryCardState extends ConsumerState<_StoredInventoryCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Stored Inventory', style: textTheme.titleMedium),
+                    Text('Stored inventory', style: textTheme.titleMedium),
                     Text('Active boxes under custody',
                         style: textTheme.bodySmall),
                   ],
@@ -695,7 +694,7 @@ class _JobHistoryCard extends ConsumerWidget {
               children: [
                 Expanded(
                     child:
-                        Text('Job History', style: textTheme.headlineSmall)),
+                        Text('Job history', style: textTheme.headlineSmall)),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
@@ -704,7 +703,7 @@ class _JobHistoryCard extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   onPressed: () => context.go('/admin/jobs'),
-                  child: const Text('View All Jobs'),
+                  child: const Text('View all jobs'),
                 ),
               ],
             ),
@@ -794,8 +793,8 @@ class _JobHistoryCard extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             job.type == JobType.pickup
-                                ? 'Pickup Service'
-                                : 'Delivery Service',
+                                ? 'Pickup service'
+                                : 'Delivery service',
                             style: textTheme.bodyMedium,
                           ),
                         ],
