@@ -51,9 +51,10 @@ int pendingDeliveriesCount(Ref ref) {
       .length;
 }
 
-/// Ten most recent audit-trail events.
+/// The five most recent audit-trail events — the dashboard's short feed;
+/// the full log is under Reports.
 @riverpod
 Stream<List<AuditEvent>> recentActivity(Ref ref) {
   final tenantId = ref.watch(currentTenantIdProvider);
-  return ref.watch(auditRepositoryProvider).watchAll(tenantId, limit: 10);
+  return ref.watch(auditRepositoryProvider).watchAll(tenantId, limit: 5);
 }

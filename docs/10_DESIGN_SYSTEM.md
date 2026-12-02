@@ -69,6 +69,11 @@ applies them below 600px. Tracking: 0 for text sizes, slightly negative for disp
 headline (Inter). All 15 Material text styles are defined — none fall back to Material's
 larger, wider-tracked defaults.
 
+**Changing weight:** use `style.weight(FontWeight.w600)` (`TextStyleWeight` in `app_theme.dart`),
+not `copyWith(fontWeight:)`. google_fonts registers each Inter weight as its own family
+(`Inter_regular`, `Inter_700`…), so `copyWith` keeps the base face and a heavier weight does
+not render; `.weight()` swaps in the matching face.
+
 Figures are proportional: Inter's tabular "1" leaves gaps in static values ("R 1 5 1"). Opt in
 with `FontFeature.tabularFigures()` only for numbers that tick (the shift timer) or line up in
 columns.
@@ -220,17 +225,40 @@ InputDecoration(
 
 ## Status Chips
 
-Always use the `StatusChip` widget. Supported status strings:
+Always use the `StatusChip` widget. Every status belongs to one **tone** (`StatusTone`,
+`lib/core/theme/status_tone.dart`) with its own hue *and* icon, so no two stages look alike and
+colour is never the only cue. Enum `chipBgColour` / `chipTextColour` read the same tones.
 
-| Status string | Background | Text colour |
-|---|---|---|
-| `completed`, `active`, `delivered`, `inStorage`, `available` | `#E8F5F0` | `#00783F` |
-| `inProgress`, `inTransit`, `pendingDelivery`, `onJob` | `#FFF3E0` | `#AD4A00` |
-| `scheduled`, `pending`, `pendingPickup`, `assigned` | `#F0F0F0` | `#4A5A72` |
-| `cancelled`, `critical`, `archived` | `#FFEBEB` | `#BA1A1A` |
-| `pastDue`, `unpaid` | `#FFF0D4` | `#835500` |
+| Tone | Status strings | Look | Icon |
+|---|---|---|---|
+| neutral — not started | `pendingPickup`, `pending`, `voided`, anything unlisted | grey `#F0F0F0`, text `textSecondary`, `border` outline | clock |
+| waiting — on someone | `pendingConfirmation`, `open` (unpaid invoice), `maintenance` | amber `statusPastDueBg`, text `statusPastDue` | hourglass |
+| booked — confirmed | `scheduled`, `assigned`, `confirmed`, `trialing` | `skyTint`, text `accentDeep` | calendar tick |
+| active — moving now | `inProgress`, `inTransit`, `pendingDelivery`, `collected`, `onJob` | **solid** `accent`, white text — the only filled chip | truck |
+| done | `completed`, `delivered`, `inStorage`, `paid`, `active`, `available` | `statusSuccessBg`, text `statusSuccess` | tick |
+| problem | `cancelled`, `pastDue` (overdue), `unpaid` (written off), `archived`, `outOfService`, `critical` | `statusErrorBg`, text `statusError` | cross / ! |
 
-Chip shape: full pill. Padding: 6px vertical, 12px horizontal. Font: 12px Medium.
+Pale tones get a 1px outline in their own colour (≈30%) so they have an edge on white cards.
+The orange `statusWarning` pair is not a chip colour: it sat too close to amber.
+Chip shape: full pill. Padding: 3px vertical, 8–10px horizontal. Icon 14px. Font: 12px SemiBold.
+
+### Steps and timelines
+
+Done, current and upcoming must never look alike — not by colour alone:
+
+- **Done:** filled `accentDeep` circle with a tick; label `textSecondary`.
+- **Current / now:** filled `accent` circle with a `skyTint` halo (4px spread); label bold
+  `textPrimary` (order timeline: time in `accentDeep`).
+- **Up next** (order timeline): `accentDeep` ring with a centre dot, "Up next".
+- **Upcoming:** white circle, 2px `border` outline; label `textHint`.
+
+`StepIndicator`, the order Progress card and the item Journey card all follow this.
+
+### Seen and unseen
+
+Notification lists group **New** (unread; action-needed first) above **Earlier** (read). Unread:
+tinted row, semibold dark title, blue time, 10px dot. Read: white row, regular `textSecondary`
+title, `textHint` body, greyed icon.
 
 ---
 

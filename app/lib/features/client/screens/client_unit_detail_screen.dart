@@ -14,6 +14,7 @@ import '../../../core/enums/app_enums.dart';
 import '../../../core/models/photo.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -824,14 +825,32 @@ class _JourneyCard extends StatelessWidget {
                               gapAtEnd: true,
                             ),
                           ),
+                          // Done: deep blue + tick. Now: solid accent
+                          // with a halo. Later: outlined grey.
                           Container(
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: index <= current
+                              color: index < current
                                   ? AppColors.accentDeep
-                                  : AppColors.surfaceContainer,
+                                  : index == current
+                                  ? AppColors.accent
+                                  : AppColors.surface,
                               shape: BoxShape.circle,
+                              border: index > current
+                                  ? Border.all(
+                                      color: AppColors.border,
+                                      width: 2,
+                                    )
+                                  : null,
+                              boxShadow: index == current
+                                  ? const [
+                                      BoxShadow(
+                                        color: AppColors.skyTint,
+                                        spreadRadius: 4,
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Icon(
                               index < current
@@ -854,17 +873,24 @@ class _JourneyCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm - 2),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         step.$2,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        style: tt.bodySmall?.copyWith(
-                          fontWeight: index == current
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: index <= current
+                        style: tt.bodySmall
+                            ?.weight(
+                              index == current
+                                  ? FontWeight.w700
+                                  : index < current
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
+                            )
+                            .copyWith(
+                          color: index == current
                               ? AppColors.textPrimary
+                              : index < current
+                              ? AppColors.textSecondary
                               : AppColors.textHint,
                         ),
                       ),

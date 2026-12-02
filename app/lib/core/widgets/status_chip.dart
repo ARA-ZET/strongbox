@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_radius.dart';
+import '../theme/app_spacing.dart';
+import '../theme/status_tone.dart';
 
-/// Pill-shaped status chip that auto-selects colours from a status string.
+export '../theme/status_tone.dart';
+
+/// Pill-shaped status chip: picks its tone ([StatusTone]) — colour and icon
+/// — from a status string.
 ///
 /// Accepts enum `.name` values (camelCase, e.g. `inStorage`) as well as the
 /// legacy snake_case forms. Pass [label] to override the derived text.
@@ -13,75 +18,57 @@ class StatusChip extends StatelessWidget {
   final String status;
   final String? label;
 
-  // Normalised (lowercased, separators stripped) status keys.
-  static const _success = {
-    'completed',
-    'active',
-    'delivered',
-    'instorage',
-    'available',
-    'paid',
-  };
-  static const _warning = {
-    'inprogress',
-    'intransit',
-    'pendingdelivery',
-    'onjob',
-    'trialing',
-    'maintenance',
-    'collected',
-  };
-  // Everything else (scheduled, pending, pendingPickup, assigned, …) uses
-  // the neutral pending style via the default branch.
-  static const _error = {
-    'cancelled',
-    'critical',
-    'archived',
-    'unpaid',
-    'outofservice',
-  };
-  static const _pastDue = {'pastdue', 'pendingconfirmation'};
-
   /// Wording that reads better than the humanised enum name.
   static const _labels = {'pendingconfirmation': 'Awaiting confirmation'};
+
+  /// Icons that say more than their tone's: overdue is a warning, not a
+  /// cancellation; a vehicle in maintenance is being worked on.
+  static const _icons = {
+    'pastdue': Icons.error_outline,
+    'unpaid': Icons.error_outline,
+    'open': Icons.receipt_long_outlined,
+    'maintenance': Icons.build_outlined,
+    'voided': Icons.block,
+    'archived': Icons.lock_outline,
+  };
 
   @override
   Widget build(BuildContext context) {
     final key = status.toLowerCase().replaceAll(RegExp('[_ ]'), '');
-
-    final (Color bg, Color fg) = switch (key) {
-      _ when _success.contains(key) => (
-        AppColors.statusSuccessBg,
-        AppColors.statusSuccess,
-      ),
-      _ when _warning.contains(key) => (
-        AppColors.statusWarningBg,
-        AppColors.statusWarning,
-      ),
-      _ when _error.contains(key) => (
-        AppColors.statusErrorBg,
-        AppColors.statusError,
-      ),
-      _ when _pastDue.contains(key) => (
-        AppColors.statusPastDueBg,
-        AppColors.statusPastDue,
-      ),
-      _ => (AppColors.statusPendingBg, AppColors.textSecondary),
-    };
+    final tone = StatusTone.of(status);
+    final (bg, fg, outline) = tone.colours;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs,
+          AppSpacing.sm + AppSpacing.xs, AppSpacing.xs),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
+        border: outline == null ? null : Border.all(color: outline),
       ),
-      child: Text(
-        label ?? _labels[key] ?? _humanise(status),
-        style: GoogleFonts.inter(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: fg,
-        ),
+      // Icon + a Flexible label in a min-size Row: natural width in an
+      // unconstrained Row, ellipsised in a narrow table column instead of
+      // overflowing. (A loose Flexible in a min-size Row is allowed even
+      // when the width is unbounded.)
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_icons[key] ?? tone.icon, size: 14, color: fg),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label ?? _labels[key] ?? _humanise(status),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

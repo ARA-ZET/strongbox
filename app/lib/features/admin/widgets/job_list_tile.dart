@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/job.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/utils/public_ref.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -69,14 +70,21 @@ class JobListTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           clientName,
-                          style: textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          style:
+                              textTheme.bodyMedium?.weight(FontWeight.w600),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      StatusChip(status: job.status.name),
+                      // Admin's view of "awaiting confirmation": theirs
+                      // to confirm (and short enough to leave the name).
+                      StatusChip(
+                        status: job.status.name,
+                        label: job.status == JobStatus.pendingConfirmation
+                            ? 'To confirm'
+                            : null,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 2),

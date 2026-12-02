@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/status_chip.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/job.dart';
@@ -264,7 +265,8 @@ class _JobCard extends ConsumerWidget {
   }
 }
 
-/// Small dotted status chip variant used on driver job cards.
+/// The job's status on a driver card, in the app's shared status tones
+/// (booked blue, moving solid blue, done green…), in the driver's words.
 class _DriverStatusChip extends StatelessWidget {
   const _DriverStatusChip({required this.status});
 
@@ -272,28 +274,14 @@ class _DriverStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    final (label, color) = switch (status) {
-      JobStatus.inProgress => ('In progress', AppColors.statusWarning),
-      JobStatus.collected => ('Collected — to facility', AppColors.statusWarning),
-      JobStatus.completed => ('Completed', AppColors.statusSuccess),
-      JobStatus.cancelled => ('Cancelled', AppColors.statusError),
-      JobStatus.assigned ||
-      JobStatus.scheduled =>
-        ('Ready to start', AppColors.textSecondary),
-      _ => ('Pending', AppColors.textSecondary),
+    final label = switch (status) {
+      JobStatus.inProgress => 'In progress',
+      JobStatus.collected => 'Collected — to facility',
+      JobStatus.completed => 'Completed',
+      JobStatus.cancelled => 'Cancelled',
+      JobStatus.assigned || JobStatus.scheduled => 'Ready to start',
+      JobStatus.pendingConfirmation => 'Pending',
     };
-
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(label, style: tt.bodySmall?.copyWith(color: color)),
-      ],
-    );
+    return StatusChip(status: status.name, label: label);
   }
 }

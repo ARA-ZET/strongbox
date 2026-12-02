@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/report_failure.dart';
 import '../../../core/enums/app_enums.dart';
@@ -323,7 +324,7 @@ class _ManifestTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tt = Theme.of(context).textTheme;
     final done = step?.doneOn(job).contains(box.id) ?? false;
-    final (label, ok) = _progress();
+    final (label, state) = _progress();
     final needsPhoto = job.type == JobType.pickup &&
         job.status == JobStatus.inProgress &&
         job.unphotographedUnitIds.contains(box.id);
@@ -337,13 +338,29 @@ class _ManifestTile extends ConsumerWidget {
     final measurable = box.type == UnitType.open &&
         ref.watch(priceCatalogProvider).offersMeasured;
 
+    // Each state has its own edge, chip and icon, so a glance down the list
+    // shows what's done, what needs doing, and what isn't coming.
+    final edge = needsPhoto
+        ? AppColors.statusPastDue
+        : switch (state) {
+            _ItemState.done => AppColors.statusSuccess,
+            _ItemState.todo || _ItemState.skipped => null,
+          };
+    // Not collected: flat on the page colour, no shadow — off the list,
+    // but its text keeps full contrast (no fading: drivers read in sun).
+    final skipped = state == _ItemState.skipped;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ok ? AppColors.surfaceContainer : AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [AppTheme.cardShadow],
+        color: skipped ? AppColors.scaffold : AppColors.surface,
+        borderRadius: AppRadius.md,
+        border: Border.all(
+          color: edge?.withValues(alpha: 0.55) ??
+              (skipped ? AppColors.border : Colors.transparent),
+          width: 1.5,
+        ),
+        boxShadow: skipped ? null : const [AppTheme.cardShadow],
       ),
       child: Column(
         children: [
@@ -362,6 +379,9 @@ class _ManifestTile extends ConsumerWidget {
                       box.displayCode,
                       style: tt.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        decoration: state == _ItemState.skipped
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
                     Text(
@@ -379,7 +399,7 @@ class _ManifestTile extends ConsumerWidget {
                     const SizedBox(height: 4),
                     _ManifestStatusChip(
                         label: needsPhoto ? 'Needs photo' : label,
-                        ok: ok && !needsPhoto,
+                        state: state,
                         warn: needsPhoto),
                   ],
                 ),
@@ -478,29 +498,49 @@ class _ManifestTile extends ConsumerWidget {
   }
 
   /// Where this unit is in the job, as the driver would say it.
-  (String, bool) _progress() {
+  (String, _ItemState) _progress() {
     final id = box.id;
-    if (job.notCollectedUnitIds.contains(id)) return ('Not collected', true);
+    if (job.notCollectedUnitIds.contains(id)) {
+      return ('Not collected', _ItemState.skipped);
+    }
     if (job.type == JobType.pickup) {
-      if (job.receivedUnitIds.contains(id)) return ('In storage', true);
-      if (job.scannedUnitIds.contains(id)) return ('On the truck', true);
-      return ('To collect', false);
+      if (job.receivedUnitIds.contains(id)) {
+        return ('In storage', _ItemState.done);
+      }
+      if (job.scannedUnitIds.contains(id)) {
+        return ('On the truck', _ItemState.done);
+      }
+      return ('To collect', _ItemState.todo);
     }
     if (job.handedOverUnitIds.contains(id) ||
         job.status == JobStatus.completed) {
-      return ('Handed over', true);
+      return ('Handed over', _ItemState.done);
     }
-    if (job.scannedUnitIds.contains(id)) return ('On the truck', true);
-    return ('In storage — load it', false);
+    if (job.scannedUnitIds.contains(id)) {
+      return ('On the truck', _ItemState.done);
+    }
+    return ('In storage — load it', _ItemState.todo);
   }
+}
+
+/// Where one item is in the job.
+enum _ItemState {
+  /// Still to scan (collect, or load at the facility).
+  todo,
+
+  /// Scanned / handed over / checked in.
+  done,
+
+  /// Marked not collected: off the pickup, not charged.
+  skipped,
 }
 
 class _ManifestStatusChip extends StatelessWidget {
   const _ManifestStatusChip(
-      {required this.label, required this.ok, this.warn = false});
+      {required this.label, required this.state, this.warn = false});
 
   final String label;
-  final bool ok;
+  final _ItemState state;
 
   /// Amber: something to do on this item now (its photo).
   final bool warn;
@@ -508,40 +548,46 @@ class _ManifestStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final color = warn
-        ? AppColors.statusPastDue
-        : ok
-            ? AppColors.statusSuccess
-            : AppColors.textSecondary;
+    final (Color color, Color fill, IconData icon) = warn
+        ? (
+            AppColors.statusPastDue,
+            AppColors.statusPastDueBg,
+            Icons.photo_camera_outlined,
+          )
+        : switch (state) {
+            _ItemState.done => (
+                AppColors.statusSuccess,
+                AppColors.statusSuccessBg,
+                Icons.check_circle_outline,
+              ),
+            _ItemState.todo => (
+                AppColors.textSecondary,
+                AppColors.statusPendingBg,
+                Icons.schedule,
+              ),
+            _ItemState.skipped => (
+                AppColors.statusError,
+                AppColors.statusErrorBg,
+                Icons.block,
+              ),
+          };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: warn
-            ? AppColors.statusPastDueBg
-            : ok
-                ? AppColors.statusSuccessBg
-                : AppColors.statusPendingBg,
-        borderRadius: BorderRadius.circular(999),
+        color: fill,
+        borderRadius: AppRadius.pill,
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            warn
-                ? Icons.photo_camera_outlined
-                : ok
-                    ? Icons.check_circle_outline
-                    : Icons.schedule,
-            size: 13,
-            color: color,
-          ),
+          Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
           Text(
             label,
-            style: tt.bodySmall?.copyWith(
+            style: tt.bodySmall?.weight(FontWeight.w600).copyWith(
               color: color,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],

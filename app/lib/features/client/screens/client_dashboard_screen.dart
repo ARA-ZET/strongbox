@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../../../core/enums/app_enums.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/status_chip.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -660,27 +662,40 @@ class _StorageSummary extends ConsumerWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                               vertical: AppSpacing.sm + 4),
-                          child: Row(
+                          // Same tone as the status chips: in storage
+                          // green, on its way back solid blue…
+                          child: Builder(builder: (context) {
+                            final tone = StatusTone.of(status);
+                            final (fill, ink, _) = tone.colours;
+                            return Row(
                             children: [
+                              Icon(tone.icon,
+                                  size: 20,
+                                  color: tone == StatusTone.active
+                                      ? fill
+                                      : ink),
+                              const SizedBox(width: AppSpacing.sm + 4),
                               Expanded(
                                   child: Text(label, style: tt.bodyMedium)),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: AppSpacing.sm + 2,
                                     vertical: 2),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.skyTint,
+                                decoration: BoxDecoration(
+                                  color: fill,
                                   borderRadius: AppRadius.pill,
                                 ),
                                 child: Text('$count',
-                                    style: tt.labelLarge?.copyWith(
-                                        color: AppColors.accentDeep)),
+                                    style: tt.labelLarge
+                                        ?.weight(FontWeight.w600)
+                                        .copyWith(color: ink)),
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               const Icon(Icons.chevron_right,
                                   color: AppColors.textHint),
                             ],
-                          ),
+                            );
+                          }),
                         ),
                       ),
                     ],

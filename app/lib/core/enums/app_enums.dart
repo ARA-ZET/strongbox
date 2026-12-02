@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/status_tone.dart';
 
 /// All domain enums (doc 04). Never use raw strings where an enum exists.
 ///
@@ -226,31 +226,9 @@ extension StorageStatusX on StorageStatus {
   /// their orders.
   bool get isInMyStorage => isBillable;
 
-  Color get chipBgColour => switch (this) {
-        StorageStatus.inStorage ||
-        StorageStatus.delivered =>
-          AppColors.statusSuccessBg,
-        StorageStatus.inTransit ||
-        StorageStatus.pendingDelivery =>
-          AppColors.statusWarningBg,
-        StorageStatus.pendingPickup => AppColors.statusPendingBg,
-        StorageStatus.cancelled ||
-        StorageStatus.archived =>
-          AppColors.statusErrorBg,
-      };
-
-  Color get chipTextColour => switch (this) {
-        StorageStatus.inStorage ||
-        StorageStatus.delivered =>
-          AppColors.statusSuccess,
-        StorageStatus.inTransit ||
-        StorageStatus.pendingDelivery =>
-          AppColors.statusWarning,
-        StorageStatus.pendingPickup => AppColors.statusPending,
-        StorageStatus.cancelled ||
-        StorageStatus.archived =>
-          AppColors.statusError,
-      };
+  /// Chip colours — the shared status tones (see [StatusTone]).
+  Color get chipBgColour => StatusTone.of(name).colours.$1;
+  Color get chipTextColour => StatusTone.of(name).colours.$2;
 
   /// Whether [next] is a permitted transition from this status (doc 04).
   bool canTransitionTo(StorageStatus next) {
@@ -283,23 +261,9 @@ extension JobStatusX on JobStatus {
   bool get isDispatchable =>
       this == JobStatus.scheduled || this == JobStatus.assigned;
 
-  Color get chipBgColour => switch (this) {
-        JobStatus.completed => AppColors.statusSuccessBg,
-        JobStatus.inProgress || JobStatus.collected => AppColors.statusWarningBg,
-        JobStatus.pendingConfirmation => AppColors.statusPastDueBg,
-        JobStatus.scheduled ||
-        JobStatus.assigned =>
-          AppColors.statusPendingBg,
-        JobStatus.cancelled => AppColors.statusErrorBg,
-      };
-
-  Color get chipTextColour => switch (this) {
-        JobStatus.completed => AppColors.statusSuccess,
-        JobStatus.inProgress || JobStatus.collected => AppColors.statusWarning,
-        JobStatus.pendingConfirmation => AppColors.statusPastDue,
-        JobStatus.scheduled || JobStatus.assigned => AppColors.statusPending,
-        JobStatus.cancelled => AppColors.statusError,
-      };
+  /// Chip colours — the shared status tones (see [StatusTone]).
+  Color get chipBgColour => StatusTone.of(name).colours.$1;
+  Color get chipTextColour => StatusTone.of(name).colours.$2;
 }
 
 extension JobTypeX on JobType {

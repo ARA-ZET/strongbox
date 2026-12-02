@@ -354,13 +354,18 @@ See `docs/10_DESIGN_SYSTEM.md` → Buttons, Page bars.
 Shadows are navy-tinted: use `AppShadow.card` / `AppTheme.cardShadow`.
 
 ### Status Chip Colours
+Each status has a tone (`StatusTone`, `lib/core/theme/status_tone.dart`) — hue *and* icon:
 ```
-completed / active / delivered / inStorage  → bg #E8F5F0  text #00783F
-inProgress / inTransit / pendingDelivery    → bg #FFF3E0  text #AD4A00
-scheduled / pending / pendingPickup         → bg #F0F0F0  text #4A5A72
-cancelled / critical                        → bg #FFEBEB  text #BA1A1A
-pastDue / unpaid                            → bg #FFF0D4  text #835500
+not started  pendingPickup / pending / voided                 → grey #F0F0F0, text #4A5A72, clock
+waiting      pendingConfirmation / open invoice               → amber #FFF0D4, text #835500, hourglass
+booked       scheduled / assigned / confirmed                 → skyTint, text accentDeep, calendar tick
+moving now   inProgress / inTransit / pendingDelivery / collected → SOLID accent, white text, truck
+done         completed / delivered / inStorage / paid / active → bg #E8F5F0  text #00783F, tick
+problem      cancelled / pastDue (overdue) / unpaid / archived → bg #FFEBEB  text #BA1A1A, cross
 ```
+Steps and timelines: done = filled deep blue + tick, current = solid accent + halo + bold
+label, upcoming = outlined grey. Notifications: "New" (unread) above "Earlier" (read, greyed).
+See `docs/10_DESIGN_SYSTEM.md` → Status Chips.
 
 ### Typography — Inter via google_fonts
 ```
@@ -376,6 +381,8 @@ Sizes live in `packages/tokens/tokens.json` (`font.size` / `font.sizeCompact`).
 `ResponsiveTheme` (in `MaterialApp.builder`) swaps `AppTheme.light` for `AppTheme.compact`
 on phones, so screens just use `textTheme.*` — don't `copyWith(fontSize:)` to shrink for mobile.
 All 15 text styles are defined with Inter tracking; never rely on Material's defaults.
+To make text heavier use `style.weight(FontWeight.w600)`, never `copyWith(fontWeight:)` — each
+Inter weight is its own google_fonts family, so `copyWith` keeps the lighter face.
 
 ### Spacing & Shape (AppSpacing / AppRadius constants)
 - Card border radius: **12px** (`AppRadius.md`)

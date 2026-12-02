@@ -126,7 +126,7 @@ final pushPromptDismissedProvider =
 );
 
 typedef _$PushPromptDismissed = Notifier<bool>;
-String _$pushNotificationsHash() => r'55398617423213d808033fec94456e7e383c767d';
+String _$pushNotificationsHash() => r'3c5a9cd004689a8b1922aed73a4b41b5ad90a0ed';
 
 /// Registers this device for push while someone is signed in (doc 22).
 ///
