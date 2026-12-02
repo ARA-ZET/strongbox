@@ -101,46 +101,46 @@ test.beforeEach(async () => {
 // ------------------------------------------------------------- triggers
 
 test("a delivery request flows through to the right people", async () => {
-  await seed((db) => setDoc(doc(db, "jobs", "job-1"), {
+  // Its own job id: other files' late triggers write notifications about
+  // their own "job-1", so every lookup here is for this job only.
+  const JOB = "delivery-1";
+  const about = (type) => async () => (await notificationsAll())
+      .find((n) => n.type === type && n.entityId === JOB);
+  await seed((db) => setDoc(doc(db, "jobs", JOB), {
     tenantId: TENANT, type: "delivery", status: "scheduled",
     clientId: "client-1", driverId: null, storageUnitIds: ["u1", "u2"],
     timeWindow: "morning", isDeleted: false,
   }));
 
-  const adminAlert = await eventually(async () =>
-    (await notificationsAll()).find((n) => n.type === "deliveryRequested"));
+  const adminAlert = await eventually(about("deliveryRequested"));
   assert.equal(adminAlert.userId, null);
   assert.match(adminAlert.body, /Cee Client · 2 items/);
   await eventually(async () =>
     (await notificationsAll()).find((n) => n.id === adminAlert.id &&
-      n.route === "/admin/jobs"));
+      n.route === `/admin/jobs?job=${JOB}`));
 
-  await seed((db) => updateDoc(doc(db, "jobs", "job-1"),
+  await seed((db) => updateDoc(doc(db, "jobs", JOB),
       { driverId: "driver", status: "assigned" }));
-  const assigned = await eventually(async () =>
-    (await notificationsAll()).find((n) => n.type === "jobAssigned"));
+  const assigned = await eventually(about("jobAssigned"));
   assert.equal(assigned.userId, "driver");
   await eventually(async () =>
     (await notificationsAll()).find((n) => n.id === assigned.id &&
-      n.route === "/driver/jobs/job-1"));
+      n.route === `/driver/jobs/${JOB}`));
 
   // Loaded at the facility and on the way: the client hears who's coming.
-  await seed((db) => updateDoc(doc(db, "jobs", "job-1"),
+  await seed((db) => updateDoc(doc(db, "jobs", JOB),
       { status: "inProgress", departedAt: new Date() }));
-  const started = await eventually(async () =>
-    (await notificationsAll()).find((n) => n.type === "driverEnRoute"));
+  const started = await eventually(about("driverEnRoute"));
   assert.match(started.body, /E-ID DRV-/);
   assert.equal(started.userId, "client");
   // Clients get this one by email too (default preferences).
   const mail = await eventually(() => mailDoc(`notification-${started.id}`));
   assert.equal(mail.to, "cee@x.co");
   assert.equal(mail.message.subject, "Your delivery is on its way");
-  // onMailCreated sends it (test transport) and records the outcome.
-  const sent = await eventually(async () => {
-    const doc = await mailDoc(`notification-${started.id}`);
-    return doc && doc.delivery && doc.delivery;
-  });
-  assert.equal(sent.state, "SUCCESS");
+  // Sending is off until SMTP is set up (onMailCreated is commented out in
+  // index.js), so the mail stays queued. When it's switched back on, assert
+  // here that it was sent: delivery.state === "SUCCESS".
+  assert.equal(mail.delivery, undefined);
 });
 
 test("settling an invoice updates the account and thanks the client",

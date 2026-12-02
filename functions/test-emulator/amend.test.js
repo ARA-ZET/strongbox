@@ -13,7 +13,11 @@ const { createStore } = require("../src/store");
 
 const PROJECT = process.env.GCLOUD_PROJECT || "demo-strongbox";
 const TENANT = "strongbox-default";
-const RATES = require("../src/default-rates.g.json").monthlyZar;
+const DEFAULTS = require("../src/default-rates.g.json");
+const RATES = DEFAULTS.monthlyZar;
+// A measured item is its volume × the rate per m³, rounded up to the Rand.
+const PER_M3 = DEFAULTS.catalog.measuredItem.perM3Zar;
+const BENCH = Math.ceil(1.44 * PER_M3); // 200 × 80 × 90 cm = 1.44 m³
 
 const db = getFirestore(initializeApp({ projectId: PROJECT }, "amend"));
 const amend = createAmend(db);
@@ -101,6 +105,31 @@ test("before the driver arrives the client adds, removes and re-sizes",
       assert.match(alerts[0].body, /Now 4 items \(3 added, 1 removed, 1 re-/);
     });
 
+test("before the driver arrives the client adds their own item by size",
+    async () => {
+      await seed();
+
+      const result = await call("client-user", {
+        add: { measured: [{ label: "Garden bench", lengthCm: 200,
+          widthCm: 80, heightCm: 90 }] },
+      });
+
+      const bench = await unit(result.addedUnitIds[0]);
+      assert.equal(bench.label, "Garden bench (1.44 m³)");
+      assert.equal(bench.volumeM3, 1.44);
+      assert.equal(bench.monthlyRateZar, BENCH);
+      assert.deepEqual(bench.dimensionsCm,
+          { length: 200, width: 80, height: 90 });
+      // Not collected yet: it waits like any booked item, with its own label.
+      assert.equal(bench.status, "pendingPickup");
+      assert.equal(bench.labelPending, undefined);
+      assert.match(bench.qrCodeId, /^SBX-\d{4}-[A-Z]\d$/);
+      assert.equal(result.unitCount, 3);
+      assert.equal(result.monthlyZar, 2 * RATES.small + BENCH);
+      assert.deepEqual([...(await job()).storageUnitIds].sort(),
+          ["u1", "u2", result.addedUnitIds[0]].sort());
+    });
+
 test("at the door the driver adds a measured item, and what the client " +
     "signs for is what is billed", async () => {
   await seed({ status: "inProgress", arrivedAt: new Date(),
@@ -120,7 +149,7 @@ test("at the door the driver adds a measured item, and what the client " +
   const benchId = result.addedUnitIds[0];
   const bench = await unit(benchId);
   assert.equal(bench.label, "Garden bench (1.44 m³)");
-  assert.equal(bench.monthlyRateZar, 288); // 1.44 m³ × R200
+  assert.equal(bench.monthlyRateZar, BENCH);
   assert.equal(bench.volumeM3, 1.44);
   // Added in front of the driver: it is on the truck, label to follow.
   assert.equal(bench.status, "inTransit");
@@ -131,7 +160,7 @@ test("at the door the driver adds a measured item, and what the client " +
   assert.ok(after.storageUnitIds.includes("u2")); // the record keeps it
   assert.equal((await unit("u2")).status, "cancelled");
   assert.equal(result.unitCount, 2);
-  assert.equal(result.monthlyZar, RATES.small + 288);
+  assert.equal(result.monthlyZar, RATES.small + BENCH);
 
   // The client signs; the invoice is for exactly that list.
   await db.doc("jobs/job-1").update({ status: "collected" });
@@ -139,7 +168,7 @@ test("at the door the driver adds a measured item, and what the client " +
       new Date("2026-12-14T08:00:00Z"));
   assert.deepEqual(invoice.lines.map((l) => l.unitId).sort(),
       ["u1", benchId].sort());
-  assert.equal(invoice.amount, RATES.small + 288 + 450);
+  assert.equal(invoice.amount, RATES.small + BENCH + 450);
 
   // Signed for: no more changes, by anyone.
   await rejects(call("driver-1", { remove: ["u1"] }), "failed-precondition");
@@ -155,9 +184,9 @@ test("only the pickup's own client and driver can change it", async () => {
       "not-found");
   // The driver waits until they are at the door.
   await rejects(call("driver-1", { remove: ["u1"] }), "failed-precondition");
-  // The client can't price their own odd item.
-  await rejects(call("client-user", { add: { measured: [{ label: "Crate",
-    lengthCm: 10, widthCm: 10, heightCm: 10 }] } }), "invalid-argument");
+  // Nor can another client add their own item to it.
+  await rejects(call("other-user", { add: { measured: [{ label: "Crate",
+    lengthCm: 10, widthCm: 10, heightCm: 10 }] } }), "not-found");
   assert.deepEqual((await job()).storageUnitIds, ["u1", "u2"]);
   assert.equal((await db.collection("storageUnits").get()).size, 2);
 });
