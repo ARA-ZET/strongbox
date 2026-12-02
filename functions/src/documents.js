@@ -27,7 +27,7 @@ const COLORS = Object.freeze({
   textSecondary: "#4A5A72",
   border: "#C3D2E6",
   surfaceContainer: "#E3ECF7",
-  statusSuccess: "#00A858",
+  statusSuccess: "#00783F",
   statusError: "#BA1A1A",
 });
 

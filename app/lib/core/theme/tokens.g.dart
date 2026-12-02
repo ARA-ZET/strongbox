@@ -21,7 +21,7 @@ class DesignTokens {
   static const Color surfaceContainer = Color(0xFFE3ECF7);
   static const Color textPrimary = Color(0xFF10203A);
   static const Color textSecondary = Color(0xFF4A5A72);
-  static const Color textHint = Color(0xFF6B7F9C);
+  static const Color textHint = Color(0xFF586A84);
   static const Color onNavy = Color(0xFFDCE9FA);
   static const Color onNavyVariant = Color(0xFF9FB8DA);
   static const Color border = Color(0xFFC3D2E6);
@@ -29,13 +29,13 @@ class DesignTokens {
   static const Color overlay = Color(0x800A1A33);
   static const Color cardShadow = Color(0x0A0A1A33);
   static const Color cardShadowStrong = Color(0x140A1A33);
-  static const Color statusSuccess = Color(0xFF00A858);
+  static const Color statusSuccess = Color(0xFF00783F);
   static const Color statusSuccessBg = Color(0xFFE8F5F0);
-  static const Color statusWarning = Color(0xFFE67E22);
+  static const Color statusWarning = Color(0xFFAD4A00);
   static const Color statusWarningBg = Color(0xFFFFF3E0);
   static const Color statusError = Color(0xFFBA1A1A);
   static const Color statusErrorBg = Color(0xFFFFEBEB);
-  static const Color statusPending = Color(0xFF75777E);
+  static const Color statusPending = Color(0xFF67696F);
   static const Color statusPendingBg = Color(0xFFF0F0F0);
   static const Color statusPastDue = Color(0xFF835500);
   static const Color statusPastDueBg = Color(0xFFFFF0D4);

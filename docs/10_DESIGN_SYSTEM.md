@@ -21,7 +21,7 @@ class AppColors {
   // Text
   static const textPrimary   = Color(0xFF1A1A2E);
   static const textSecondary = Color(0xFF44474E);
-  static const textHint      = Color(0xFF75777E);
+  static const textHint      = Color(0xFF586A84);
 
   // Border
   static const border = Color(0xFFC5C6CF);
@@ -34,10 +34,10 @@ class AppColors {
   static const statusPastDueBg = Color(0xFFFFF0D4);
 
   // Status — text/icon colours
-  static const statusSuccess = Color(0xFF00A858);
-  static const statusWarning = Color(0xFFE67E22);
+  static const statusSuccess = Color(0xFF00783F);
+  static const statusWarning = Color(0xFFAD4A00);
   static const statusError   = Color(0xFFBA1A1A);
-  static const statusPending = Color(0xFF44474E);
+  static const statusPending = Color(0xFF67696F);
   static const statusPastDue = Color(0xFF835500);
 
   // Overlays
@@ -200,9 +200,9 @@ Always use the `StatusChip` widget. Supported status strings:
 
 | Status string | Background | Text colour |
 |---|---|---|
-| `completed`, `active`, `delivered`, `inStorage`, `available` | `#E8F5F0` | `#00A858` |
-| `inProgress`, `inTransit`, `pendingDelivery`, `onJob` | `#FFF3E0` | `#E67E22` |
-| `scheduled`, `pending`, `pendingPickup`, `assigned` | `#F0F0F0` | `#44474E` |
+| `completed`, `active`, `delivered`, `inStorage`, `available` | `#E8F5F0` | `#00783F` |
+| `inProgress`, `inTransit`, `pendingDelivery`, `onJob` | `#FFF3E0` | `#AD4A00` |
+| `scheduled`, `pending`, `pendingPickup`, `assigned` | `#F0F0F0` | `#4A5A72` |
 | `cancelled`, `critical`, `archived` | `#FFEBEB` | `#BA1A1A` |
 | `pastDue`, `unpaid` | `#FFF0D4` | `#835500` |
 
