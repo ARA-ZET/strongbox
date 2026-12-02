@@ -29,6 +29,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../billing/providers/billing_providers.dart';
 import '../../billing/utils/invoice_status.dart';
 import '../../billing/widgets/invoice_documents.dart';
+import '../../../core/theme/responsive.dart';
 
 const _pageSize = 10;
 
@@ -136,7 +137,7 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(0, context.buttonHeight),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
                   onPressed: () => context.go('/admin/jobs/new'),

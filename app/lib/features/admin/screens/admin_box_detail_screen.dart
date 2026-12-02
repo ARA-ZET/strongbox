@@ -107,8 +107,8 @@ class _BoxDetailBody extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text('Archive this box?'),
         content: Text(
-          'Box ${box.qrCodeId} will be removed from active inventory and '
-          'released from the client\'s storage allowance.',
+          'Box ${box.qrCodeId} is removed from inventory and from the '
+          'client\'s storage.',
         ),
         actions: [
           TextButton(

@@ -12,6 +12,7 @@ import '../providers/qr_providers.dart';
 import '../../../core/utils/qr_label_pdf.dart';
 import '../widgets/unit_size_field.dart';
 import '../../../core/utils/qr_link.dart';
+import '../../../core/theme/responsive.dart';
 
 /// QR Codes Management: batch label generation and linking pre-printed
 /// codes to boxes. Design: admin_qr_management/screen.png.
@@ -54,8 +55,7 @@ class _AdminQrScreenState extends ConsumerState<AdminQrScreen>
             Text('QR Codes Management', style: textTheme.displaySmall),
             const SizedBox(height: 4),
             Text(
-              'Streamline asset tracking by generating batch labels or '
-              'linking hardware to specific logistics containers.',
+              'Print label batches and link labels to boxes.',
               style: textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),
             ),
@@ -278,7 +278,6 @@ class _StepperButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 48,
-      height: 48,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
@@ -542,7 +541,7 @@ class _LinkQrTabState extends ConsumerState<_LinkQrTab> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(0, context.buttonHeight),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
                   onPressed: _busy ? null : _check,

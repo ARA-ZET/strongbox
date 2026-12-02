@@ -17,6 +17,7 @@ import '../../../core/models/storage_unit.dart';
 import '../providers/clients_providers.dart';
 import '../providers/inventory_providers.dart';
 import '../providers/jobs_providers.dart';
+import '../../../core/theme/responsive.dart';
 
 /// 4-step Create New Job wizard: Type → Items → Schedule → Confirm.
 /// Designs: admin_create_new_job_step_1…4.
@@ -148,8 +149,7 @@ class _TypeStep extends ConsumerWidget {
               iconBg: AppColors.navy,
               title: 'Pickup Request',
               description:
-                  'Arrange for goods to be collected from a client or '
-                  'warehouse location. Best for inbound inventory management.',
+                  'Collect items from a client or warehouse for storage.',
               bullets: const [
                 'Quality control at source',
                 'Standard collection windows',
@@ -222,7 +222,7 @@ class _TypeStep extends ConsumerWidget {
             const Spacer(),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(0, 48),
+                minimumSize: Size(0, context.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
               ),
               onPressed: draft.type == null ? null : onNext,
@@ -824,7 +824,7 @@ class _ScheduleStep extends ConsumerWidget {
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                 ),
                 onPressed: draft.scheduledDate == null ? null : onNext,
@@ -1088,8 +1088,8 @@ class _ConfirmStep extends ConsumerWidget {
                     style: textTheme.bodySmall),
               ],
               const SizedBox(height: 6),
-              Text('From the price list. Storage is invoiced when the client signs '
-                  'for the pickup, then monthly.',
+              Text('From the price list. Billed when the client signs for '
+                  'the pickup, then monthly.',
                   style: textTheme.bodySmall),
             ],
           ),

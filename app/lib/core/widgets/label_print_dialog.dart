@@ -164,8 +164,8 @@ class _LabelPrintDialogState extends State<LabelPrintDialog> {
               Text('Print QR labels', style: tt.headlineSmall),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Tick the boxes and items to label. Each label shows which '
-                'one it belongs to — stick it somewhere easy to scan.',
+                'Tick the items to label. Stick each label where it\'s easy '
+                'to scan.',
                 style: tt.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),

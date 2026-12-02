@@ -19,6 +19,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../contract/widgets/contract_summary.dart';
 import '../providers/driver_jobs_providers.dart';
 import '../utils/job_address.dart';
+import '../../../core/theme/responsive.dart';
 
 /// Sign-off on the driver's device. Design: driver_client_sign_off.
 ///
@@ -141,9 +142,8 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                     pickup
-                        ? 'The client gets their signed contract and first '
-                            'invoice. At the facility, open this job and '
-                            'scan each item into storage.'
+                        ? 'The client gets the contract and first invoice. '
+                            'At the facility, scan each item into storage.'
                         : 'Signature captured.',
                     textAlign: TextAlign.center,
                     style: tt.bodyMedium
@@ -151,7 +151,6 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     child: const Text('Back to my jobs'),
@@ -186,7 +185,6 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
       bottomNavigationBar: switch (job.valueOrNull) {
         final model? => PageBottomBar(
             child: SizedBox(
-              height: 52,
               child: ElevatedButton.icon(
                 onPressed: _submitting ? null : () => _confirm(model),
                 icon: _submitting
@@ -338,8 +336,7 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              "It's in their StrongBox app with a notification. This "
-              'updates by itself the moment they sign.',
+              "It's in their app now. This updates as soon as they sign.",
               style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
             TextButton(
@@ -369,7 +366,7 @@ class _DriverSignOffScreenState extends ConsumerState<DriverSignOffScreen> {
         const SizedBox(height: AppSpacing.sm + 4),
         if (!job.contractAwaitingClient)
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            style: OutlinedButton.styleFrom(minimumSize: Size(0, context.buttonHeight)),
             onPressed: _sending ? null : () => _send(job, clientName),
             icon: _sending
                 ? const SizedBox.square(

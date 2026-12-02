@@ -90,8 +90,8 @@ class ClientOrdersScreen extends ConsumerWidget {
                   title: past ? 'No past orders yet' : 'No active orders',
                   subtitle: past
                       ? 'Finished pickups and deliveries will show here.'
-                      : 'Book a pickup to store more, or get items back from '
-                            'storage — progress shows here in real time.',
+                      : 'Book a pickup or get items back. Progress shows '
+                          'here live.',
                 )
               else
                 for (final job in shown) OrderTile(job: job),

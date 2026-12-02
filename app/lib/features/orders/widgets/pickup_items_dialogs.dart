@@ -165,8 +165,8 @@ class _AddPickupItemsDialogState extends ConsumerState<AddPickupItemsDialog> {
       children: [
         Text(
           client
-              ? 'Each item gets its own label to print. You confirm '
-                    'the final list when you sign at pickup.'
+              ? 'Each item gets a label. You confirm the list when you sign '
+                  'at pickup.'
               : 'Added items count as collected. The client agrees '
                     'the final list and price when they sign.',
           style: tt.bodySmall,

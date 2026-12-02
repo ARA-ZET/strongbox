@@ -30,8 +30,8 @@ class PricesScreen extends ConsumerWidget {
       );
       final vehicles = QuoteSection(
         title: 'Pickup',
-        subtitle: 'Per trip, by vehicle size. A pickup is two trips — the '
-            'collection and your return delivery — both paid at collection.',
+        subtitle: 'Per trip, by vehicle size. A pickup is two trips (there '
+            'and back), both paid at collection.',
         child: Column(children: [
           for (final vehicle in catalog.activeVehicles)
             Padding(

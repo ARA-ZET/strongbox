@@ -225,7 +225,7 @@ class _HeaderCard extends StatelessWidget {
       children: [
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 48),
+            minimumSize: Size(0, context.buttonHeight),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
           onPressed: () => ClientFormDialog.show(context, existing: client),
@@ -234,7 +234,7 @@ class _HeaderCard extends StatelessWidget {
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-            minimumSize: const Size(0, 48),
+            minimumSize: Size(0, context.buttonHeight),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           ),
           onPressed: () => context.go('/admin/jobs/new'),

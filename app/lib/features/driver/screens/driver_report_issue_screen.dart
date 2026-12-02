@@ -179,7 +179,6 @@ class _DriverReportIssueScreenState
           ),
           const SizedBox(height: 24),
           SizedBox(
-            height: 52,
             child: ElevatedButton.icon(
               onPressed: _submitting ? null : _submit,
               icon: _submitting

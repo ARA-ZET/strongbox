@@ -21,6 +21,10 @@ class AppTheme {
   /// window class — every phone in portrait).
   static const double compactBreakpoint = 600;
 
+  /// Button height on phones and on larger screens.
+  static const double buttonHeightCompact = 44;
+  static const double buttonHeightRegular = 48;
+
   /// Web `shadow-tactile`.
   static const cardShadow = BoxShadow(
     blurRadius: 20,
@@ -38,18 +42,23 @@ class AppTheme {
   static ThemeData _build({required bool compact}) {
     final textTheme = _textTheme(compact: compact);
 
-    // One button, as on the site (web/components/ui/Button.tsx): 48px tall,
-    // 20px side padding, 12px corners, a 15px semibold label and 20px icons
-    // for every variant — filled, outlined and text alike.
+    // One button for every variant — filled, outlined and text alike — with
+    // 12px corners and a semibold label. Tablets and desktops match the site
+    // (web/components/ui/Button.tsx): 48px tall, 20px side padding, 15px
+    // label, 20px icons. Phones use the size of the buttons in the apps
+    // people already use: 44px tall, 16px side padding, 14px label, 18px
+    // icons. Flutter still gives them a 48px tap area on phones
+    // (MaterialTapTargetSize.padded), so they stay easy to hit.
     final buttonText = textTheme.labelLarge?.copyWith(
       fontSize:
           compact ? DesignTokens.fontButtonCompact : DesignTokens.fontButton,
       fontWeight: FontWeight.w600,
       height: 1.2,
     );
-    const buttonPadding =
-        EdgeInsets.symmetric(horizontal: AppSpacing.md + AppSpacing.xs);
-    const buttonIconSize = 20.0;
+    final buttonHeight = compact ? buttonHeightCompact : buttonHeightRegular;
+    final buttonPadding = EdgeInsets.symmetric(
+        horizontal: compact ? AppSpacing.md : AppSpacing.md + AppSpacing.xs);
+    final buttonIconSize = compact ? 18.0 : 20.0;
 
     return ThemeData(
       useMaterial3: true,
@@ -84,8 +93,9 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.scaffold,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // 48px fields on phones, 52px on larger screens.
+        contentPadding: EdgeInsets.symmetric(
+            horizontal: 16, vertical: compact ? 12 : 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: AppColors.border),
@@ -113,7 +123,7 @@ class AppTheme {
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.onAccent,
           elevation: 0,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: Size.fromHeight(buttonHeight),
           padding: buttonPadding,
           iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
@@ -124,7 +134,7 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.onAccent,
-          minimumSize: const Size(64, 48),
+          minimumSize: Size(64, buttonHeight),
           padding: buttonPadding,
           iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
@@ -136,7 +146,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.navyDeep,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: Size.fromHeight(buttonHeight),
           padding: buttonPadding,
           iconSize: buttonIconSize,
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),

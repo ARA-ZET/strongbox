@@ -347,8 +347,9 @@ border         #C3D2E6
 ```
 
 Buttons and cards use 12px radius (`AppRadius.md`), inputs 8px (`AppRadius.sm`).
-Every button is the site's: 48px, 15px semibold label, 20px icons; secondary = 1px
-`borderStrong` outline. Copy is sentence case ("Save changes", not "Save Changes" / "SAVE").
+Every button is the site's: 48px, 15px semibold label, 20px icons (phones: 44px, 14px,
+18px; use `context.buttonHeight`, never a hard-coded 48); secondary = 1px `borderStrong`
+outline. Fields are 52px (phones 48px). Copy is sentence case ("Save changes", not "Save Changes" / "SAVE").
 See `docs/10_DESIGN_SYSTEM.md` → Buttons, Page bars.
 Shadows are navy-tinted: use `AppShadow.card` / `AppTheme.cardShadow`.
 

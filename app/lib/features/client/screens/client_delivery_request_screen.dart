@@ -462,7 +462,7 @@ class _DateStep extends ConsumerWidget {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg),
                 ),
@@ -626,7 +626,7 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg),
                 ),
@@ -756,7 +756,7 @@ class _ConfirmStep extends ConsumerWidget {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 52),
+                  minimumSize: Size(0, context.buttonHeight),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl),
                 ),

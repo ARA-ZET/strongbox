@@ -140,8 +140,7 @@ class _ViewAsDialogState extends ConsumerState<ViewAsDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'See the app exactly as they do. You stay signed in as '
-              'yourself, and anything you do there is real and logged '
+              'See the app as they do. Anything you do is real and logged '
               'under your name.',
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,

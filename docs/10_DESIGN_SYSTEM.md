@@ -58,7 +58,7 @@ Font: **Inter** via `google_fonts`. Load once in `app_theme.dart`.
 | headline | 22px | 18px | Bold (700) | Section / card titles (`headlineSmall`) |
 | title | 16px | 16px | SemiBold (600) | Card and list titles (`titleMedium`) |
 | label | 14px | 14px | Medium (500) | Table headers, chips, field labels (`labelLarge`) |
-| button | 15px | 15px | SemiBold (600) | Every button label — filled, outlined, text (token `font.size.button`) |
+| button | 15px | 14px | SemiBold (600) | Every button label — filled, outlined, text (token `font.size.button`) |
 | bar | 17px | 17px | SemiBold (600) | Slim page-bar titles: `MobilePage` and every `AppBar` (token `font.size.bar`) |
 | body | 14px | 14px | Regular (400) | Table rows, body text (`bodyMedium`) |
 | caption | 12px | 12px | Regular (400) | Timestamps, hints (`bodySmall`) |
@@ -76,6 +76,18 @@ columns.
 **Copy is sentence case** — buttons, headings, field labels, page titles: "Save changes",
 "Create account", "Email address". ALL CAPS only for small overline section labels
 ("PERSONAL DETAILS"), never for buttons or chips.
+
+**Copy is short and plain.** Most people read it on a phone, so:
+
+- Helper text and hints: one or two short sentences, about 90 characters at most. Say what
+  happens next or what to do, not how the system works.
+- Don't repeat what the screen already shows (a button, a link, a price next to it).
+- Keep every fact a person acts on: when they are billed, what can't be undone, what they
+  must do. Cut the rest.
+- Plain words over formal ones: "Link them to keep tracking", not "Please assign them to
+  maintain tracking integrity".
+- Closure, privacy and contract wording carries legal promises. Shorten it only if every
+  promise stays (see `docs/05` and `web/app/privacy`).
 
 ```dart
 // Usage
@@ -138,20 +150,23 @@ class AppShadow {
 
 ## Buttons
 
-One spec for every button, matching the site's `web/components/ui/Button.tsx`. It lives in
-`AppTheme` (button themes), so screens use plain `ElevatedButton` / `OutlinedButton` /
-`TextButton` and only override what differs (e.g. `minimumSize: Size(0, 48)` for an inline
-button — Elevated and Outlined are full-width by default).
+One spec for every button. On tablets and desktops it matches the site's
+`web/components/ui/Button.tsx`; on phones (< 600px) it is the size of the buttons in the apps
+people already use. It lives in `AppTheme` (button themes), so screens use plain
+`ElevatedButton` / `OutlinedButton` / `TextButton` and only override what differs. For an
+inline button use `minimumSize: Size(0, context.buttonHeight)` (Elevated and Outlined are
+full-width by default); never hard-code 48. Phones still get a 48px tap area
+(`MaterialTapTargetSize.padded`).
 
 | | Primary (`ElevatedButton`, `PrimaryButton`) | Secondary (`OutlinedButton`, `SecondaryButton`) | Text (`TextButton`) |
 |---|---|---|---|
 | Fill | `AppColors.accent` | none | none |
-| Label | `onAccent`, 15px SemiBold | `navyDeep`, 15px SemiBold | `accentDeep`, 15px SemiBold |
+| Label | `onAccent`, 15px SemiBold (phone 14px) | `navyDeep`, 15px SemiBold (phone 14px) | `accentDeep`, 15px SemiBold (phone 14px) |
 | Border | — | 1px `borderStrong` (navy-deep 25%); `navyDeep` when pressed/hovered | — |
-| Height | 48px | 48px | 40px |
-| Padding | 20px sides | 20px sides | Material default |
+| Height | 48px (phone 44px) | 48px (phone 44px) | 40px |
+| Padding | 20px sides (phone 16px) | 20px sides (phone 16px) | Material default |
 | Radius | 12px (`AppRadius.md`) | 12px | — |
-| Icon | 20px, 8px gap | 20px, 8px gap | 20px |
+| Icon | 20px (phone 18px), 8px gap | 20px (phone 18px), 8px gap | 20px (phone 18px) |
 
 - Destructive: `DestructiveButton` (red fill, white label), same size.
 - A text button that starts a column (an "Add items" link under a list) takes

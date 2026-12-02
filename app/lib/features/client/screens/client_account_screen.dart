@@ -216,7 +216,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                     const SizedBox(width: AppSpacing.sm + 4),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 48)),
+                          minimumSize: Size(0, context.buttonHeight)),
                       onPressed: _saving ? null : _save,
                       child: _saving
                           ? const SizedBox(
@@ -268,7 +268,7 @@ class _ClientAccountScreenState extends ConsumerState<ClientAccountScreen> {
                     ),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48)),
+                          minimumSize: Size(0, context.buttonHeight)),
                       onPressed: _changePassword,
                       child: const Text('Change password'),
                     ),

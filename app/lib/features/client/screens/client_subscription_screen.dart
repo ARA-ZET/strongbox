@@ -310,8 +310,8 @@ class _PaymentPanel extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'If you have just paid, we are confirming it — this '
-                    'page updates by itself, usually within a minute.',
+                    'Just paid? We\'re confirming it. This updates within a '
+                    'minute.',
                     style: light,
                   ),
                 ),

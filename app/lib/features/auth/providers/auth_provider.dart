@@ -94,9 +94,8 @@ String currentActorId(Ref ref) =>
 AppException friendlyAuthError(FirebaseAuthException error) {
   final message = switch (error.code) {
     'invalid-credential' || 'wrong-password' || 'user-not-found' =>
-      'That email and password don\'t match an account. Check your '
-          'password, use "Forgot password?" to reset it — or, if you signed '
-          'up with Google, use "Continue with Google".',
+      'Wrong email or password. Tap "Forgot password?" to reset it, or '
+      'use "Continue with Google" if you signed up with Google.',
     'invalid-email' => 'That doesn\'t look like a valid email address.',
     'user-disabled' =>
       'This account has been disabled. Please contact us to restore it.',
@@ -108,8 +107,7 @@ AppException friendlyAuthError(FirebaseAuthException error) {
     'popup-closed-by-user' || 'cancelled-popup-request' =>
       'Google sign-in was closed before it finished.',
     'popup-blocked' =>
-      'Your browser blocked the Google sign-in window. Allow pop-ups for '
-          'this site and try again.',
+      'Your browser blocked the Google window. Allow pop-ups and try again.',
     _ => 'Sign-in failed (${error.code}). Please try again, or contact us '
         'if it keeps happening.',
   };
@@ -128,11 +126,11 @@ AppException friendlyGoogleSignInError(GoogleSignInException error) {
       'Google sign-in was interrupted. Please try again.',
     GoogleSignInExceptionCode.clientConfigurationError ||
     GoogleSignInExceptionCode.providerConfigurationError =>
-      'Google sign-in isn\'t available on this device. Sign in with your '
-          'email and password instead.',
+      'Google sign-in doesn\'t work on this device. Use your email and '
+      'password.',
     _ when (error.description ?? '').startsWith('No credential available') =>
-      'There\'s no Google account on this device. Add one in your phone\'s '
-          'settings, or sign in with your email and password.',
+      'No Google account on this device. Add one in Settings, or use your '
+      'email and password.',
     _ => 'Google sign-in failed. Please try again, or sign in with your '
         'email and password.',
   };
@@ -314,8 +312,8 @@ class AuthNotifier extends _$AuthNotifier {
             throw const AppException(
               code: AuthErrorCodes.useGoogle,
               message:
-                  'This email is registered with Google. Use "Continue '
-                  'with Google" — you can add a password afterwards.',
+                  'This email uses Google. Tap "Continue with Google" — you '
+                  'can add a password later.',
             );
           }
         }
@@ -339,8 +337,8 @@ class AuthNotifier extends _$AuthNotifier {
           throw const AppException(
             code: AuthErrorCodes.emailInUse,
             message:
-                'An account already exists for this email with a different '
-                'sign-in method. Sign in with your original method first.',
+                'This email already uses a different sign-in. Sign in that '
+                'way first.',
           );
         }
         throw friendlyAuthError(error);
@@ -376,8 +374,8 @@ class AuthNotifier extends _$AuthNotifier {
             throw const AppException(
               code: AuthErrorCodes.emailInUse,
               message:
-                  'This email is already registered. Sign in instead — or '
-                  'use "Forgot password" to recover access.',
+                  'This email already has an account. Sign in, or use '
+                  '"Forgot password?".',
             );
           }
           // Google-only, or unknown (enumeration protection): offer to
@@ -385,8 +383,8 @@ class AuthNotifier extends _$AuthNotifier {
           throw const AppException(
             code: AuthErrorCodes.linkGoogle,
             message:
-                'This email is already registered with Google. Continue '
-                'with Google to link a password to the same account.',
+                'This email already uses Google. Continue with Google to add '
+                'a password.',
           );
         }
         throw friendlyAuthError(error);
@@ -421,8 +419,8 @@ class AuthNotifier extends _$AuthNotifier {
         throw AppException(
           code: 'email-mismatch',
           message:
-              'The Google account you chose ($googleEmail) does not match '
-              '$email. Please use the matching Google account.',
+              'You picked $googleEmail, not $email. Choose the matching '
+              'Google account.',
         );
       }
 

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/responsive.dart';
 
 /// Full-screen in-app camera: live preview, shutter, front/back switch,
 /// then Retake / Use photo. Returns the JPEG, or null if cancelled.
@@ -258,7 +259,7 @@ class _CameraCaptureState extends State<CameraCapture>
                         Expanded(
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 52),
+                              minimumSize: Size(0, context.buttonHeight),
                               foregroundColor: AppColors.onNavy,
                               side: const BorderSide(color: AppColors.navySoft),
                             ),
@@ -271,7 +272,7 @@ class _CameraCaptureState extends State<CameraCapture>
                         Expanded(
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(0, 52),
+                              minimumSize: Size(0, context.buttonHeight),
                             ),
                             onPressed: () => Navigator.of(context).pop(shot),
                             icon: const Icon(Icons.check),

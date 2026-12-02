@@ -95,8 +95,8 @@ class _UnlinkedQrBanner extends ConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Attention: $count unlinked QR codes detected. Please assign '
-              'them to boxes to maintain tracking integrity.',
+              '$count QR labels aren\'t linked to a box yet. Link them to '
+              'keep tracking.',
               style: textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),

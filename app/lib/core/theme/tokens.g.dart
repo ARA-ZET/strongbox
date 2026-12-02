@@ -69,6 +69,6 @@ class DesignTokens {
   static const double fontLabelCompact = 14.0;
   static const double fontBodyCompact = 14.0;
   static const double fontCaptionCompact = 12.0;
-  static const double fontButtonCompact = 15.0;
+  static const double fontButtonCompact = 14.0;
   static const double fontBarCompact = 17.0;
 }

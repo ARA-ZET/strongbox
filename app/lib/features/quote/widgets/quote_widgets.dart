@@ -206,8 +206,8 @@ class QuoteSummaryCard extends ConsumerWidget {
                     color: Colors.white, fontWeight: FontWeight.w600)),
             const SizedBox(height: AppSpacing.xs),
             Text(
-                'Storage is billed monthly from collection; once-off '
-                'charges are on your first invoice. No minimum term.',
+                'Billed monthly from collection. Once-off charges are on '
+                'your first invoice. No minimum term.',
                 style: tt.bodySmall?.copyWith(color: AppColors.onNavyVariant)),
             if (showBookButton) ...[
               const SizedBox(height: AppSpacing.md),
@@ -612,9 +612,9 @@ class _CustomItemDialogState extends ConsumerState<CustomItemDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Not on our list? Give its size and we charge by the space '
-                'it takes: ${formatZar(rate.perM3Zar)} per m³ a month. Your '
-                'driver checks the size at pickup.',
+                'Not on the list? Add it by size: '
+                '${formatZar(rate.perM3Zar)} per m³ a month. Your driver '
+                'checks the size.',
                 style: tt.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),

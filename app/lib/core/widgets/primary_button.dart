@@ -23,7 +23,6 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 48,
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         child: loading
@@ -41,7 +40,7 @@ class PrimaryButton extends StatelessWidget {
                   Text(label),
                   if (icon != null) ...[
                     const SizedBox(width: 8),
-                    Icon(icon, size: 20),
+                    Icon(icon),
                   ],
                 ],
               ),

@@ -70,7 +70,7 @@ export const tokens = {
       "label": 14,
       "body": 14,
       "caption": 12,
-      "button": 15,
+      "button": 14,
       "bar": 17
     },
     "weight": {
@@ -138,6 +138,6 @@ export const cssVariables = `:root {
   --font-label-compact: 14px;
   --font-body-compact: 14px;
   --font-caption-compact: 12px;
-  --font-button-compact: 15px;
+  --font-button-compact: 14px;
   --font-bar-compact: 17px;
 }`;

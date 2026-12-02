@@ -9,6 +9,7 @@ import '../../../core/models/storage_unit.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/camera_capture.dart';
 import '../providers/driver_jobs_providers.dart';
+import '../../../core/theme/responsive.dart';
 
 /// Cargo-verification capture flow. Uses the in-app camera
 /// ([CameraCapture], camera only — no picking existing photos), collects
@@ -235,7 +236,7 @@ class _DriverPhotoCaptureScreenState
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 52),
+                      minimumSize: Size(0, context.buttonHeight),
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white54),
                     ),
@@ -250,7 +251,7 @@ class _DriverPhotoCaptureScreenState
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 52)),
+                        minimumSize: Size(0, context.buttonHeight)),
                     onPressed: _uploading ? null : _finish,
                     icon: _uploading
                         ? const SizedBox(

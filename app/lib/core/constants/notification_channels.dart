@@ -19,8 +19,8 @@ abstract final class NotificationChannels {
     id: 'action_needed',
     name: 'Action needed',
     description:
-        'Things to do now — a contract to sign, your driver has '
-        'arrived, a new or changed job, an overdue invoice.',
+        'Contracts to sign, driver arrivals, job changes and overdue '
+        'invoices.',
     important: true,
   );
 

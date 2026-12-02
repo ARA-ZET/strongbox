@@ -44,8 +44,8 @@ class AdminPricingScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 updatedAt == null
-                    ? 'Showing the default price list. Your first save makes it '
-                          'yours. The website and the app both use these prices.'
+                    ? 'These are the default prices. Save to make them yours '
+                        '— the website and app both use them.'
                     : 'Shared by the app and the website (updates within about '
                           '5 minutes). Last saved '
                           '${DateFormat('d MMM y, HH:mm').format(updatedAt)}.',
@@ -63,9 +63,8 @@ class AdminPricingScreen extends ConsumerWidget {
                 const _VolumePricingBanner(),
               _Section(
                 title: 'Storage rate',
-                basis: 'Every box and loose item costs its volume × this '
-                    'rate a month, rounded up to the Rand. Change it and '
-                    'every price below follows.',
+                basis: 'Each item costs its volume × this rate a month, '
+                    'rounded up. Change it and the prices below follow.',
                 rows: [
                   _PriceRow(
                     icon: Icons.straighten,
@@ -103,8 +102,8 @@ class AdminPricingScreen extends ConsumerWidget {
               ),
               _Section(
                 title: 'Loose items',
-                basis: 'Per item, per month: its standard size × the '
-                    'storage rate. Clients add anything else by size.',
+                basis: 'Monthly: standard size × storage rate. Clients add '
+                    'other items by size.',
                 onAdd: () => _LooseItemDialog.show(context, ref, null),
                 rows: [
                   for (final item in catalog.looseItems)
@@ -242,10 +241,9 @@ class _VolumePricingBannerState extends ConsumerState<_VolumePricingBanner> {
           Text('Some prices are still fixed', style: textTheme.titleSmall),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Give each box and item its standard size and it is priced by '
-            'volume from the storage rate. Items we have no standard size '
-            "for keep their price until you add one. Units already stored "
-            'keep their rate.',
+            'Price each box and item by its standard size × the storage '
+            'rate. Items without a size keep their price. Stored units keep '
+            'their rate.',
             style: textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -867,8 +865,8 @@ class _VehicleDialog {
         _priceField(
           price,
           'Price per trip',
-          helperText: 'A pickup pays for two trips: the collection and the '
-              'return delivery. Invoices list them separately.',
+          helperText: 'A pickup is two trips, collection and return '
+              'delivery, listed separately on invoices.',
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -1002,14 +1000,14 @@ class _RateDialog {
       active: active,
       onActive: (v) => active = v,
       activeTitle: 'Clients can add their own items',
-      activeSubtitle: 'Anything not on the list, by name and size. Off: '
-          'only listed boxes and items (drivers can still measure).',
+      activeSubtitle: 'Lets clients add unlisted items by size. Drivers can '
+          'measure either way.',
       fields: (setState) => [
         _priceField(
           price,
           'Per cubic metre, per month',
-          helperText: 'Every box and loose item is repriced from this when '
-              'you save. Units already stored keep their rate.',
+          helperText: 'Saving reprices every box and item. Stored units keep '
+              'their rate.',
         ),
         _textField(label, 'Name for own items, e.g. Your own item',
             validator: _required),

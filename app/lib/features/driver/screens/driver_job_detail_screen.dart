@@ -25,6 +25,7 @@ import '../utils/driver_step_hint.dart';
 import '../utils/job_address.dart';
 import '../../../core/widgets/storage_image.dart';
 import '../../../core/widgets/mobile_page.dart';
+import '../../../core/theme/responsive.dart';
 
 /// Driver's single job: where, what, and the next step — start, check in,
 /// scan, photograph, sign off and (pickups) receive at the facility.
@@ -165,7 +166,7 @@ class _JobDetailBody extends ConsumerWidget {
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
+                          minimumSize: Size(0, context.buttonHeight),
                           backgroundColor: AppColors.navy,
                           foregroundColor: AppColors.onAccent,
                         ),
@@ -179,7 +180,7 @@ class _JobDetailBody extends ConsumerWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
+                            minimumSize: Size(0, context.buttonHeight),
                             side: const BorderSide(color: AppColors.navy),
                             foregroundColor: AppColors.navy,
                           ),
@@ -457,10 +458,8 @@ class _ManifestTile extends ConsumerWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Not collecting ${box.displayCode}?',
-      message: "Use this when the client doesn't have this item to hand "
-          "over. It's removed from the pickup and they won't be charged "
-          "for it. This can't be undone here — ask the office if it was a "
-          'mistake.',
+      message: "For an item the client can't hand over. It's removed and not "
+          "charged. To undo, ask the office.",
       confirmLabel: 'Not collected',
       cancelLabel: 'Back',
       isDestructive: true,
@@ -639,7 +638,6 @@ class _BottomBar extends ConsumerWidget {
 
     Widget button(String label, IconData icon, VoidCallback? onPressed) =>
         SizedBox(
-          height: 56,
           child: ElevatedButton.icon(
             onPressed: busy ? null : onPressed,
             icon: Icon(icon),

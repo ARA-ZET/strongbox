@@ -368,8 +368,8 @@ class _PackingCardState extends ConsumerState<_PackingCard> {
           step('3', 'Photograph the sealed box with the label showing.'),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Your photos help you find things later and are the record of '
-            'how you packed. Your driver sees them at collection.',
+            'Photos help you find things later and show how you packed. Your '
+            'driver sees them.',
             style: tt.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -732,7 +732,7 @@ class _LocationBar extends ConsumerWidget {
           );
           final button = ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 48),
+              minimumSize: Size(0, context.buttonHeight),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
             onPressed: canRequest

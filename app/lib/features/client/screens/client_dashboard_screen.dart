@@ -223,7 +223,7 @@ class _StartOrderCard extends ConsumerWidget {
     }
 
     final buttonStyle = ElevatedButton.styleFrom(
-      minimumSize: const Size(0, 48),
+      minimumSize: Size(0, context.buttonHeight),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     );
 
@@ -296,7 +296,7 @@ class _StartOrderCard extends ConsumerWidget {
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                    minimumSize: Size(0, context.buttonHeight),
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                   ),
@@ -591,8 +591,8 @@ class _ActiveOrders extends ConsumerWidget {
               boxShadow: AppShadow.card,
             ),
             child: Text(
-              'Nothing on the move right now. Store more items or get '
-              'something back with the buttons above.',
+              'Nothing on the move. Use the buttons above to store or get '
+              'items back.',
               style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ),

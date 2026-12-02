@@ -15,6 +15,7 @@ import '../../../core/widgets/storage_unit_card.dart';
 import '../providers/clients_providers.dart';
 import '../providers/inventory_providers.dart';
 import '../widgets/add_box_dialog.dart';
+import '../../../core/theme/responsive.dart';
 
 /// All Inventory, grouped by customer (A–Z), with client/status/type
 /// filters. Design: admin_all_inventory/screen.png.
@@ -76,7 +77,7 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
                   children: [
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
+                        minimumSize: Size(0, context.buttonHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                       ),
                       // Everything the filters show, grouped by client.
@@ -92,7 +93,7 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.navy,
                         foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 48),
+                        minimumSize: Size(0, context.buttonHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                       ),
                       onPressed: _addBox,
