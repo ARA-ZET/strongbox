@@ -15,6 +15,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/mobile_page.dart';
 import '../../client/providers/client_providers.dart';
+import '../../client/widgets/address_picker.dart';
 import '../providers/quote_providers.dart';
 import '../widgets/quote_widgets.dart';
 import '../../../core/theme/responsive.dart';
@@ -45,11 +46,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
   late DateTime _supplyDate = _tomorrow();
   TimeWindow _supplyWindow = TimeWindow.morning;
   final _access = TextEditingController();
-  bool _useSaved = true;
-  final _line1 = TextEditingController();
-  final _line2 = TextEditingController();
-  final _city = TextEditingController();
-  final _postCode = TextEditingController();
+  AddressChoice _address = const AddressChoice(address: Address());
   final _notes = TextEditingController();
   bool _saving = false;
 
@@ -69,7 +66,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_line1, _line2, _city, _postCode, _notes, _access]) {
+    for (final c in [_notes, _access]) {
       c.dispose();
     }
     super.dispose();
@@ -112,17 +109,9 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
   bool get _canSupplyFirst =>
       !_date.subtract(const Duration(days: 1)).isBefore(_tomorrow());
 
-  Future<void> _book(Address? saved) async {
-    final address = _useSaved && saved != null
-        ? saved
-        : Address(
-            line1: _line1.text.trim(),
-            line2: _line2.text.trim().isEmpty ? null : _line2.text.trim(),
-            city: _city.text.trim(),
-            postCode: _postCode.text.trim(),
-          );
-    if (!(_useSaved && saved != null) &&
-        !(_formKey.currentState?.validate() ?? false)) {
+  Future<void> _book() async {
+    final address = _address.address;
+    if (!_address.isComplete) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Add the address we collect from.')),
       );
@@ -143,6 +132,13 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                 ? (date: _supplyDate, timeWindow: _supplyWindow)
                 : null,
           );
+      final save = _address.toSave;
+      if (save != null) {
+        // A convenience: the booking stands either way.
+        try {
+          await ref.read(accountActionsProvider.notifier).saveAddress(save);
+        } catch (_) {}
+      }
       if (!mounted) return;
       final settings = ref.read(businessSettingsProvider);
       final tt = Theme.of(context).textTheme;
@@ -232,10 +228,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
   @override
   Widget build(BuildContext context) {
     final totals = ref.watch(quoteTotalsProvider);
-    final client = ref.watch(currentClientProvider).valueOrNull;
     final settings = ref.watch(businessSettingsProvider);
-    final saved = client?.address;
-    final hasSaved = saved != null && saved.line1.trim().isNotEmpty;
     final tt = Theme.of(context).textTheme;
 
     if (totals.isEmpty && !_saving) {
@@ -258,8 +251,6 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
         child: empty,
       );
     }
-
-    String? required(String? v) => (v ?? '').trim().isEmpty ? 'Required' : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -453,74 +444,11 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (hasSaved) ...[
-                      RadioGroup<bool>(
-                        groupValue: _useSaved,
-                        onChanged: (v) => setState(() => _useSaved = v ?? true),
-                        child: Column(
-                          children: [
-                            RadioListTile<bool>(
-                              contentPadding: EdgeInsets.zero,
-                              value: true,
-                              title: Text(
-                                [
-                                  saved.line1,
-                                  saved.city,
-                                ].where((s) => s.isNotEmpty).join(', '),
-                              ),
-                              subtitle: const Text('Saved address'),
-                            ),
-                            const RadioListTile<bool>(
-                              contentPadding: EdgeInsets.zero,
-                              value: false,
-                              title: Text('A different address'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (!hasSaved || !_useSaved) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      TextFormField(
-                        controller: _line1,
-                        validator: required,
-                        decoration: const InputDecoration(
-                          labelText: 'Street address',
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm + 4),
-                      TextFormField(
-                        controller: _line2,
-                        decoration: const InputDecoration(
-                          labelText: 'Unit / complex (optional)',
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm + 4),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              controller: _city,
-                              validator: required,
-                              decoration: const InputDecoration(
-                                labelText: 'Suburb / city',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _postCode,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Postal code',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    AddressPicker(
+                      initial: _address.address,
+                      onChanged: (choice) =>
+                          setState(() => _address = choice),
+                    ),
                   ],
                 ),
               ),
@@ -565,7 +493,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
               loading: _saving,
               onPressed: totals.helperTooShort
                   ? null
-                  : () => _book(hasSaved ? saved : null),
+                  : _book,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -589,7 +517,7 @@ class _BookPickupScreenState extends ConsumerState<BookPickupScreen> {
               saving: _saving,
               onConfirm: totals.helperTooShort
                   ? null
-                  : () => _book(hasSaved ? saved : null),
+                  : _book,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,6 +1,7 @@
 /**
  * Filing a client's documents: each invoice when it's issued, a receipt
- * when it's paid, and the storage contract when a pickup is signed for.
+ * when it's paid, the storage contract when a pickup is signed for, and a
+ * notice when the price of items they have stored changes.
  * Each is rendered (src/documents.js), saved to Storage under
  * `{tenantId}/documents/{clientId}/…`, recorded on its doc (`pdfPath`,
  * `receiptPath` + `receiptNumber`, the job's `contractPath`) for the app to
@@ -12,7 +13,8 @@
  * `contract-{jobId}`), so a retried trigger never sends twice.
  *
  * Invoice and receipt emails follow the client's "Invoices" email setting;
- * the contract is always emailed — it is the record of what they agreed.
+ * the contract and price notices are always emailed — the record of what
+ * was agreed, and the formal notice the terms promise.
  */
 const { FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
@@ -73,6 +75,43 @@ function contractEmail(job, jobId) {
     cta: "View the order",
     url: `${APP_URL}/client/orders/${jobId}`,
   });
+}
+
+/** The email a price notice goes out with. Pure. */
+function priceNoticeEmail(notice) {
+  return messages.renderEmail({
+    heading: `Notice of a price change — ${notice.reference}`,
+    paragraphs: [
+      priceNoticeSummary(notice),
+      "The attached notice lists each item, its price now, its new price " +
+        "and the date it starts. There is no minimum term: you can ask for " +
+        "any item back in the app before its new price starts.",
+    ],
+    cta: "View in the app",
+    url: `${APP_URL}/client/subscription`,
+  });
+}
+
+/** One sentence on what a price notice changes, for the inbox. Pure. */
+function priceNoticeSummary(notice) {
+  const count = (notice.lines || []).filter((l) => !l.withdrawn).length;
+  const items = `${count} ${count === 1 ? "item" : "items"}`;
+  const from = documents.formatDay(notice.effectiveFrom);
+  const total = formatZar(Number(notice.newMonthlyZar) || 0);
+  switch (notice.direction) {
+    case "increase":
+      return `The storage price of ${items} goes up from ${from}. ` +
+        `Those items will cost ${total} a month.`;
+    case "decrease":
+      return `The storage price of ${items} goes down from ${from}. ` +
+        `Those items will cost ${total} a month.`;
+    case "mixed":
+      return `The storage price of ${items} changes from ${from}. ` +
+        `Those items will cost ${total} a month.`;
+    default:
+      return "A price change we told you about earlier won't happen. " +
+        "Your prices stay as they are.";
+  }
 }
 
 const attachment = (filename, storagePath) =>
@@ -240,7 +279,42 @@ function createFiling(db, bucket, store) {
     return path;
   }
 
-  return { fileInvoice, fileReceipt, fileContract };
+  /**
+   * Files a price notice, tells the client and emails it — always: it is
+   * the written notice the terms promise.
+   * @return {Promise<string|null>}
+   */
+  async function filePriceNotice(noticeId, notice) {
+    if (!notice || notice.isDeleted || notice.pdfPath) return null;
+    const found = await parties(notice.tenantId, notice.clientId);
+    if (!found) return null;
+    const { client, business, user } = found;
+    const pdf = await documents.priceNoticePdf(notice, client, business);
+    const path = documents.documentPath(notice.tenantId, client.id,
+        "notices", noticeId);
+    await bucket.save(path, pdf, PDF);
+    await db.collection(COL.priceNotices).doc(noticeId)
+        .update({ pdfPath: path });
+
+    await deliverOnce(notice.tenantId, {
+      to: "client",
+      type: NOTIFY.priceChange,
+      title: notice.direction === "withdrawn" ?
+        "A price change is cancelled" : "Notice of a price change",
+      body: priceNoticeSummary(notice),
+      entityType: "priceNotice",
+      entityId: noticeId,
+      emailSeparately: true,
+    }, `price-notice-${noticeId}`, notice.clientId);
+    await queueMail(`price-notice-${noticeId}`,
+        (user && user.email) || client.email, priceNoticeEmail(notice),
+        attachment(`StrongBox ${notice.reference}.pdf`, path),
+        notice.tenantId);
+    return path;
+  }
+
+  return { fileInvoice, fileReceipt, fileContract, filePriceNotice };
 }
 
-module.exports = { createFiling, invoiceEmail, receiptEmail, contractEmail };
+module.exports = { createFiling, invoiceEmail, receiptEmail, contractEmail,
+  priceNoticeEmail, priceNoticeSummary };

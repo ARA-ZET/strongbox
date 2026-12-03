@@ -26,7 +26,13 @@ mixin _$Client {
   String get displayName => throw _privateConstructorUsedError;
   String get email => throw _privateConstructorUsedError;
   String get phone => throw _privateConstructorUsedError;
+
+  /// The default address: where we collect and deliver unless they
+  /// choose another. Also the first of [addresses] once they save one.
   Address get address => throw _privateConstructorUsedError;
+
+  /// Addresses the client has saved to pick from when they book.
+  List<SavedAddress> get addresses => throw _privateConstructorUsedError;
   ClientType get type => throw _privateConstructorUsedError;
   String? get stripeCustomerId => throw _privateConstructorUsedError;
   String? get subscriptionId => throw _privateConstructorUsedError;
@@ -64,6 +70,7 @@ abstract class $ClientCopyWith<$Res> {
       String email,
       String phone,
       Address address,
+      List<SavedAddress> addresses,
       ClientType type,
       String? stripeCustomerId,
       String? subscriptionId,
@@ -101,6 +108,7 @@ class _$ClientCopyWithImpl<$Res, $Val extends Client>
     Object? email = null,
     Object? phone = null,
     Object? address = null,
+    Object? addresses = null,
     Object? type = null,
     Object? stripeCustomerId = freezed,
     Object? subscriptionId = freezed,
@@ -143,6 +151,10 @@ class _$ClientCopyWithImpl<$Res, $Val extends Client>
           ? _value.address
           : address // ignore: cast_nullable_to_non_nullable
               as Address,
+      addresses: null == addresses
+          ? _value.addresses
+          : addresses // ignore: cast_nullable_to_non_nullable
+              as List<SavedAddress>,
       type: null == type
           ? _value.type
           : type // ignore: cast_nullable_to_non_nullable
@@ -230,6 +242,7 @@ abstract class _$$ClientImplCopyWith<$Res> implements $ClientCopyWith<$Res> {
       String email,
       String phone,
       Address address,
+      List<SavedAddress> addresses,
       ClientType type,
       String? stripeCustomerId,
       String? subscriptionId,
@@ -267,6 +280,7 @@ class __$$ClientImplCopyWithImpl<$Res>
     Object? email = null,
     Object? phone = null,
     Object? address = null,
+    Object? addresses = null,
     Object? type = null,
     Object? stripeCustomerId = freezed,
     Object? subscriptionId = freezed,
@@ -309,6 +323,10 @@ class __$$ClientImplCopyWithImpl<$Res>
           ? _value.address
           : address // ignore: cast_nullable_to_non_nullable
               as Address,
+      addresses: null == addresses
+          ? _value._addresses
+          : addresses // ignore: cast_nullable_to_non_nullable
+              as List<SavedAddress>,
       type: null == type
           ? _value.type
           : type // ignore: cast_nullable_to_non_nullable
@@ -372,6 +390,7 @@ class _$ClientImpl implements _Client {
       this.email = '',
       this.phone = '',
       this.address = const Address(),
+      final List<SavedAddress> addresses = const [],
       this.type = ClientType.personal,
       this.stripeCustomerId,
       this.subscriptionId,
@@ -384,7 +403,8 @@ class _$ClientImpl implements _Client {
       this.isDeleted = false,
       @NullableTimestampConverter() this.deletedAt,
       @NullableTimestampConverter() this.createdAt})
-      : _memberIds = memberIds;
+      : _addresses = addresses,
+        _memberIds = memberIds;
 
   factory _$ClientImpl.fromJson(Map<String, dynamic> json) =>
       _$$ClientImplFromJson(json);
@@ -405,9 +425,25 @@ class _$ClientImpl implements _Client {
   @override
   @JsonKey()
   final String phone;
+
+  /// The default address: where we collect and deliver unless they
+  /// choose another. Also the first of [addresses] once they save one.
   @override
   @JsonKey()
   final Address address;
+
+  /// Addresses the client has saved to pick from when they book.
+  final List<SavedAddress> _addresses;
+
+  /// Addresses the client has saved to pick from when they book.
+  @override
+  @JsonKey()
+  List<SavedAddress> get addresses {
+    if (_addresses is EqualUnmodifiableListView) return _addresses;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_addresses);
+  }
+
   @override
   @JsonKey()
   final ClientType type;
@@ -452,7 +488,7 @@ class _$ClientImpl implements _Client {
 
   @override
   String toString() {
-    return 'Client(id: $id, tenantId: $tenantId, primaryUserId: $primaryUserId, displayName: $displayName, email: $email, phone: $phone, address: $address, type: $type, stripeCustomerId: $stripeCustomerId, subscriptionId: $subscriptionId, subscriptionStatus: $subscriptionStatus, memberIds: $memberIds, storageUnitCount: $storageUnitCount, notes: $notes, closure: $closure, isActive: $isActive, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt)';
+    return 'Client(id: $id, tenantId: $tenantId, primaryUserId: $primaryUserId, displayName: $displayName, email: $email, phone: $phone, address: $address, addresses: $addresses, type: $type, stripeCustomerId: $stripeCustomerId, subscriptionId: $subscriptionId, subscriptionStatus: $subscriptionStatus, memberIds: $memberIds, storageUnitCount: $storageUnitCount, notes: $notes, closure: $closure, isActive: $isActive, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt)';
   }
 
   @override
@@ -470,6 +506,8 @@ class _$ClientImpl implements _Client {
             (identical(other.email, email) || other.email == email) &&
             (identical(other.phone, phone) || other.phone == phone) &&
             (identical(other.address, address) || other.address == address) &&
+            const DeepCollectionEquality()
+                .equals(other._addresses, _addresses) &&
             (identical(other.type, type) || other.type == type) &&
             (identical(other.stripeCustomerId, stripeCustomerId) ||
                 other.stripeCustomerId == stripeCustomerId) &&
@@ -504,6 +542,7 @@ class _$ClientImpl implements _Client {
         email,
         phone,
         address,
+        const DeepCollectionEquality().hash(_addresses),
         type,
         stripeCustomerId,
         subscriptionId,
@@ -541,6 +580,7 @@ abstract class _Client implements Client {
       final String email,
       final String phone,
       final Address address,
+      final List<SavedAddress> addresses,
       final ClientType type,
       final String? stripeCustomerId,
       final String? subscriptionId,
@@ -569,7 +609,14 @@ abstract class _Client implements Client {
   @override
   String get phone;
   @override
+
+  /// The default address: where we collect and deliver unless they
+  /// choose another. Also the first of [addresses] once they save one.
   Address get address;
+  @override
+
+  /// Addresses the client has saved to pick from when they book.
+  List<SavedAddress> get addresses;
   @override
   ClientType get type;
   @override

@@ -95,9 +95,10 @@ final pendingDeliveriesCountProvider = AutoDisposeProvider<int>.internal(
 );
 
 typedef PendingDeliveriesCountRef = AutoDisposeProviderRef<int>;
-String _$recentActivityHash() => r'43ae7f757a34951c6f520b46a3fac61753abecc1';
+String _$recentActivityHash() => r'45b06dca34a9108bbca8aba07e934eba672fea56';
 
-/// Ten most recent audit-trail events.
+/// The five most recent audit-trail events — the dashboard's short feed;
+/// the full log is under Reports.
 ///
 /// Copied from [recentActivity].
 @ProviderFor(recentActivity)

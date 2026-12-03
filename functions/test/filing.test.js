@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { createFiling, invoiceEmail, receiptEmail, contractEmail } =
-  require("../src/filing");
+const { createFiling, invoiceEmail, receiptEmail, contractEmail,
+  priceNoticeEmail, priceNoticeSummary } = require("../src/filing");
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l" +
   "EQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -202,6 +202,61 @@ test("no contract to file: not a pickup, unsigned, filed, or no client",
           .fileContract("j", JOB), null);
       assert.equal(saved.size, 0);
     });
+
+const NOTICE = {
+  tenantId: TENANT,
+  clientId: "client-1",
+  reference: "PN-20261202-7K3QX9-4F",
+  direction: "increase",
+  noticeDays: 30,
+  issuedAt: new Date("2026-12-02T08:00:00Z"),
+  effectiveFrom: new Date("2027-01-13T22:00:00Z"),
+  currentMonthlyZar: 195,
+  newMonthlyZar: 220,
+  lines: [{ unitId: "u1", qrCodeId: "SBX-0001-A1", label: "Kitchen box",
+    oldRateZar: 195, newRateZar: 220,
+    effectiveFrom: new Date("2027-01-13T22:00:00Z"), withdrawn: false }],
+  isDeleted: false,
+};
+
+test("a price notice is filed, the client told, and always emailed",
+    async () => {
+      // Even with invoice emails off: it's the formal notice.
+      const { filing, updates, saved, mail, notices } = setup({
+        prefs: { invoiceReadyEmail: false } });
+      const path = await filing.filePriceNotice("n1", NOTICE);
+
+      assert.equal(path, `${TENANT}/documents/client-1/notices/n1.pdf`);
+      assert.ok(isPdf(saved.get(path).bytes));
+      assert.deepEqual(updates, [{ path: "priceNotices/n1",
+        fields: { pdfPath: path } }]);
+
+      const notice = notices.get("price-notice-n1");
+      assert.equal(notice.type, "priceChange");
+      assert.equal(notice.entityType, "priceNotice");
+      assert.equal(notice.title, "Notice of a price change");
+      assert.equal(notice.body, "The storage price of 1 item goes up from " +
+        "14 Jan 2027. Those items will cost R220.00 a month.");
+
+      const sent = mail.get("mail/price-notice-n1");
+      assert.equal(sent.to, "thandi@example.com");
+      assert.match(sent.message.subject, /^Notice of a price change — PN-/);
+      assert.equal(sent.attachments[0].filename,
+          "StrongBox PN-20261202-7K3QX9-4F.pdf");
+
+      // Filed once.
+      assert.equal(await filing.filePriceNotice("n1",
+          { ...NOTICE, pdfPath: path }), null);
+    });
+
+test("price notice wording follows what changes", () => {
+  assert.match(priceNoticeSummary({ ...NOTICE, direction: "decrease" }),
+      /goes down from 14 Jan 2027/);
+  assert.match(priceNoticeSummary({ ...NOTICE, direction: "withdrawn" }),
+      /won't happen/);
+  assert.match(priceNoticeEmail(NOTICE).text,
+      /ask for any item back in the app before its new price starts/);
+});
 
 test("the document emails say what's attached and where else to find it",
     () => {

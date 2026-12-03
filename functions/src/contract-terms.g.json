@@ -1,12 +1,12 @@
 {
   "title": "Storage contract",
-  "version": "2026-12-01",
+  "version": "2026-12-02",
   "termsUrl": "https://strongbox.co.za/terms",
   "acceptance": "By signing, I confirm the items listed above are mine to store, that I accept the monthly charges shown and the once-off charges on my first invoice, and that I agree to these terms and the full StrongBox Terms of Service.",
   "terms": [
     {
       "heading": "Charges",
-      "body": "Storage is billed monthly in advance for each box and item listed, from the day it is collected, at the price shown. Once-off charges (transport, supplies, packing help) are on the first invoice. There is no minimum term: cancel any time and we deliver everything back."
+      "body": "Storage is billed monthly in advance for each box and item listed, from the day it is collected, at the price shown. Once-off charges (transport, supplies, packing help) are on the first invoice. We may change a price with written notice: a higher price starts at the item's first payment at least 30 days after the notice, a lower one at its next payment. There is no minimum term: cancel any time and we deliver everything back."
     },
     {
       "heading": "What we don't store",

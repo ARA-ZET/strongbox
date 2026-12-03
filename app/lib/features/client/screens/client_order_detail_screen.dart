@@ -12,6 +12,7 @@ import '../../../core/models/storage_unit.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -268,7 +269,9 @@ class _ProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final steps = orderSteps(job);
-    final current = steps.indexWhere((step) => !step.done);
+    final next = steps.indexWhere((step) => !step.done);
+    // Where the order is now: the last step reached.
+    final now = steps.lastIndexWhere((step) => step.done);
     final cancelled = job.status == JobStatus.cancelled;
 
     return _Card(
@@ -285,9 +288,15 @@ class _ProgressCard extends StatelessWidget {
                     child: Column(
                       children: [
                         _Dot(
-                          done: steps[i].done,
-                          current: i == current,
-                          error: cancelled && i == steps.length - 1,
+                          stage: cancelled && i == steps.length - 1
+                              ? _Stage.error
+                              : i == now
+                                  ? _Stage.now
+                                  : steps[i].done
+                                      ? _Stage.done
+                                      : i == next
+                                          ? _Stage.next
+                                          : _Stage.later,
                         ),
                         if (i < steps.length - 1)
                           Expanded(
@@ -308,18 +317,42 @@ class _ProgressCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Now: bold and dark. Earlier steps: quieter.
+                          // Up next: dark. Later: hint grey.
                           Text(
                             steps[i].label,
-                            style: tt.titleSmall?.copyWith(
-                              color: steps[i].done || i == current
+                            style: tt.titleSmall
+                                ?.weight(i == now
+                                    ? FontWeight.w700
+                                    : i == next
+                                        ? FontWeight.w600
+                                        : FontWeight.w400)
+                                .copyWith(
+                              color: i == now || i == next
                                   ? AppColors.textPrimary
-                                  : AppColors.textHint,
+                                  : steps[i].done
+                                      ? AppColors.textSecondary
+                                      : AppColors.textHint,
                             ),
                           ),
                           if (steps[i].at != null)
                             Text(
                               _time.format(steps[i].at!),
-                              style: tt.bodySmall,
+                              style: tt.bodySmall
+                                  ?.weight(i == now
+                                      ? FontWeight.w600
+                                      : FontWeight.w400)
+                                  .copyWith(
+                                color: i == now
+                                    ? AppColors.accentDeep
+                                    : AppColors.textHint,
+                              ),
+                            ),
+                          if (i == next && !cancelled)
+                            Text(
+                              'Up next',
+                              style: tt.bodySmall
+                                  ?.copyWith(color: AppColors.accentDeep),
                             ),
                           if (steps[i].note != null)
                             Text(steps[i].note!, style: tt.bodySmall),
@@ -336,35 +369,56 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.done, required this.current, this.error = false});
+/// A step's place in the timeline.
+enum _Stage { done, now, next, later, error }
 
-  final bool done;
-  final bool current;
-  final bool error;
+class _Dot extends StatelessWidget {
+  const _Dot({required this.stage});
+
+  final _Stage stage;
 
   @override
   Widget build(BuildContext context) {
-    final colour = error
-        ? AppColors.statusError
-        : done || current
-        ? AppColors.accentDeep
-        : AppColors.border;
+    final filled = stage == _Stage.done ||
+        stage == _Stage.now ||
+        stage == _Stage.error;
+    final colour = switch (stage) {
+      _Stage.error => AppColors.statusError,
+      _Stage.now => AppColors.accent,
+      _Stage.done || _Stage.next => AppColors.accentDeep,
+      _Stage.later => AppColors.border,
+    };
     return Container(
       width: 20,
       height: 20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: done ? colour : AppColors.surface,
+        color: filled ? colour : AppColors.surface,
         border: Border.all(color: colour, width: 2),
+        // A halo marks where the order is now.
+        boxShadow: stage == _Stage.now
+            ? const [BoxShadow(color: AppColors.skyTint, spreadRadius: 4)]
+            : null,
       ),
-      child: done
+      child: filled
           ? Icon(
-              error ? Icons.close : Icons.check,
+              stage == _Stage.error ? Icons.close : Icons.check,
               size: 12,
               color: AppColors.onAccent,
             )
-          : null,
+          : stage == _Stage.next
+              // A small centre dot: started towards, not reached.
+              ? Center(
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.accentDeep,
+                    ),
+                  ),
+                )
+              : null,
     );
   }
 }
@@ -578,7 +632,7 @@ class _UnitRow extends ConsumerWidget {
             ),
             // While packing every item is awaiting pickup — the photo hint
             // says more than the chip would.
-            if (hint == null) StatusChip(status: unit.status.name),
+            if (hint == null) StatusChip(status: unit.status.name, label: unit.statusLabel),
             if (job == null)
               const Icon(Icons.chevron_right, color: AppColors.textHint)
             else

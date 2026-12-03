@@ -202,7 +202,9 @@ Future<Uint8List> generateInvoicePdf(
         if (invoice.isOpen) ...[
           pw.Text('HOW TO PAY', style: muted),
           pw.SizedBox(height: 4),
-          pw.Text('EFT, quoting reference ${invoice.reference}.',
+          pw.Text(
+              'Pay online from Billing in the StrongBox app, or by EFT '
+              'quoting reference ${invoice.reference}.',
               style: bold),
           if (business.paymentInstructions.isNotEmpty) ...[
             pw.SizedBox(height: 4),

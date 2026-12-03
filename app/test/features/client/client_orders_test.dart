@@ -44,6 +44,59 @@ StorageUnit _unit(
 );
 
 void main() {
+  test('items not there at the door drop out of the order and its counts',
+      () {
+    final job = _job(
+      'p1',
+      status: JobStatus.collected,
+      units: const ['u1', 'u2', 'u3'],
+    ).copyWith(
+      scannedUnitIds: const ['u1', 'u2'],
+      notCollectedUnitIds: const ['u3'],
+      receivedUnitIds: const ['u1'],
+    );
+    expect(orderTitle(job), 'Pickup · 2 items');
+    expect(orderNextStep(job), contains('(1/2)'));
+    expect(orderSteps(job).last.note, '1 of 2 checked in');
+  });
+
+  test('a supply drop-off has one name everywhere', () {
+    final drop = _job('d1', type: JobType.supplyDrop);
+    expect(orderTitle(drop), startsWith('${JobType.supplyDrop.label} · '));
+    expect(JobType.supplyDrop.label, 'Supply drop-off');
+  });
+
+  test('an invoice to-do offers paying online as well as EFT', () {
+    final todos = clientTodos(
+      jobs: const [],
+      units: const [],
+      invoices: [
+        Invoice(
+          id: 'i1',
+          tenantId: _t,
+          clientId: 'c1',
+          reference: 'INV-1',
+          amount: 250,
+          status: PaymentStatus.open,
+          dueAt: _now.add(const Duration(days: 3)),
+        ),
+      ],
+      now: _now,
+    );
+    expect(todos.single.detail, contains('pay online or by EFT'));
+  });
+
+  test('an item says which way it is moving', () {
+    final coming = _unit('u1', status: StorageStatus.inTransit);
+    final going = coming.copyWith(receivedAt: DateTime(2026, 9, 1));
+    expect(coming.statusLabel, 'In transit');
+    expect(going.isOutForDelivery, isTrue);
+    expect(going.statusLabel, 'Out for delivery');
+    expect(_unit('u2', status: StorageStatus.pendingDelivery).statusLabel,
+        'Delivery booked');
+    expect(_unit('u3').statusLabel, 'Awaiting pickup');
+  });
+
   test('My Storage holds what is with us; the rest lives on orders', () {
     expect(
       [for (final s in StorageStatus.values) if (s.isInMyStorage) s],

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/pricing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/price_notice.dart';
 import '../../../core/models/quote.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -13,6 +14,7 @@ import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/currency.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../repositories/repository_providers.dart';
 import '../providers/pricing_providers.dart';
 
 /// Admin price list. Storage is priced by volume: one rate per cubic metre,
@@ -21,7 +23,8 @@ import '../providers/pricing_providers.dart';
 /// supplies and the packing helper keep fixed prices. Saving writes straight
 /// to the shared price list — the app updates at once and the website
 /// within about five minutes. Units already in storage keep the rate they
-/// were registered at.
+/// were registered at until an admin sends a price notice
+/// ([_StoredPricesCard]).
 class AdminPricingScreen extends ConsumerWidget {
   const AdminPricingScreen({super.key});
 
@@ -61,6 +64,7 @@ class AdminPricingScreen extends ConsumerWidget {
                 ),
               if (!live.hasError && hasUnsizedPrices(catalog))
                 const _VolumePricingBanner(),
+              if (!live.hasError) const _StoredPricesCard(),
               _Section(
                 title: 'Storage rate',
                 basis: 'Each item costs its volume × this rate a month, '
@@ -198,6 +202,126 @@ const _needsSize = 'Needs a size (fixed price for now)';
 
 /// Shown while some box or item has no size — a list published before
 /// volume pricing. One tap gives them their default sizes and reprices.
+/// Items already in storage on older prices: new orders use the list at
+/// once, stored items only after a notice. Hidden while there are none.
+class _StoredPricesCard extends ConsumerStatefulWidget {
+  const _StoredPricesCard();
+
+  @override
+  ConsumerState<_StoredPricesCard> createState() => _StoredPricesCardState();
+}
+
+class _StoredPricesCardState extends ConsumerState<_StoredPricesCard> {
+  bool _sending = false;
+
+  Future<void> _send(PriceNoticeSummary preview) async {
+    final day = DateFormat('d MMM y');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send price notices?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${_count(preview.clients, 'client')} get a notice letter in '
+              'the app and by email, listing each item\'s new price and when '
+              'it starts.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'These items: ${formatZar(preview.currentMonthlyZar)} a month '
+              'now, ${formatZar(preview.newMonthlyZar)} once the new prices '
+              'apply.',
+            ),
+            if (preview.effectiveFrom != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text('The first change is on '
+                  '${day.format(preview.effectiveFrom!.toLocal())}.'),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Send notices'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _sending = true);
+    try {
+      final result = await ref.read(priceNoticeRepositoryProvider).send();
+      messenger.showSnackBar(SnackBar(
+          content: Text('Notices sent to ${_count(result.sent, 'client')}.')));
+      ref.invalidate(storedPricePreviewProvider);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_errorText(e))));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  static String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = ref.watch(storedPricePreviewProvider).valueOrNull;
+    if (preview == null || preview.isEmpty) return const SizedBox.shrink();
+    final textTheme = Theme.of(context).textTheme;
+    final parts = [
+      if (preview.increases > 0) '${preview.increases} go up',
+      if (preview.decreases > 0) '${preview.decreases} go down',
+      if (preview.withdrawn > 0)
+        '${preview.withdrawn} had a change that won\'t happen now',
+    ];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: const BoxDecoration(
+        color: AppColors.statusPastDueBg,
+        borderRadius: AppRadius.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Items in storage are on older prices',
+              style: textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'New orders use these prices now. '
+            '${_count(preview.items, 'item')} at '
+            '${_count(preview.clients, 'client')} keep their old price until '
+            'you send a notice: ${parts.join(', ')}.',
+            style: textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'A higher price starts at each item\'s first payment at least 30 '
+            'days after the notice. A lower one starts at its next payment.',
+            style: textTheme.bodySmall
+                ?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            onPressed: _sending ? null : () => _send(preview),
+            icon: const Icon(Icons.mail_outline, size: 18),
+            label: Text(_sending ? 'Sending…' : 'Send price notices'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _VolumePricingBanner extends ConsumerStatefulWidget {
   const _VolumePricingBanner();
 
@@ -242,8 +366,8 @@ class _VolumePricingBannerState extends ConsumerState<_VolumePricingBanner> {
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Price each box and item by its standard size × the storage '
-            'rate. Items without a size keep their price. Stored units keep '
-            'their rate.',
+            'rate. Items without a size keep their price. Items in storage '
+            'change only after a price notice.',
             style: textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -1006,8 +1130,8 @@ class _RateDialog {
         _priceField(
           price,
           'Per cubic metre, per month',
-          helperText: 'Saving reprices every box and item. Stored units keep '
-              'their rate.',
+          helperText: 'Applies to new orders. Items in storage change only '
+              'after a price notice.',
         ),
         _textField(label, 'Name for own items, e.g. Your own item',
             validator: _required),

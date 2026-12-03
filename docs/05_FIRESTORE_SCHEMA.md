@@ -82,6 +82,9 @@ customers/{userId}            ← managed by Stripe Firebase Extension
   "email": "sarah.j@example.com",
   "phone": "+1-555-987-6543",
   "address": { "line1": "123 Main St", "city": "Chicago", "postCode": "60601", "country": "US" },
+  // Saved addresses (≤ 10, firestore.rules); `address` is the default one.
+  // Cleared when the account closes (functions/src/closure.js).
+  "addresses": [{ "id": "lx3k9", "label": "Home", "address": { "line1": "…", "city": "…" } }],
   "type": "personal",
   "stripeCustomerId": "cus_xxxx",
   "subscriptionId": "sub_xxxx",
@@ -115,12 +118,43 @@ customers/{userId}            ← managed by Stripe Firebase Extension
   "weight": 12.5,
   "jobId": null,
   "warehouseLocationId": null,
+  "priceKey": "medium",
+  "monthlyRateZar": 195,             // recorded at booking; new prices need a notice
+  "billingStart": "Timestamp",       // billing functions: the cycle's first day
+  "billedThrough": "Timestamp",      //   and the next renewal
+  "rateChange": {                    // functions only: a noticed new rate
+    "rateZar": 220,                  //   (src/repricing.js); billing makes it
+    "effectiveFrom": "Timestamp",    //   monthlyRateZar on that renewal
+    "noticeId": "notice-uuid"
+  },
   "isDeleted": false,
   "deletedAt": null,
   "createdAt": "Timestamp",
   "updatedAt": "Timestamp"
 }
 ```
+
+### `priceNotices/{noticeId}` (functions only — see `23_BILLING.md`)
+```json
+{
+  "tenantId": "strongbox-default",
+  "clientId": "client-uuid",
+  "reference": "PN-20261202-7K3QX9-4F",
+  "direction": "increase",            // increase | decrease | mixed | withdrawn
+  "noticeDays": 30,
+  "lines": [{ "unitId": "…", "qrCodeId": "SBX-0001-A1", "label": "Kitchen box",
+              "oldRateZar": 195, "newRateZar": 220,
+              "effectiveFrom": "Timestamp", "withdrawn": false }],
+  "currentMonthlyZar": 195,
+  "newMonthlyZar": 220,
+  "effectiveFrom": "Timestamp",       // the earliest change
+  "issuedAt": "Timestamp",
+  "issuedBy": "admin-uid",
+  "pdfPath": "{tenantId}/documents/{clientId}/notices/{noticeId}.pdf",
+  "isDeleted": false
+}
+```
+Clients read their own; admins read all; nobody writes from the app.
 
 ### `items/{itemId}` (individual items inside open units)
 ```json

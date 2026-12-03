@@ -99,14 +99,20 @@ Give clients a self-service portal to view all their stored items, track active 
 - Validation: must select at least 1 item
 
 ### Step 2 — Choose Date & Time Window
-- Date picker (min: tomorrow, max: 30 days out)
+- Date picker (min: tomorrow, max: 3 months out — a return can be planned ahead)
+- **Still to pay:** once a date is picked, each monthly renewal the chosen items still have on or
+  before it (the 06:00 run bills before the driver comes), the total, and "Choose 13 Feb or
+  earlier to skip the 14 Feb payment" when a day earlier would avoid the last one. Uses any
+  noticed price change (`storageBeforeReturn`, `lib/core/utils/storage_until.dart`, mirrors
+  `functions/src/billing.js`).
 - Time window selector: Morning (8am–12pm) / Afternoon (12pm–5pm) / Evening (5pm–8pm)
 - Special instructions text area
 
-### Step 3 — Confirm Address
-- Show saved address from client profile
-- Option to "Use a different address for this delivery"
-- Address form: line 1, line 2, city, postcode
+### Step 3 — Where to?
+- `AddressPicker`: the client's saved addresses (the default first), or "A new address" with
+  "Save this address" (ticked) and a name: Home / Work / Other. Saved after the request is made.
+- Pickup booking uses the same picker. Account → **Addresses** lists them: edit, remove, make
+  the default, add (up to 10). The default is `clients.address`.
 
 ### Step 4 — Review & Submit
 - Summary: selected items, date, time window, address

@@ -89,7 +89,7 @@ Future<Uint8List> generateInventoryPdf(
                   prices.labelFor(unit.priceKey) ?? '',
                   if (unit.condition == UnitCondition.damaged) 'damaged',
                 ].where((s) => s.isNotEmpty).join(' · ')),
-                cell(unit.status.label),
+                cell(unit.statusLabel),
                 cell(formatZarExact(unit.monthlyRateZar), right: true),
               ]),
           ],

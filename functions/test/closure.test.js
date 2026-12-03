@@ -14,6 +14,7 @@ const {
   purgedUnitPatch,
   purgedJobPatch,
   purgedInvoicePatch,
+  purgedPriceNoticePatch,
 } = require("../src/closure");
 const { clientRef } = require("../src/references");
 
@@ -69,6 +70,7 @@ test("closing clears contact details but keeps name and email", () => {
   assert.equal(patch.phone, "");
   assert.equal(patch.address.line1, "");
   assert.equal(patch.address.lat, null);
+  assert.deepEqual(patch.addresses, []); // the saved addresses
   assert.equal(patch.notes, null);
   assert.equal(patch.isDeleted, true);
   assert.equal(patch.isActive, false);
@@ -114,6 +116,11 @@ test("purging leaves only the account number and QR codes", () => {
   // Invoice records stay; the PDFs naming the client go.
   assert.deepEqual(purgedInvoicePatch(), { pdfPath: null,
     receiptPath: null });
+  // Price notices keep the rates and dates, not what the items were.
+  assert.deepEqual(purgedPriceNoticePatch({ pdfPath: "x.pdf", lines: [
+    { qrCodeId: "SBX-1234-A1", label: "Grandma's letters", oldRateZar: 90,
+      newRateZar: 99 }] }), { pdfPath: null, lines: [{ qrCodeId: "SBX-1234-A1",
+    label: "SBX-1234-A1", oldRateZar: 90, newRateZar: 99 }] });
 });
 
 test("closure notifications open the client's account settings", () => {

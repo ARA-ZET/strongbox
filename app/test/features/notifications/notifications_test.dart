@@ -277,6 +277,27 @@ void main() {
       expect(urgent, lessThan(routine));
     });
 
+    testWidgets('unseen sit under New, seen under Earlier', (tester) async {
+      repo = _FakeNotificationRepository([
+        _n('a', read: true, title: 'Old news'),
+        _n('b', title: 'Fresh'),
+      ]);
+      await pump(tester);
+      final newAt = tester.getTopLeft(find.text('NEW')).dy;
+      final earlierAt = tester.getTopLeft(find.text('EARLIER')).dy;
+      expect(tester.getTopLeft(find.text('Fresh')).dy,
+          inExclusiveRange(newAt, earlierAt));
+      expect(tester.getTopLeft(find.text('Old news')).dy,
+          greaterThan(earlierAt));
+    });
+
+    testWidgets('no group labels when everything is unread', (tester) async {
+      repo = _FakeNotificationRepository([_n('a'), _n('b')]);
+      await pump(tester);
+      expect(find.text('NEW'), findsNothing);
+      expect(find.text('EARLIER'), findsNothing);
+    });
+
     testWidgets('empty inbox explains what will appear', (tester) async {
       repo = _FakeNotificationRepository(const []);
       await pump(tester);

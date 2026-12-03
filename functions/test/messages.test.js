@@ -246,6 +246,8 @@ test("routes open a screen each role can see", () => {
   const job = { entityType: "job", entityId: "j1" };
   assert.equal(routeFor("driver", job), "/driver/jobs/j1");
   assert.equal(routeFor("client", job), "/client/orders/j1");
+  assert.equal(routeFor("client", { entityType: "priceNotice",
+    entityId: "n1" }), "/client/subscription");
   assert.equal(routeFor("client", { entityType: "job" }), "/client/orders");
   assert.equal(
     routeFor("client", { ...job, type: "contractToSign" }),
@@ -287,4 +289,48 @@ test("due dates read without a weekday", () => {
   const { sastDay } = require("../src/messages");
   assert.equal(sastDay(new Date("2026-11-07T22:00:00Z"), { weekday: false }),
       "8 Nov");
+});
+
+test("a failed visit rebooked for another day tells the client and driver",
+    () => {
+      const atDoor = { ...base, status: "inProgress", driverId: "drv-1",
+        departedAt: new Date(), arrivedAt: new Date() };
+      const rebooked = { ...base, status: "assigned", driverId: "drv-1",
+        scheduledDate: new Date("2026-11-05T08:00:00Z"),
+        timeWindow: "afternoon" };
+      const msgs = jobUpdatedMessages(atDoor, rebooked, JOB_ID);
+      assert.deepEqual(types(msgs),
+          ["client:jobRescheduled", "driver:jobRescheduled"]);
+      assert.match(msgs[0].title, /pickup is rebooked/);
+      assert.match(msgs[0].body, /couldn't finish.*Thu 5 Nov, afternoon/);
+      assert.match(msgs[1].title, /rebooked for Thu 5 Nov, afternoon/);
+      // A paired supply drop-off moved on its own is news to the client too.
+      const drop = { ...base, type: "supplyDrop", linkedJobId: "p1",
+        storageUnitIds: [], status: "assigned", driverId: "drv-1" };
+      assert.deepEqual(types(jobUpdatedMessages(drop,
+          { ...drop, scheduledDate: new Date("2026-11-02T08:00:00Z") },
+          JOB_ID)), ["client:jobRescheduled", "driver:jobRescheduled"]);
+    });
+
+test("items not there at the door are left out of the counts", () => {
+  const collected = { ...base, status: "collected", driverId: "drv-1",
+    scannedUnitIds: ["u1", "u2"], notCollectedUnitIds: ["u3"] };
+  const done = { ...collected, status: "completed" };
+  const msgs = jobUpdatedMessages(collected, done, JOB_ID);
+  assert.deepEqual(types(msgs),
+      ["client:unitsReceived", "admins:jobCompleted"]);
+  assert.match(msgs[0].body, /^2 items checked in/);
+  // A pickup completes at the facility, not at the client's signature.
+  assert.match(msgs[1].body, /2 items · all checked in at the facility/);
+});
+
+test("a finished supply drop-off speaks of supplies, not 0 items", () => {
+  const drop = { ...base, type: "supplyDrop", storageUnitIds: [],
+    status: "inProgress", driverId: "drv-1" };
+  const msgs = jobUpdatedMessages(drop,
+      { ...drop, status: "completed", recipientName: "Thandi" }, JOB_ID);
+  const admin = msgs.find((m) => m.to === "admins");
+  assert.match(admin.body,
+      /^Packing supplies · signed for by the client \(Thandi\)/);
+  assert.doesNotMatch(admin.body, /0 items/);
 });

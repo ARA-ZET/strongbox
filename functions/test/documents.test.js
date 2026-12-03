@@ -9,12 +9,15 @@ const {
   invoicePdf,
   receiptPdf,
   contractPdf,
+  priceNoticePdf,
+  noticeIntro,
   receiptNumber,
   documentPath,
   storagePathFromUrl,
   formatDayTime,
   sizeText,
 } = require("../src/documents");
+const TERMS = require("../src/contract-terms.g.json");
 
 /** A 1×1 PNG, standing in for a signature pad export. */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l" +
@@ -140,6 +143,47 @@ test("a receipt says paid in full, when, how and for which invoice",
       }
     });
 
+const NOTICE = {
+  reference: "PN-20261202-7K3QX9-4F",
+  direction: "mixed",
+  noticeDays: 30,
+  issuedAt: new Date("2026-12-02T08:00:00Z"),
+  effectiveFrom: new Date("2026-12-13T22:00:00Z"),
+  currentMonthlyZar: 390,
+  newMonthlyZar: 370,
+  lines: [
+    { qrCodeId: "SBX-0001-A1", label: "Kitchen box", oldRateZar: 195,
+      newRateZar: 220, effectiveFrom: new Date("2027-01-13T22:00:00Z") },
+    { qrCodeId: "SBX-0002-A1", label: "Desk", oldRateZar: 195,
+      newRateZar: 150, effectiveFrom: new Date("2026-12-13T22:00:00Z") },
+  ],
+};
+
+test("a price notice lists each item's price now, new and from when",
+    async () => {
+      const pdf = await priceNoticePdf(NOTICE, CLIENT, BUSINESS);
+      assert.ok(isPdf(pdf));
+      const text = drawnText(pdf);
+      for (const expected of ["PRICE NOTICE", NOTICE.reference,
+        "Thandi Nkosi", "Issued 2 Dec 2026", "First change 14 Dec 2026",
+        "SBX-0001-A1", "Kitchen box", "R195.00", "R220.00", "14 Jan 2027",
+        "R150.00", "R390.00", "R370.00", "no minimum term",
+        "071 909 0839"]) {
+        assert.ok(text.includes(expected), `missing "${expected}"`);
+      }
+      assert.ok(!text.includes("client-1"));
+    });
+
+test("a price notice opens with what changes and when", () => {
+  assert.match(noticeIntro({ ...NOTICE, direction: "increase" }),
+      /first payment at least 30 days from this notice/);
+  assert.match(noticeIntro({ ...NOTICE, direction: "decrease" }),
+      /lowering .* each item's next payment/);
+  assert.match(noticeIntro(NOTICE), /goes up: .* lower price starts/);
+  assert.match(noticeIntro({ ...NOTICE, direction: "withdrawn" }),
+      /won't happen/);
+});
+
 test("receipt numbers follow the invoice reference", () => {
   assert.equal(receiptNumber({ reference: "INV-20261201-7K3QX9" }),
       "RCT-20261201-7K3QX9");
@@ -154,7 +198,7 @@ test("the contract has both parties, the items, the terms and both dated " +
     signatures: { client: PNG, driver: PNG } });
   assert.ok(isPdf(pdf));
   const text = drawnText(pdf);
-  for (const expected of ["STORAGE CONTRACT", "Terms version 2026-12-01",
+  for (const expected of ["STORAGE CONTRACT", `Terms version ${TERMS.version}`,
     "Thandi Nkosi", "SBX-0002-A1", "Desk · 120×60×75 cm", "Damaged",
     "R530.00", "Collection (bakkie)", "Key terms", "Insurance",
     "strongbox.co.za/terms", "By signing",

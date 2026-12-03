@@ -12,6 +12,7 @@ import '../../../core/widgets/dialog_actions.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/label_print_dialog.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../core/widgets/secondary_button.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/job.dart';
@@ -589,7 +590,8 @@ class _JobSheet extends ConsumerWidget {
         .firstOrNull;
     final catalog = ref.watch(priceCatalogProvider);
     final day = DateFormat('EEE d MMM y');
-    final total = job.storageUnitIds.length;
+    // Items marked not collected at the door are out of the count.
+    final total = job.expectedUnitIds.length;
     final time = DateFormat('HH:mm');
     // What's being moved, so a booking can be confirmed and a vehicle
     // matched to it without leaving the sheet.
@@ -744,6 +746,7 @@ class _JobSheet extends ConsumerWidget {
           switch (job.status) {
             JobStatus.pendingConfirmation => _ConfirmPanel(job: job),
             JobStatus.scheduled || JobStatus.assigned => _DispatchActions(job: job),
+            JobStatus.inProgress => _UnderWayActions(job: job),
             JobStatus.collected => _ReceivePanel(job: job),
             _ => const SizedBox.shrink(),
           },
@@ -1107,28 +1110,26 @@ class _DispatchActionsState extends ConsumerState<_DispatchActions> {
   }
 
   Future<void> _cancel() async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Cancel ${jobRef(widget.job)}?',
-      message: switch (widget.job.type) {
-        JobType.delivery => 'Its boxes go back to "In Storage".',
-        JobType.supplyDrop => 'No supplies will be delivered.',
-        JobType.pickup => [
-            widget.job.source == 'quote'
-                ? 'The client\'s booked items are cancelled too.'
-                : 'Its boxes stay pending pickup.',
-            if (widget.job.linkedJobId != null)
-              'Its supply drop-off is cancelled too, unless it\'s already '
-                  'under way.',
-          ].join(' '),
-      },
-      confirmLabel: 'Cancel job',
-      cancelLabel: 'Keep',
-      isDestructive: true,
-    );
-    if (!confirmed || !mounted) return;
+    if (!await _confirmCancel(context, widget.job) || !mounted) return;
     await _run('Could not cancel job',
         () => ref.read(jobMutationsProvider.notifier).cancelJob(widget.job));
+  }
+
+  Future<void> _changeDate() async {
+    final visit = await _pickVisit(
+      context,
+      widget.job,
+      ref.read(businessSettingsProvider),
+      title: 'Change the date of ${jobRef(widget.job)}',
+      message: 'The client and the driver are told the new day and time.',
+      saveLabel: 'Move job',
+    );
+    if (visit == null || !mounted) return;
+    await _run(
+        'Could not move job',
+        () => ref
+            .read(jobMutationsProvider.notifier)
+            .reschedule(widget.job, visit.$1, visit.$2));
   }
 
   @override
@@ -1178,6 +1179,244 @@ class _DispatchActionsState extends ConsumerState<_DispatchActions> {
                   () => ref.read(jobMutationsProvider.notifier).assignDriver(
                       widget.job, driverId,
                       fleetVehicleId: vehicleId)),
+        ),
+        const SizedBox(height: 8),
+        SecondaryButton(
+          label: 'Change date',
+          icon: Icons.event_repeat_outlined,
+          onPressed: _busy ? null : _changeDate,
+        ),
+        const SizedBox(height: 8),
+        DestructiveButton(
+          label: 'Cancel job',
+          fullWidth: true,
+          onPressed: _busy ? null : _cancel,
+        ),
+      ],
+    );
+  }
+}
+
+/// What cancelling [job] does, then the admin's yes or no.
+Future<bool> _confirmCancel(BuildContext context, Job job) {
+  final underWay = job.status == JobStatus.inProgress;
+  return showConfirmDialog(
+    context,
+    title: 'Cancel ${jobRef(job)}?',
+    message: switch (job.type) {
+      JobType.delivery => underWay && job.scannedUnitIds.isNotEmpty
+          ? 'Items not yet loaded go back to "In storage". Items already on '
+              'the truck stay "Out for delivery" until you check them back '
+              'in on the dashboard.'
+          : 'Its items go back to "In storage".',
+      JobType.supplyDrop => 'No supplies will be delivered.',
+      JobType.pickup => [
+          job.source == 'quote'
+              ? "The client's booked items are cancelled too."
+              : 'Its items stay awaiting pickup.',
+          if (underWay)
+            'Nothing is collected without a signature — any boxes already '
+                'scanned stay with the client.',
+          if (job.linkedJobId != null)
+            "Its supply drop-off is cancelled too, unless it's already "
+                'under way.',
+        ].join(' '),
+    },
+    confirmLabel: 'Cancel job',
+    cancelLabel: 'Keep',
+    isDestructive: true,
+  );
+}
+
+/// A new day and time window for [job], or null if the admin backs out.
+Future<(DateTime, TimeWindow)?> _pickVisit(
+  BuildContext context,
+  Job job,
+  BusinessSettings settings, {
+  required String title,
+  required String message,
+  required String saveLabel,
+}) =>
+    showDialog<(DateTime, TimeWindow)>(
+      context: context,
+      builder: (_) => _VisitDialog(
+        job: job,
+        settings: settings,
+        title: title,
+        message: message,
+        saveLabel: saveLabel,
+      ),
+    );
+
+class _VisitDialog extends StatefulWidget {
+  const _VisitDialog({
+    required this.job,
+    required this.settings,
+    required this.title,
+    required this.message,
+    required this.saveLabel,
+  });
+
+  final Job job;
+  final BusinessSettings settings;
+  final String title;
+  final String message;
+  final String saveLabel;
+
+  @override
+  State<_VisitDialog> createState() => _VisitDialogState();
+}
+
+class _VisitDialogState extends State<_VisitDialog> {
+  DateTime? _date;
+  late TimeWindow _window = widget.job.timeWindow;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.message,
+                style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: _date ?? today.add(const Duration(days: 1)),
+                  firstDate: today,
+                  lastDate: today.add(const Duration(days: 180)),
+                );
+                if (picked != null) setState(() => _date = picked);
+              },
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(_date == null
+                  ? 'Pick the new date'
+                  : DateFormat('EEE d MMM y').format(_date!)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final window in TimeWindow.values)
+                  ChoiceChip(
+                    label: Text(widget.settings.windowLabel(window)),
+                    selected: _window == window,
+                    onSelected: (_) => setState(() => _window = window),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        DialogActions(
+          saveLabel: widget.saveLabel,
+          onSave: _date == null
+              ? null
+              : () => Navigator.of(context).pop((_date!, _window)),
+        ),
+      ],
+    );
+  }
+}
+
+/// A job under way that can't be finished today — nobody home, no access,
+/// wrong address: rebook it for another day, or cancel it. (Once the
+/// client has signed there is nothing to undo.)
+class _UnderWayActions extends ConsumerStatefulWidget {
+  const _UnderWayActions({required this.job});
+
+  final Job job;
+
+  @override
+  ConsumerState<_UnderWayActions> createState() => _UnderWayActionsState();
+}
+
+class _UnderWayActionsState extends ConsumerState<_UnderWayActions> {
+  bool _busy = false;
+
+  Future<void> _run(String failure, Future<void> Function() action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => _busy = true);
+    try {
+      await action();
+      navigator.pop();
+    } catch (error) {
+      if (mounted) setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('$failure: $error')));
+    }
+  }
+
+  Future<void> _rebook() async {
+    final job = widget.job;
+    final visit = await _pickVisit(
+      context,
+      job,
+      ref.read(businessSettingsProvider),
+      title: 'Rebook ${jobRef(job)} for another day',
+      message: switch (job.type) {
+        JobType.delivery =>
+          "The driver's check-ins and scans are cleared. Items already on "
+              'the truck stay "Out for delivery" until you check them back '
+              'in on the dashboard; the driver scans them out again next '
+              'time.',
+        JobType.pickup =>
+          "The driver's check-ins, scans and any contract signature are "
+              'cleared. Nothing is collected without a signature, so '
+              'scanned boxes stay with the client, awaiting pickup.',
+        JobType.supplyDrop =>
+          "The driver's check-ins are cleared and the supplies come back "
+              'on the new day.',
+      },
+      saveLabel: 'Rebook',
+    );
+    if (visit == null || !mounted) return;
+    await _run(
+        'Could not rebook job',
+        () => ref.read(jobMutationsProvider.notifier).reschedule(
+            job, visit.$1, visit.$2,
+            reason: 'Visit not completed'));
+  }
+
+  Future<void> _cancel() async {
+    if (!await _confirmCancel(context, widget.job) || !mounted) return;
+    await _run('Could not cancel job',
+        () => ref.read(jobMutationsProvider.notifier).cancelJob(widget.job));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text("CAN'T BE FINISHED TODAY?",
+            style: tt.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+        const SizedBox(height: 4),
+        Text(
+          'Nobody home, no access or the wrong address: rebook it for '
+          'another day — the client and the driver are told — or cancel it.',
+          style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        SecondaryButton(
+          label: 'Rebook for another day',
+          icon: Icons.event_repeat_outlined,
+          onPressed: _busy ? null : _rebook,
         ),
         const SizedBox(height: 8),
         DestructiveButton(

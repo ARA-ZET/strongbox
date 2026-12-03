@@ -144,6 +144,24 @@ final photoRepositoryProvider = Provider<PhotoRepository>.internal(
 );
 
 typedef PhotoRepositoryRef = ProviderRef<PhotoRepository>;
+String _$priceNoticeRepositoryHash() =>
+    r'e8c7ca484a58497e3ce6da249ba6dbb9c6d5a4f5';
+
+/// Notices of new prices for items already stored (announcePriceChange).
+///
+/// Copied from [priceNoticeRepository].
+@ProviderFor(priceNoticeRepository)
+final priceNoticeRepositoryProvider = Provider<PriceNoticeRepository>.internal(
+  priceNoticeRepository,
+  name: r'priceNoticeRepositoryProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$priceNoticeRepositoryHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef PriceNoticeRepositoryRef = ProviderRef<PriceNoticeRepository>;
 String _$documentRepositoryHash() =>
     r'f5dd24689a9101632970a3bf869813309188d43e';
 

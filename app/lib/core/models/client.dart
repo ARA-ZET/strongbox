@@ -18,7 +18,12 @@ class Client with _$Client {
     @Default('') String displayName,
     @Default('') String email,
     @Default('') String phone,
+    /// The default address: where we collect and deliver unless they
+    /// choose another. Also the first of [addresses] once they save one.
     @Default(Address()) Address address,
+
+    /// Addresses the client has saved to pick from when they book.
+    @Default([]) List<SavedAddress> addresses,
     @Default(ClientType.personal) ClientType type,
     String? stripeCustomerId,
     String? subscriptionId,
@@ -72,6 +77,26 @@ class AccountClosure with _$AccountClosure {
       _$AccountClosureFromJson(json);
 
   bool get isPending => status == ClosureStatus.requested;
+}
+
+/// A client's saved addresses.
+extension ClientAddressesX on Client {
+  /// Every saved address, the default first. A client from before saved
+  /// addresses has just their one address, named "Home".
+  List<SavedAddress> get savedAddresses {
+    final list = addresses.isNotEmpty
+        ? addresses
+        : address.isComplete
+            ? [SavedAddress(id: 'home', label: 'Home', address: address)]
+            : const <SavedAddress>[];
+    return [
+      ...list.where(isDefault),
+      ...list.where((saved) => !isDefault(saved)),
+    ];
+  }
+
+  /// Whether [saved] is the default address.
+  bool isDefault(SavedAddress saved) => saved.address.samePlace(address);
 }
 
 /// Closure state of a [Client].

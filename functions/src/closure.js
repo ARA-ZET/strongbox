@@ -16,7 +16,8 @@
  *            items (see the website's privacy policy).
  *   purge    After that, the sweep removes the name, email, photos,
  *            signatures, descriptions and the filed PDFs (invoices,
- *            receipts and the signed contract — they name the client).
+ *            receipts, the signed contract and price notices — they name
+ *            the client).
  *            Invoice records stay: they carry only the account number.
  *            Audit events are append-only and hold ids only.
  *
@@ -132,6 +133,8 @@ function closedClientPatch() {
     phone: "",
     address: { line1: "", line2: null, city: "", state: null, postCode: "",
       country: "ZA", lat: null, lng: null },
+    // The client's saved addresses (their address book).
+    addresses: [],
     notes: null,
     memberIds: [],
     stripeCustomerId: null,
@@ -221,6 +224,19 @@ function purgedJobPatch() {
 /** An invoice at purge: the record stays, its filed PDFs go. */
 function purgedInvoicePatch() {
   return { pdfPath: null, receiptPath: null };
+}
+
+/**
+ * A price notice at purge: the rates and dates stay with the invoices; the
+ * item descriptions and the filed PDF go.
+ */
+function purgedPriceNoticePatch(notice) {
+  return {
+    lines: (notice.lines || []).map((line) => ({
+      ...line, label: line.qrCodeId || "Item",
+    })),
+    pdfPath: null,
+  };
 }
 
 // ------------------------------------------------------------- Firestore
@@ -600,9 +616,9 @@ function createClosure(db, auth, bucket, store) {
     const client = snap.data();
     const byClient = (name) => db.collection(name)
         .where("clientId", "==", clientId).get();
-    const [units, items, jobs, invoices] = await Promise.all([
+    const [units, items, jobs, invoices, notices] = await Promise.all([
       byClient(COL.storageUnits), byClient(COL.items), byClient(COL.jobs),
-      byClient(COL.invoices),
+      byClient(COL.invoices), byClient(COL.priceNotices),
     ]);
 
     const photoIds = new Set();
@@ -624,6 +640,9 @@ function createClosure(db, auth, bucket, store) {
     for (const doc of invoices.docs) {
       if (!doc.get("pdfPath") && !doc.get("receiptPath")) continue;
       writer.update(doc.ref, purgedInvoicePatch());
+    }
+    for (const doc of notices.docs) {
+      writer.update(doc.ref, purgedPriceNoticePatch(doc.data()));
     }
     const photoRefs = [...photoIds].map((id) =>
       db.collection(COL.photos).doc(id));
@@ -734,6 +753,7 @@ module.exports = {
   purgedUnitPatch,
   purgedItemPatch,
   purgedJobPatch,
+  purgedPriceNoticePatch,
   purgedInvoicePatch,
   createClosure,
 };

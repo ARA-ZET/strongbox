@@ -7,6 +7,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:strong_box/core/errors/app_exception.dart';
 import 'package:strong_box/core/models/value_objects.dart';
 import 'package:strong_box/core/models/job.dart';
 import 'package:strong_box/core/models/photo.dart';
+import 'package:strong_box/features/admin/providers/inventory_providers.dart';
 import 'package:strong_box/features/admin/providers/jobs_providers.dart';
 import 'package:strong_box/features/auth/providers/auth_provider.dart';
 import 'package:strong_box/features/client/providers/client_providers.dart';
@@ -766,8 +768,8 @@ void main() {
     expect(await unitStatuses(), {'u1': 'cancelled', 'u2': 'cancelled'});
   });
 
-  test('cancelling a delivery that is under way brings its units back to '
-      'storage', () async {
+  test('cancelling a delivery under way: items on the truck stay out until '
+      'checked back in at the facility', () async {
     await seedJob('job-1', {
       'type': 'delivery',
       'status': 'inProgress',
@@ -775,17 +777,169 @@ void main() {
       'scannedUnitIds': ['u1'],
     });
     await seedUnits(StorageStatus.pendingDelivery, jobId: 'job-1');
-    // u1 is already scanned onto the truck.
-    await db.collection('storageUnits').doc('u1')
-        .update({'status': 'inTransit'});
+    // u1 is already scanned onto the truck (it was received long ago).
+    await db.collection('storageUnits').doc('u1').update({
+      'status': 'inTransit',
+      'receivedAt': Timestamp.fromDate(DateTime(2026, 9, 1)),
+    });
     final admin = containerFor('admin-1');
     final jobs = admin.read(jobRepositoryProvider);
 
     await jobs.cancel((await jobs.getJob('job-1'))!, actorId: 'admin-1');
 
     expect((await jobs.getJob('job-1'))!.status, JobStatus.cancelled);
-    expect(await unitStatuses(), {'u1': 'inStorage', 'u2': 'inStorage'});
+    // Never "in storage" unseen: u1 is physically still on the truck.
+    expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'inStorage'});
     expect((await unitData('u1'))['jobId'], isNull);
+
+    // It waits on the dashboard until someone checks it back in.
+    final sub = admin.listen(unitsBackFromDeliveryProvider, (_, _) {});
+    addTearDown(sub.close);
+    await admin.read(allUnitsProvider.future);
+    await admin.read(allJobsProvider.future);
+    expect(admin.read(unitsBackFromDeliveryProvider).map((u) => u.id),
+        ['u1']);
+
+    await admin.read(jobMutationsProvider.notifier).checkBackIn(['u1']);
+    expect(await unitStatuses(), {'u1': 'inStorage', 'u2': 'inStorage'});
+  });
+
+  test('a confirmed job moves to another day; a supply drop-off stays '
+      'before its pickup', () async {
+    await seedJob('pickup-1', {
+      'type': 'pickup',
+      'source': 'quote',
+      'status': 'assigned',
+      'driverId': 'driver-1',
+      'scheduledDate': Timestamp.fromDate(DateTime(2026, 12, 10)),
+      'linkedJobId': 'drop-1',
+    });
+    await seedJob('drop-1', {
+      'type': 'supplyDrop',
+      'status': 'assigned',
+      'driverId': 'driver-1',
+      'storageUnitIds': <String>[],
+      'scheduledDate': Timestamp.fromDate(DateTime(2026, 12, 8)),
+      'linkedJobId': 'pickup-1',
+    });
+    await seedUnits(StorageStatus.pendingPickup, jobId: 'pickup-1');
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+    final mutations = admin.read(jobMutationsProvider.notifier);
+
+    // The pickup can't land on (or before) its supply drop-off.
+    await expectLater(
+        mutations.reschedule((await jobs.getJob('pickup-1'))!,
+            DateTime(2026, 12, 8), TimeWindow.afternoon),
+        throwsA(isA<AppException>().having(
+            (e) => e.message, 'message', contains('supply drop-off'))));
+    // Nor the drop-off on its pickup's day.
+    await expectLater(
+        mutations.reschedule((await jobs.getJob('drop-1'))!,
+            DateTime(2026, 12, 10), TimeWindow.morning),
+        throwsA(isA<AppException>()));
+
+    await mutations.reschedule((await jobs.getJob('pickup-1'))!,
+        DateTime(2026, 12, 12), TimeWindow.afternoon);
+    final moved = (await jobs.getJob('pickup-1'))!;
+    expect(moved.scheduledDate, DateTime(2026, 12, 12));
+    expect(moved.timeWindow, TimeWindow.afternoon);
+    expect(moved.status, JobStatus.assigned);
+    expect(await auditActions(), contains('jobRescheduled'));
+  });
+
+  test('a failed pickup visit is rebooked: check-ins and scans start over, '
+      'boxes stay with the client', () async {
+    await seedJob('job-1', {
+      'type': 'pickup',
+      'source': 'quote',
+      'status': 'inProgress',
+      'driverId': 'driver-1',
+      'scheduledDate': Timestamp.fromDate(DateTime(2026, 12, 3)),
+      'departedAt': Timestamp.fromDate(DateTime(2026, 12, 3, 9)),
+      'arrivedAt': Timestamp.fromDate(DateTime(2026, 12, 3, 10)),
+      'contractSentAt': Timestamp.fromDate(DateTime(2026, 12, 3, 10, 5)),
+      'scannedUnitIds': ['u1'],
+    });
+    await seedUnits(StorageStatus.pendingPickup, jobId: 'job-1');
+    await db.collection('storageUnits').doc('u1')
+        .update({'status': 'inTransit'});
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+
+    await admin.read(jobMutationsProvider.notifier).reschedule(
+        (await jobs.getJob('job-1'))!, DateTime(2026, 12, 5),
+        TimeWindow.morning, reason: 'Visit not completed');
+
+    final job = (await jobs.getJob('job-1'))!;
+    expect(job.status, JobStatus.assigned);
+    expect(job.driverId, 'driver-1');
+    expect(job.scheduledDate, DateTime(2026, 12, 5));
+    expect(job.departedAt, isNull);
+    expect(job.arrivedAt, isNull);
+    expect(job.contractSentAt, isNull);
+    expect(job.scannedUnitIds, isEmpty);
+    expect(await unitStatuses(),
+        {'u1': 'pendingPickup', 'u2': 'pendingPickup'});
+
+    // A signed pickup can't be moved.
+    await db.collection('jobs').doc('job-1').update({'status': 'collected'});
+    await expectLater(
+        jobs.reschedule((await jobs.getJob('job-1'))!,
+            date: DateTime(2026, 12, 6),
+            window: TimeWindow.morning,
+            actorId: 'admin-1'),
+        throwsA(isA<AppException>()));
+  });
+
+  test('a rebooked delivery: items back on the shelf wait for the next '
+      'attempt', () async {
+    await seedJob('job-1', {
+      'type': 'delivery',
+      'status': 'inProgress',
+      'driverId': 'driver-1',
+      'departedAt': Timestamp.fromDate(DateTime(2026, 12, 3, 9)),
+      'scannedUnitIds': ['u1', 'u2'],
+    });
+    await seedUnits(StorageStatus.inTransit, jobId: 'job-1');
+    for (final id in ['u1', 'u2']) {
+      await db.collection('storageUnits').doc(id).update(
+          {'receivedAt': Timestamp.fromDate(DateTime(2026, 9, 1))});
+    }
+    final admin = containerFor('admin-1');
+    final jobs = admin.read(jobRepositoryProvider);
+    final mutations = admin.read(jobMutationsProvider.notifier);
+
+    await mutations.reschedule((await jobs.getJob('job-1'))!,
+        DateTime(2026, 12, 5), TimeWindow.afternoon);
+    final job = (await jobs.getJob('job-1'))!;
+    expect(job.status, JobStatus.assigned);
+    expect(job.scannedUnitIds, isEmpty); // loaded again next time
+    // Still on the truck until checked back in.
+    expect(await unitStatuses(), {'u1': 'inTransit', 'u2': 'inTransit'});
+
+    await mutations.checkBackIn(['u1', 'u2']);
+    expect(await unitStatuses(),
+        {'u1': 'pendingDelivery', 'u2': 'pendingDelivery'});
+    expect((await unitData('u1'))['jobId'], 'job-1');
+  });
+
+  test('a driver checking in on a job ops cancelled is told so', () async {
+    await seedJob('job-1', {
+      'type': 'pickup',
+      'status': 'inProgress',
+      'driverId': 'driver-1',
+    });
+    final driver = containerFor('driver-1');
+    final jobs = driver.read(jobRepositoryProvider);
+    final stale = (await jobs.getJob('job-1'))!;
+    await db.collection('jobs').doc('job-1').update({'status': 'cancelled'});
+
+    await expectLater(
+        jobs.markArrived(stale, actorId: 'driver-1'),
+        throwsA(isA<AppException>().having(
+            (e) => e.message, 'message', contains('cancelled'))));
+    expect((await jobs.getJob('job-1'))!.arrivedAt, isNull);
   });
 
   test("a job the client has signed for can't be cancelled", () async {

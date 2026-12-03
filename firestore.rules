@@ -139,7 +139,11 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(
             ['primaryUserId', 'tenantId', 'memberIds',
              'subscriptionStatus', 'subscriptionId', 'stripeCustomerId',
-             'closure', 'isDeleted', 'deletedAt', 'isActive']));
+             'closure', 'isDeleted', 'deletedAt', 'isActive']) &&
+          // Their saved addresses: a short list.
+          (!('addresses' in request.resource.data) ||
+            (request.resource.data.addresses is list &&
+              request.resource.data.addresses.size() <= 10)));
     }
 
     // ---- Storage units & items ----------------------------------------
@@ -332,6 +336,13 @@ service cloud.firestore {
           ['status', 'paidAt', 'paidBy', 'paymentNote', 'voidReason',
            'updatedAt']);
       allow create, delete: if false;
+    }
+    // Notices of a new storage price for items already stored, written by
+    // the announcePriceChange function only (functions/src/repricing.js).
+    match /priceNotices/{noticeId} {
+      allow read: if isAdmin() ||
+        (isClient() && resource.data.clientId == myClientId());
+      allow write: if false;
     }
     // Charges confirmed by Paystack, written by the paystackWebhook function
     // only — including ones that could not be applied and need a refund.

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/app_notification.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -83,15 +84,35 @@ class NotificationInbox extends ConsumerWidget {
                       'team will appear here.',
                 );
               }
+              // Unread first (action-needed at the very top), then what has
+              // been seen — under "New" / "Earlier" when there are both, so
+              // seen and unseen never blur together.
               bool urgent(AppNotification n) => n.isImportant && !n.isRead;
               final ordered = [
                 ...list.where(urgent),
-                ...list.where((n) => !urgent(n)),
+                ...list.where((n) => !n.isRead && !urgent(n)),
+                ...list.where((n) => n.isRead),
               ];
-              final shown = limit == null ? ordered : ordered.take(limit!);
+              final shown =
+                  (limit == null ? ordered : ordered.take(limit!)).toList();
+              final fresh = shown.where((n) => !n.isRead).toList();
+              final seen = shown.where((n) => n.isRead).toList();
+              final grouped = fresh.isNotEmpty && seen.isNotEmpty;
+              Widget rows(List<AppNotification> group) => Column(
+                    children: [
+                      for (final (i, n) in group.indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        _NotificationTile(notification: n),
+                      ],
+                    ],
+                  );
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final n in shown) _NotificationTile(notification: n),
+                  if (grouped) const _GroupLabel('New'),
+                  rows(fresh),
+                  if (grouped) const _GroupLabel('Earlier'),
+                  rows(seen),
                 ],
               );
             },
@@ -124,8 +145,13 @@ class _NotificationTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tt = Theme.of(context).textTheme;
     final n = notification;
-    final (icon, fg, bg) = notificationStyle(n.type);
+    final (icon, typeFg, typeBg) = notificationStyle(n.type);
     final urgent = n.isImportant && !n.isRead;
+    // Seen: greyed icon and quieter text. Unseen: its colours, a dark
+    // title and a blue (or, for action needed, amber) time stamp.
+    final seen = n.isRead;
+    final fg = seen ? AppColors.textHint : typeFg;
+    final bg = seen ? AppColors.scaffold : typeBg;
 
     return Material(
       color: urgent
@@ -167,9 +193,13 @@ class _NotificationTile extends ConsumerWidget {
                     ],
                     Text(
                       n.title,
-                      style: tt.bodyMedium?.copyWith(
-                          fontWeight:
-                              n.isRead ? FontWeight.w500 : FontWeight.w600),
+                      style: tt.bodyMedium
+                          ?.weight(seen ? FontWeight.w400 : FontWeight.w600)
+                          .copyWith(
+                        color: seen
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -177,25 +207,37 @@ class _NotificationTile extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         n.body,
-                        style: tt.bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
+                        style: tt.bodySmall?.copyWith(
+                          color: seen
+                              ? AppColors.textHint
+                              : AppColors.textSecondary,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                     if (n.createdAt != null) ...[
                       const SizedBox(height: AppSpacing.xs),
-                      Text(relativeTime(n.createdAt!),
-                          style: tt.bodySmall
-                              ?.copyWith(color: AppColors.textHint)),
+                      Text(
+                        relativeTime(n.createdAt!),
+                        style: tt.bodySmall
+                            ?.weight(seen ? FontWeight.w400 : FontWeight.w600)
+                            .copyWith(
+                          color: seen
+                              ? AppColors.textHint
+                              : urgent
+                                  ? AppColors.statusPastDue
+                                  : AppColors.accentDeep,
+                        ),
+                      ),
                     ],
                   ],
                 ),
               ),
               if (!n.isRead)
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: 10,
+                  height: 10,
                   margin: const EdgeInsets.only(
                       left: AppSpacing.sm, top: AppSpacing.xs),
                   decoration: BoxDecoration(
@@ -208,6 +250,28 @@ class _NotificationTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "New" / "Earlier" above the unseen and seen groups.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: AppColors.scaffold,
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.sm),
+        child: Text(
+          text.toUpperCase(),
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.weight(FontWeight.w600)
+              .copyWith(color: AppColors.textSecondary, letterSpacing: 0.8),
+        ),
+      );
 }
 
 /// Opens a notification's [route]: pages that cover the tabs (a driver's

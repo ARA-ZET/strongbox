@@ -16,6 +16,7 @@ import 'job_repository.dart';
 import 'notification_repository.dart';
 import 'photo_repository.dart';
 import 'price_list_repository.dart';
+import 'price_notice_repository.dart';
 import 'push_repository.dart';
 import 'system_notification_repository.dart';
 import 'quote_draft_store.dart';
@@ -64,6 +65,14 @@ QRRepository qrRepository(Ref ref) =>
 PhotoRepository photoRepository(Ref ref) => FirestorePhotoRepository(
       ref.watch(firestoreProvider),
       ref.watch(firebaseStorageProvider),
+    );
+
+/// Notices of new prices for items already stored (announcePriceChange).
+@Riverpod(keepAlive: true)
+PriceNoticeRepository priceNoticeRepository(Ref ref) =>
+    FirebasePriceNoticeRepository(
+      ref.watch(firestoreProvider),
+      ref.watch(firebaseFunctionsProvider),
     );
 
 /// Invoice, receipt and contract PDFs filed by Cloud Functions.

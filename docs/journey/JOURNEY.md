@@ -6,8 +6,8 @@ This is the source of truth for the flow; `strongbox-journey-v5.drawio` is
 the same journey as a swimlane diagram. Where an older spec doc disagrees,
 this file and the code win.
 
-v1 boundaries: invoices + EFT (no card payments or plans), push + email (no
-SMS), driver check-in buttons (no GPS tracking), no phone OTP, no
+v1 boundaries: invoices paid online (Paystack: card, Instant EFT, Capitec Pay)
+or by EFT (no saved cards or plans), push + email (no SMS), driver check-in buttons (no GPS tracking), no phone OTP, no
 pro-rating, no insurance claims. See `01_PRODUCT_VISION.md` → v2 backlog.
 
 ---
@@ -27,12 +27,29 @@ pendingConfirmation ──confirm──▶ scheduled ──assign──▶ assig
 
 Check-ins on the job: `departedAt` ("on my way") and `arrivedAt` ("arrived").
 
+Moving a job: a confirmed job (`scheduled` / `assigned`) can be moved to another
+day (admin → **Change date**). A job under way that can't be finished — nobody
+home, no access, wrong address — is **rebooked** (admin → **Rebook for another
+day**): `inProgress ──rebook──▶ assigned` (or `scheduled`) with its check-ins,
+scans and any contract signatures cleared. A supplies-first drop-off always stays
+at least a day before its pickup (`supplyDropFits`). `JobRepository.reschedule`.
+
 **StorageUnit**
 
 ```
 pendingPickup ─scan at door─▶ inTransit ─scan at facility─▶ inStorage
 inStorage ─delivery requested─▶ pendingDelivery ─scan out─▶ inTransit ─signed─▶ delivered
+inTransit (out for delivery, delivery cancelled or rebooked) ─checked back in─▶ inStorage / pendingDelivery
 ```
+
+In words (`unit.statusLabel`, the same on every screen): awaiting pickup · in
+transit (on its way in) · in storage · **delivery booked** (still on the shelf —
+a return can be booked up to 3 months ahead) · **out for delivery** (in transit
+after it was received) · delivered. Items on the truck when a delivery is cancelled
+or rebooked stay *out for delivery* until someone checks them back in on the admin
+dashboard (**Back from a delivery — check in**, `JobRepository.checkBackIn`) — never
+"in storage" unseen. Nothing leaves a client without a signature: a rebooked or
+cancelled pickup's scanned boxes go back to awaiting pickup (or cancelled).
 
 Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 
@@ -59,7 +76,7 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | 12a | Gets the signed contract and the first invoice | Notification + email with the PDFs attached; order page | The contract PDF has both signatures, both names and the date and time of each (SAST). The order page shows the contract and the **Invoice** card (status, Pay now, PDFs). |
 | 13 | Gets "Your items are in storage" | Notification | Sent when the driver has scanned every unit in at the facility. |
 | 14 | Views inventory | `/client/storage`, `/client/storage/:unitId` | **My Storage lists only what is with us** — in transit, in storage, or booked to come back (the units that are billed). Items still being packed for a pickup, and ones delivered back, are on their orders (Orders keeps the history). Photos, QR, condition, monthly rate, status, activity. **Export inventory (PDF)** lists the same. |
-| 15 | Requests a delivery | `/client/requests/new` | Pick in-storage units (partial retrieval is just picking a subset), date tomorrow → +30 days, window, saved or different address, instructions. `requestDelivery` checks ownership/status, moves units to `pendingDelivery`, job **Awaiting confirmation**. The client can cancel it from the order page until the driver starts loading — the units go back to **In storage**. |
+| 15 | Requests a delivery | `/client/requests/new` | Pick in-storage units (partial retrieval is just picking a subset), date tomorrow → 3 months ahead (with what the items still cost until then), window, a saved address or a new one (which they can save), instructions. `requestDelivery` checks ownership/status, moves units to `pendingDelivery`, job **Awaiting confirmation**. The client can cancel it from the order page until the driver starts loading — the units go back to **In storage**. |
 | 16 | Gets "Delivery confirmed" → "On the way" (E-ID) → "Arrived" | Notifications | |
 | 17 | Receives items, signs | Driver's phone | "Delivery complete — signed for by …" (also emailed). Units `delivered`. |
 | 18 | Pays invoices online (Pay now) or by EFT | `/client/subscription` (Billing: latest order, invoices, receipts) | Each invoice is emailed as a PDF; paying sends a receipt PDF (`RCT-…`), also under **Receipts**. The first is issued when they sign for the pickup: a month's storage for each unit collected + **once-off lines** (transport for the collection and return delivery, supplies, helper). Each unit then renews monthly from that day. Delivered units are not renewed. A past-due account can't place new orders. |
@@ -75,6 +92,7 @@ Billable: `inTransit`, `inStorage`, `pendingDelivery`.
 | 4 | Dispatches | Dashboard **Confirmed — needs a driver** → job sheet | Assign / reassign driver and vehicle. The driver's name is saved on the job for the client, and the client's name and phone for the driver (drivers can't read client records). The job sheet lists the booked items and the vehicle size the client chose. Confirmed jobs with no driver — supply drop-offs included — wait on the dashboard. **Cancel** (before start) releases units; cancelling a Path A pickup also cancels its supply drop-off unless that is already under way. |
 | 5 | Creates ops jobs directly when needed | `/admin/jobs/new` | 4-step wizard; uses the client's saved address; access notes; already confirmed. |
 | 6 | Watches progress | Job sheet | Confirmed, on the way, arrived, collected x/n, photographed, contract sent / signed by the client (when, which phone) / countersigned, in storage x/n, handed over x/n. Once collected: the signed contract PDF and the order's invoice (status, PDFs). Gets "Pickup … signed for — N collected (M not there)". |
+| 6a | Moves or rebooks a job | Job sheet → **Change date** (confirmed) · **Rebook for another day** / **Cancel job** (under way) | The client and driver are told the new day. Rebooking clears the visit's check-ins, scans and contract; items on a delivery truck wait under **Back from a delivery — check in** on the dashboard. |
 | 7 | Receives at the facility (fallback) | Dashboard **Collected — arriving** → job sheet | Tick units → `inStorage`, when the driver couldn't scan them in. (No bays for now.) |
 | 8 | Handles driver issues | `/admin/issues` | Open → in review → resolved (or reopen). |
 | 9 | Prints/reprints labels; links blank QR batches | Job sheet · `/admin/qr` | Same code reprinted scans the same. |

@@ -28,6 +28,10 @@ class Collections {
   static const subscriptions = 'subscriptions';
   static const invoices = 'invoices';
 
+  /// Notices of a new price for items a client has stored — written by the
+  /// announcePriceChange function (functions/src/repricing.js).
+  static const priceNotices = 'priceNotices';
+
   /// Outbound email queue — sent by the onMailCreated function.
   static const mail = 'mail';
 

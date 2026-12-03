@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 
-/// Horizontal stepper. Completed steps: accent filled circle with checkmark.
-/// Active step: accent outlined circle with number. Future steps: grey.
+/// Horizontal stepper. Done: deep-blue circle with a tick. Current: solid
+/// accent circle with its number and a halo, label bold. Upcoming: outlined
+/// grey circle, hint-grey label — three states that never look alike.
 class StepIndicator extends StatelessWidget {
   const StepIndicator({
     super.key,
@@ -51,18 +53,24 @@ class StepIndicator extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm - 2),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   steps[i],
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontWeight:
-                        i == currentStep ? FontWeight.w600 : FontWeight.w400,
-                    color: i <= currentStep
+                  style: textTheme.bodySmall
+                      ?.weight(i == currentStep
+                          ? FontWeight.w700
+                          : i < currentStep
+                              ? FontWeight.w500
+                              : FontWeight.w400)
+                      .copyWith(
+                    color: i == currentStep
                         ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                        : i < currentStep
+                            ? AppColors.textSecondary
+                            : AppColors.textHint,
                   ),
                 ),
               ],
@@ -120,22 +128,31 @@ class _StepCircle extends StatelessWidget {
       height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: completed ? AppColors.accent : Colors.transparent,
-        border: Border.all(
-          color: completed || active ? AppColors.accentDeep : AppColors.border,
-          width: 2,
-        ),
+        color: completed
+            ? AppColors.accentDeep
+            : active
+                ? AppColors.accent
+                : AppColors.surface,
+        border: completed || active
+            ? null
+            : Border.all(color: AppColors.border, width: 2),
+        // A halo marks the step you're on.
+        boxShadow: active
+            ? const [BoxShadow(color: AppColors.skyTint, spreadRadius: 4)]
+            : null,
       ),
       child: Center(
         child: completed
             ? const Icon(Icons.check, size: 18, color: AppColors.onAccent)
             : Text(
                 '${index + 1}',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: active
-                          ? AppColors.accentDeep
-                          : AppColors.textSecondary,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.weight(FontWeight.w700)
+                    .copyWith(
+                      color:
+                          active ? AppColors.onAccent : AppColors.textHint,
                     ),
               ),
       ),

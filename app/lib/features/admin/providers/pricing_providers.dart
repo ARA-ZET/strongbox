@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/constants/pricing.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/models/price_notice.dart';
 import '../../../core/models/quote.dart';
 import '../../../core/providers/price_catalog_provider.dart';
 import '../../../core/providers/tenant_provider.dart';
@@ -241,4 +242,12 @@ String priceIdFor(String name, Set<String> taken) {
     id = '$stem-$n';
   }
   return id;
+}
+
+/// Items already in storage on older prices than the list's: what a price
+/// notice would change. Asked again whenever the list is saved.
+@riverpod
+Future<PriceNoticeSummary> storedPricePreview(Ref ref) {
+  ref.watch(priceCatalogProvider.select((catalog) => catalog.updatedAt));
+  return ref.watch(priceNoticeRepositoryProvider).preview();
 }

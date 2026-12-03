@@ -31,9 +31,9 @@ mixin _$StorageUnit {
   /// (packages/pricing/pricing.json), e.g. `medium` or `dining-table`.
   String? get priceKey => throw _privateConstructorUsedError;
 
-  /// Monthly rate in Rand recorded when the unit was registered, so a
-  /// later price-list change never re-prices goods already in storage.
-  /// 0 when the unit predates pricing — see [StorageBill].
+  /// Monthly rate in Rand recorded when the unit was registered. A later
+  /// price-list change reaches it only through a price notice
+  /// ([rateChange]). 0 when the unit predates pricing — see [StorageBill].
   int get monthlyRateZar => throw _privateConstructorUsedError;
   String get label => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
@@ -60,6 +60,19 @@ mixin _$StorageUnit {
   double? get volumeM3 => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get receivedAt => throw _privateConstructorUsedError;
+
+  /// The day its monthly cycle began and the day its paid month runs out
+  /// — its next renewal. Written by the billing functions; null until it
+  /// is first billed.
+  @NullableTimestampConverter()
+  DateTime? get billingStart => throw _privateConstructorUsedError;
+  @NullableTimestampConverter()
+  DateTime? get billedThrough => throw _privateConstructorUsedError;
+
+  /// A new monthly rate the client has been given notice of, and the
+  /// renewal it starts on (functions/src/repricing.js). Billing makes it
+  /// [monthlyRateZar] on that day.
+  RateChange? get rateChange => throw _privateConstructorUsedError;
   bool get isDeleted => throw _privateConstructorUsedError;
   @NullableTimestampConverter()
   DateTime? get deletedAt => throw _privateConstructorUsedError;
@@ -103,10 +116,15 @@ abstract class $StorageUnitCopyWith<$Res> {
       Map<String, int>? dimensionsCm,
       double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
+      @NullableTimestampConverter() DateTime? billingStart,
+      @NullableTimestampConverter() DateTime? billedThrough,
+      RateChange? rateChange,
       bool isDeleted,
       @NullableTimestampConverter() DateTime? deletedAt,
       @NullableTimestampConverter() DateTime? createdAt,
       @NullableTimestampConverter() DateTime? updatedAt});
+
+  $RateChangeCopyWith<$Res>? get rateChange;
 }
 
 /// @nodoc
@@ -144,6 +162,9 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
     Object? dimensionsCm = freezed,
     Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
+    Object? billingStart = freezed,
+    Object? billedThrough = freezed,
+    Object? rateChange = freezed,
     Object? isDeleted = null,
     Object? deletedAt = freezed,
     Object? createdAt = freezed,
@@ -238,6 +259,18 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
           ? _value.receivedAt
           : receivedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      billingStart: freezed == billingStart
+          ? _value.billingStart
+          : billingStart // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      billedThrough: freezed == billedThrough
+          ? _value.billedThrough
+          : billedThrough // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      rateChange: freezed == rateChange
+          ? _value.rateChange
+          : rateChange // ignore: cast_nullable_to_non_nullable
+              as RateChange?,
       isDeleted: null == isDeleted
           ? _value.isDeleted
           : isDeleted // ignore: cast_nullable_to_non_nullable
@@ -255,6 +288,18 @@ class _$StorageUnitCopyWithImpl<$Res, $Val extends StorageUnit>
           : updatedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
     ) as $Val);
+  }
+
+  @override
+  @pragma('vm:prefer-inline')
+  $RateChangeCopyWith<$Res>? get rateChange {
+    if (_value.rateChange == null) {
+      return null;
+    }
+
+    return $RateChangeCopyWith<$Res>(_value.rateChange!, (value) {
+      return _then(_value.copyWith(rateChange: value) as $Val);
+    });
   }
 }
 
@@ -289,10 +334,16 @@ abstract class _$$StorageUnitImplCopyWith<$Res>
       Map<String, int>? dimensionsCm,
       double? volumeM3,
       @NullableTimestampConverter() DateTime? receivedAt,
+      @NullableTimestampConverter() DateTime? billingStart,
+      @NullableTimestampConverter() DateTime? billedThrough,
+      RateChange? rateChange,
       bool isDeleted,
       @NullableTimestampConverter() DateTime? deletedAt,
       @NullableTimestampConverter() DateTime? createdAt,
       @NullableTimestampConverter() DateTime? updatedAt});
+
+  @override
+  $RateChangeCopyWith<$Res>? get rateChange;
 }
 
 /// @nodoc
@@ -328,6 +379,9 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
     Object? dimensionsCm = freezed,
     Object? volumeM3 = freezed,
     Object? receivedAt = freezed,
+    Object? billingStart = freezed,
+    Object? billedThrough = freezed,
+    Object? rateChange = freezed,
     Object? isDeleted = null,
     Object? deletedAt = freezed,
     Object? createdAt = freezed,
@@ -422,6 +476,18 @@ class __$$StorageUnitImplCopyWithImpl<$Res>
           ? _value.receivedAt
           : receivedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      billingStart: freezed == billingStart
+          ? _value.billingStart
+          : billingStart // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      billedThrough: freezed == billedThrough
+          ? _value.billedThrough
+          : billedThrough // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      rateChange: freezed == rateChange
+          ? _value.rateChange
+          : rateChange // ignore: cast_nullable_to_non_nullable
+              as RateChange?,
       isDeleted: null == isDeleted
           ? _value.isDeleted
           : isDeleted // ignore: cast_nullable_to_non_nullable
@@ -468,6 +534,9 @@ class _$StorageUnitImpl implements _StorageUnit {
       final Map<String, int>? dimensionsCm,
       this.volumeM3,
       @NullableTimestampConverter() this.receivedAt,
+      @NullableTimestampConverter() this.billingStart,
+      @NullableTimestampConverter() this.billedThrough,
+      this.rateChange,
       this.isDeleted = false,
       @NullableTimestampConverter() this.deletedAt,
       @NullableTimestampConverter() this.createdAt,
@@ -499,9 +568,9 @@ class _$StorageUnitImpl implements _StorageUnit {
   @override
   final String? priceKey;
 
-  /// Monthly rate in Rand recorded when the unit was registered, so a
-  /// later price-list change never re-prices goods already in storage.
-  /// 0 when the unit predates pricing — see [StorageBill].
+  /// Monthly rate in Rand recorded when the unit was registered. A later
+  /// price-list change reaches it only through a price notice
+  /// ([rateChange]). 0 when the unit predates pricing — see [StorageBill].
   @override
   @JsonKey()
   final int monthlyRateZar;
@@ -572,6 +641,22 @@ class _$StorageUnitImpl implements _StorageUnit {
   @override
   @NullableTimestampConverter()
   final DateTime? receivedAt;
+
+  /// The day its monthly cycle began and the day its paid month runs out
+  /// — its next renewal. Written by the billing functions; null until it
+  /// is first billed.
+  @override
+  @NullableTimestampConverter()
+  final DateTime? billingStart;
+  @override
+  @NullableTimestampConverter()
+  final DateTime? billedThrough;
+
+  /// A new monthly rate the client has been given notice of, and the
+  /// renewal it starts on (functions/src/repricing.js). Billing makes it
+  /// [monthlyRateZar] on that day.
+  @override
+  final RateChange? rateChange;
   @override
   @JsonKey()
   final bool isDeleted;
@@ -587,7 +672,7 @@ class _$StorageUnitImpl implements _StorageUnit {
 
   @override
   String toString() {
-    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, labelPending: $labelPending, dimensionsCm: $dimensionsCm, volumeM3: $volumeM3, receivedAt: $receivedAt, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'StorageUnit(id: $id, tenantId: $tenantId, clientId: $clientId, qrCodeId: $qrCodeId, parentId: $parentId, type: $type, priceKey: $priceKey, monthlyRateZar: $monthlyRateZar, label: $label, description: $description, status: $status, photoIds: $photoIds, tags: $tags, category: $category, weight: $weight, jobId: $jobId, warehouseLocationId: $warehouseLocationId, condition: $condition, labelPending: $labelPending, dimensionsCm: $dimensionsCm, volumeM3: $volumeM3, receivedAt: $receivedAt, billingStart: $billingStart, billedThrough: $billedThrough, rateChange: $rateChange, isDeleted: $isDeleted, deletedAt: $deletedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -631,6 +716,12 @@ class _$StorageUnitImpl implements _StorageUnit {
                 other.volumeM3 == volumeM3) &&
             (identical(other.receivedAt, receivedAt) ||
                 other.receivedAt == receivedAt) &&
+            (identical(other.billingStart, billingStart) ||
+                other.billingStart == billingStart) &&
+            (identical(other.billedThrough, billedThrough) ||
+                other.billedThrough == billedThrough) &&
+            (identical(other.rateChange, rateChange) ||
+                other.rateChange == rateChange) &&
             (identical(other.isDeleted, isDeleted) ||
                 other.isDeleted == isDeleted) &&
             (identical(other.deletedAt, deletedAt) ||
@@ -667,6 +758,9 @@ class _$StorageUnitImpl implements _StorageUnit {
         const DeepCollectionEquality().hash(_dimensionsCm),
         volumeM3,
         receivedAt,
+        billingStart,
+        billedThrough,
+        rateChange,
         isDeleted,
         deletedAt,
         createdAt,
@@ -711,6 +805,9 @@ abstract class _StorageUnit implements StorageUnit {
           final Map<String, int>? dimensionsCm,
           final double? volumeM3,
           @NullableTimestampConverter() final DateTime? receivedAt,
+          @NullableTimestampConverter() final DateTime? billingStart,
+          @NullableTimestampConverter() final DateTime? billedThrough,
+          final RateChange? rateChange,
           final bool isDeleted,
           @NullableTimestampConverter() final DateTime? deletedAt,
           @NullableTimestampConverter() final DateTime? createdAt,
@@ -739,9 +836,9 @@ abstract class _StorageUnit implements StorageUnit {
   String? get priceKey;
   @override
 
-  /// Monthly rate in Rand recorded when the unit was registered, so a
-  /// later price-list change never re-prices goods already in storage.
-  /// 0 when the unit predates pricing — see [StorageBill].
+  /// Monthly rate in Rand recorded when the unit was registered. A later
+  /// price-list change reaches it only through a price notice
+  /// ([rateChange]). 0 when the unit predates pricing — see [StorageBill].
   int get monthlyRateZar;
   @override
   String get label;
@@ -783,6 +880,22 @@ abstract class _StorageUnit implements StorageUnit {
   @NullableTimestampConverter()
   DateTime? get receivedAt;
   @override
+
+  /// The day its monthly cycle began and the day its paid month runs out
+  /// — its next renewal. Written by the billing functions; null until it
+  /// is first billed.
+  @NullableTimestampConverter()
+  DateTime? get billingStart;
+  @override
+  @NullableTimestampConverter()
+  DateTime? get billedThrough;
+  @override
+
+  /// A new monthly rate the client has been given notice of, and the
+  /// renewal it starts on (functions/src/repricing.js). Billing makes it
+  /// [monthlyRateZar] on that day.
+  RateChange? get rateChange;
+  @override
   bool get isDeleted;
   @override
   @NullableTimestampConverter()
@@ -796,5 +909,192 @@ abstract class _StorageUnit implements StorageUnit {
   @override
   @JsonKey(ignore: true)
   _$$StorageUnitImplCopyWith<_$StorageUnitImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+RateChange _$RateChangeFromJson(Map<String, dynamic> json) {
+  return _RateChange.fromJson(json);
+}
+
+/// @nodoc
+mixin _$RateChange {
+  int get rateZar => throw _privateConstructorUsedError;
+  @NullableTimestampConverter()
+  DateTime? get effectiveFrom => throw _privateConstructorUsedError;
+  String? get noticeId => throw _privateConstructorUsedError;
+
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+  @JsonKey(ignore: true)
+  $RateChangeCopyWith<RateChange> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $RateChangeCopyWith<$Res> {
+  factory $RateChangeCopyWith(
+          RateChange value, $Res Function(RateChange) then) =
+      _$RateChangeCopyWithImpl<$Res, RateChange>;
+  @useResult
+  $Res call(
+      {int rateZar,
+      @NullableTimestampConverter() DateTime? effectiveFrom,
+      String? noticeId});
+}
+
+/// @nodoc
+class _$RateChangeCopyWithImpl<$Res, $Val extends RateChange>
+    implements $RateChangeCopyWith<$Res> {
+  _$RateChangeCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? rateZar = null,
+    Object? effectiveFrom = freezed,
+    Object? noticeId = freezed,
+  }) {
+    return _then(_value.copyWith(
+      rateZar: null == rateZar
+          ? _value.rateZar
+          : rateZar // ignore: cast_nullable_to_non_nullable
+              as int,
+      effectiveFrom: freezed == effectiveFrom
+          ? _value.effectiveFrom
+          : effectiveFrom // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      noticeId: freezed == noticeId
+          ? _value.noticeId
+          : noticeId // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$RateChangeImplCopyWith<$Res>
+    implements $RateChangeCopyWith<$Res> {
+  factory _$$RateChangeImplCopyWith(
+          _$RateChangeImpl value, $Res Function(_$RateChangeImpl) then) =
+      __$$RateChangeImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {int rateZar,
+      @NullableTimestampConverter() DateTime? effectiveFrom,
+      String? noticeId});
+}
+
+/// @nodoc
+class __$$RateChangeImplCopyWithImpl<$Res>
+    extends _$RateChangeCopyWithImpl<$Res, _$RateChangeImpl>
+    implements _$$RateChangeImplCopyWith<$Res> {
+  __$$RateChangeImplCopyWithImpl(
+      _$RateChangeImpl _value, $Res Function(_$RateChangeImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? rateZar = null,
+    Object? effectiveFrom = freezed,
+    Object? noticeId = freezed,
+  }) {
+    return _then(_$RateChangeImpl(
+      rateZar: null == rateZar
+          ? _value.rateZar
+          : rateZar // ignore: cast_nullable_to_non_nullable
+              as int,
+      effectiveFrom: freezed == effectiveFrom
+          ? _value.effectiveFrom
+          : effectiveFrom // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      noticeId: freezed == noticeId
+          ? _value.noticeId
+          : noticeId // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$RateChangeImpl implements _RateChange {
+  const _$RateChangeImpl(
+      {this.rateZar = 0,
+      @NullableTimestampConverter() this.effectiveFrom,
+      this.noticeId});
+
+  factory _$RateChangeImpl.fromJson(Map<String, dynamic> json) =>
+      _$$RateChangeImplFromJson(json);
+
+  @override
+  @JsonKey()
+  final int rateZar;
+  @override
+  @NullableTimestampConverter()
+  final DateTime? effectiveFrom;
+  @override
+  final String? noticeId;
+
+  @override
+  String toString() {
+    return 'RateChange(rateZar: $rateZar, effectiveFrom: $effectiveFrom, noticeId: $noticeId)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$RateChangeImpl &&
+            (identical(other.rateZar, rateZar) || other.rateZar == rateZar) &&
+            (identical(other.effectiveFrom, effectiveFrom) ||
+                other.effectiveFrom == effectiveFrom) &&
+            (identical(other.noticeId, noticeId) ||
+                other.noticeId == noticeId));
+  }
+
+  @JsonKey(ignore: true)
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, rateZar, effectiveFrom, noticeId);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$RateChangeImplCopyWith<_$RateChangeImpl> get copyWith =>
+      __$$RateChangeImplCopyWithImpl<_$RateChangeImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$RateChangeImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _RateChange implements RateChange {
+  const factory _RateChange(
+      {final int rateZar,
+      @NullableTimestampConverter() final DateTime? effectiveFrom,
+      final String? noticeId}) = _$RateChangeImpl;
+
+  factory _RateChange.fromJson(Map<String, dynamic> json) =
+      _$RateChangeImpl.fromJson;
+
+  @override
+  int get rateZar;
+  @override
+  @NullableTimestampConverter()
+  DateTime? get effectiveFrom;
+  @override
+  String? get noticeId;
+  @override
+  @JsonKey(ignore: true)
+  _$$RateChangeImplCopyWith<_$RateChangeImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }

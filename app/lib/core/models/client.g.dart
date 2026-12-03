@@ -16,6 +16,10 @@ _$ClientImpl _$$ClientImplFromJson(Map<String, dynamic> json) => _$ClientImpl(
       address: json['address'] == null
           ? const Address()
           : Address.fromJson(json['address'] as Map<String, dynamic>),
+      addresses: (json['addresses'] as List<dynamic>?)
+              ?.map((e) => SavedAddress.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
       type: $enumDecodeNullable(_$ClientTypeEnumMap, json['type']) ??
           ClientType.personal,
       stripeCustomerId: json['stripeCustomerId'] as String?,
@@ -47,6 +51,7 @@ Map<String, dynamic> _$$ClientImplToJson(_$ClientImpl instance) =>
       'email': instance.email,
       'phone': instance.phone,
       'address': instance.address.toJson(),
+      'addresses': instance.addresses.map((e) => e.toJson()).toList(),
       'type': _$ClientTypeEnumMap[instance.type]!,
       'stripeCustomerId': instance.stripeCustomerId,
       'subscriptionId': instance.subscriptionId,

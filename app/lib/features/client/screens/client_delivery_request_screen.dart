@@ -12,11 +12,14 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/responsive.dart';
+import '../../../core/utils/currency.dart';
+import '../../../core/utils/storage_until.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/step_indicator.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/widgets/mobile_page.dart';
 import '../providers/client_providers.dart';
+import '../widgets/address_picker.dart';
 
 /// 4-step delivery request: Items → Date → Address → Confirm.
 /// Design: client_designs/request_delivery_step_1/screen.png.
@@ -397,22 +400,30 @@ class _DateStep extends ConsumerWidget {
             ),
             onPressed: () async {
               final now = DateTime.now();
+              final last = lastReturnDay(now);
               final picked = await showDatePicker(
                 context: context,
                 initialDate:
                     draft.date ?? now.add(const Duration(days: 1)),
                 firstDate: now.add(const Duration(days: 1)),
-                lastDate: now.add(const Duration(days: 30)),
+                lastDate: DateTime(last.year, last.month, last.day),
               );
               if (picked != null) notifier.setSchedule(date: picked);
             },
             icon: const Icon(Icons.calendar_today_outlined, size: 18),
             label: Text(
               draft.date == null
-                  ? 'Pick a delivery date (tomorrow – 30 days out)'
+                  ? 'Pick a date, up to 3 months ahead'
                   : DateFormat('EEEE, d MMMM y').format(draft.date!),
             ),
           ),
+          if (draft.date != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            _StillToPay(
+              units: ref.watch(selectedReturnUnitsProvider),
+              date: draft.date!,
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Text('Time window', style: tt.labelLarge),
           const SizedBox(height: AppSpacing.sm),
@@ -478,67 +489,113 @@ class _DateStep extends ConsumerWidget {
   }
 }
 
+/// "Nothing more", or "R585 (3 payments)" — what the chosen items still
+/// cost before they come back.
+String _stillToPayLabel(ReturnEstimate estimate) {
+  if (estimate.isEmpty) return 'Nothing more';
+  final count = estimate.payments.length;
+  return '${formatZar(estimate.totalZar)} '
+      '($count payment${count == 1 ? '' : 's'})';
+}
+
+/// The storage the chosen items still renew for before the return day:
+/// each payment, the total, and how to skip the last one.
+class _StillToPay extends StatelessWidget {
+  const _StillToPay({required this.units, required this.date});
+
+  final List<StorageUnit> units;
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final estimate = storageBeforeReturn(units, date);
+    final day = DateFormat('d MMM');
+    final secondary = tt.bodySmall?.copyWith(color: AppColors.textSecondary);
+    final avoidable =
+        estimate.avoidable(DateTime.now().add(const Duration(days: 1)));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: AppRadius.sm,
+      ),
+      child: estimate.isEmpty
+          ? Row(
+              children: [
+                const Icon(Icons.check_circle_outline,
+                    size: 18, color: AppColors.statusSuccess),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                      'Nothing more to pay for these items before then.',
+                      style: tt.bodySmall),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Still to pay before they come back',
+                    style: tt.labelLarge),
+                const SizedBox(height: AppSpacing.xs),
+                for (final payment in estimate.payments)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${day.format(payment.day)} · ${payment.items} '
+                            'item${payment.items == 1 ? '' : 's'}',
+                            style: tt.bodySmall,
+                          ),
+                        ),
+                        Text(formatZar(payment.amountZar),
+                            style: tt.bodySmall),
+                      ],
+                    ),
+                  ),
+                const Divider(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(child: Text('Total', style: tt.labelLarge)),
+                    Text(formatZar(estimate.totalZar), style: tt.labelLarge),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text('Each item is billed monthly until it comes back.',
+                    style: secondary),
+                if (avoidable != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Choose ${day.format(avoidable.day.subtract(const Duration(days: 1)))} '
+                    'or earlier to skip the ${day.format(avoidable.day)} '
+                    'payment.',
+                    style: secondary,
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
 // ---------------------------------------------------------- step 3: address
 
-class _AddressStep extends ConsumerStatefulWidget {
+class _AddressStep extends ConsumerWidget {
   const _AddressStep({required this.onBack, required this.onNext});
 
   final VoidCallback onBack;
   final VoidCallback onNext;
 
   @override
-  ConsumerState<_AddressStep> createState() => _AddressStepState();
-}
-
-class _AddressStepState extends ConsumerState<_AddressStep> {
-  late final _line1 = TextEditingController(
-      text: ref.read(deliveryRequestProvider).address.line1);
-  late final _line2 = TextEditingController(
-      text: ref.read(deliveryRequestProvider).address.line2 ?? '');
-  late final _city = TextEditingController(
-      text: ref.read(deliveryRequestProvider).address.city);
-  late final _postCode = TextEditingController(
-      text: ref.read(deliveryRequestProvider).address.postCode);
-
-  @override
-  void dispose() {
-    _line1.dispose();
-    _line2.dispose();
-    _city.dispose();
-    _postCode.dispose();
-    super.dispose();
-  }
-
-  void _continue() {
-    final notifier = ref.read(deliveryRequestProvider.notifier);
-    final draft = ref.read(deliveryRequestProvider);
-    if (!draft.useSavedAddress) {
-      notifier.setAddress(Address(
-        line1: _line1.text.trim(),
-        line2: _line2.text.trim().isEmpty ? null : _line2.text.trim(),
-        city: _city.text.trim(),
-        postCode: _postCode.text.trim(),
-      ));
-    }
-    widget.onNext();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(deliveryRequestProvider);
-    final client = ref.watch(currentClientProvider).valueOrNull;
     final serviceArea = ref.watch(businessSettingsProvider).serviceArea;
     final tt = Theme.of(context).textTheme;
-    final saved = client?.address ?? const Address();
-    final savedLabel = [
-      saved.line1,
-      saved.city,
-      saved.postCode,
-    ].where((part) => part.isNotEmpty).join(', ');
-
-    final customValid = _line1.text.trim().isNotEmpty &&
-        _city.text.trim().isNotEmpty &&
-        _postCode.text.trim().isNotEmpty;
 
     return Container(
       padding: EdgeInsets.all(context.cardPadding),
@@ -550,76 +607,25 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Confirm delivery address', style: tt.headlineSmall),
-          const SizedBox(height: AppSpacing.xs),
-          Text('We deliver within $serviceArea.',
-              style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: AppSpacing.md),
-          RadioGroup<bool>(
-            groupValue: draft.useSavedAddress,
-            onChanged: (value) => ref
-                .read(deliveryRequestProvider.notifier)
-                .setUseSavedAddress(value ?? true),
-            child: Column(
-              children: [
-                RadioListTile<bool>(
-                  value: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Use my saved address'),
-                  subtitle: Text(
-                      savedLabel.isEmpty ? 'No saved address yet' : savedLabel),
-                ),
-                RadioListTile<bool>(
-                  value: false,
-                  contentPadding: EdgeInsets.zero,
-                  title:
-                      const Text('Use a different address for this delivery'),
-                ),
-              ],
-            ),
-          ),
-          if (!draft.useSavedAddress) ...[
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: _line1,
-              decoration:
-                  const InputDecoration(hintText: 'Address line 1'),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: AppSpacing.sm + 4),
-            TextField(
-              controller: _line2,
-              decoration: const InputDecoration(
-                  hintText: 'Address line 2 (optional)'),
-            ),
-            const SizedBox(height: AppSpacing.sm + 4),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _city,
-                    decoration: const InputDecoration(hintText: 'City'),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm + 4),
-                SizedBox(
-                  width: 140,
-                  child: TextField(
-                    controller: _postCode,
-                    decoration:
-                        const InputDecoration(hintText: 'Postcode'),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
+          Text('Where to?', style: tt.headlineSmall),
+          if (serviceArea.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text('We deliver in $serviceArea.',
+                style:
+                    tt.bodyMedium?.copyWith(color: AppColors.textSecondary)),
           ],
+          const SizedBox(height: AppSpacing.md),
+          AddressPicker(
+            initial: draft.address,
+            onChanged: (choice) => ref
+                .read(deliveryRequestProvider.notifier)
+                .setAddress(choice.address, save: choice.toSave),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
               TextButton.icon(
-                onPressed: widget.onBack,
+                onPressed: onBack,
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Back'),
               ),
@@ -630,10 +636,7 @@ class _AddressStepState extends ConsumerState<_AddressStep> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg),
                 ),
-                onPressed: (draft.useSavedAddress && savedLabel.isNotEmpty) ||
-                        (!draft.useSavedAddress && customValid)
-                    ? _continue
-                    : null,
+                onPressed: draft.address.isComplete ? onNext : null,
                 icon: const Icon(Icons.arrow_forward, size: 18),
                 label: const Text('Review request'),
               ),
@@ -663,21 +666,13 @@ class _ConfirmStep extends ConsumerWidget {
     final draft = ref.watch(deliveryRequestProvider);
     final units = ref.watch(myUnitsProvider).valueOrNull ??
         const <StorageUnit>[];
-    final client = ref.watch(currentClientProvider).valueOrNull;
     final settings = ref.watch(businessSettingsProvider);
     final tt = Theme.of(context).textTheme;
 
     final selected = units
         .where((unit) => draft.selectedUnitIds.contains(unit.id))
         .toList();
-    final address =
-        draft.useSavedAddress ? (client?.address ?? const Address()) : draft.address;
-    final addressLabel = [
-      address.line1,
-      if (address.line2 != null) address.line2!,
-      address.city,
-      address.postCode,
-    ].where((part) => part.isNotEmpty).join(', ');
+    final addressLabel = draft.address.oneLine;
 
     Widget row(String label, String value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -723,6 +718,9 @@ class _ConfirmStep extends ConsumerWidget {
           row('Address', addressLabel.isEmpty ? '—' : addressLabel),
           if (draft.instructions.isNotEmpty)
             row('Instructions', draft.instructions),
+          if (draft.date != null)
+            row('Still to pay', _stillToPayLabel(
+                storageBeforeReturn(selected, draft.date!))),
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.all(AppSpacing.sm + 4),

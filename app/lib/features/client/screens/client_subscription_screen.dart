@@ -24,6 +24,7 @@ import '../../billing/utils/invoice_status.dart';
 import '../../billing/widgets/invoice_documents.dart';
 import '../../billing/widgets/invoice_table.dart';
 import '../../billing/widgets/pay_online.dart';
+import '../../billing/widgets/price_notice_card.dart';
 import '../providers/client_providers.dart';
 import '../widgets/client_shell.dart';
 import '../widgets/latest_order_card.dart';
@@ -103,6 +104,9 @@ class ClientSubscriptionScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.lg),
         ],
       ];
+      // A price change they've been given notice of.
+      final notices = PriceNoticeCard(
+          notices: ref.watch(myPriceNoticesProvider).valueOrNull ?? const []);
       // The order a client most often comes here about.
       final latest = ref.watch(myJobsProvider).valueOrNull?.isNotEmpty == true
           ? const [LatestOrderCard(), SizedBox(height: AppSpacing.lg)]
@@ -122,6 +126,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               termCard,
               const SizedBox(height: AppSpacing.lg),
+              notices,
               ...latest,
               ...invoices,
               ...priceList,
@@ -155,6 +160,7 @@ class ClientSubscriptionScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
+            notices,
             ...latest,
             ...invoices,
             ...priceList,

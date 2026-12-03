@@ -25,6 +25,11 @@
  *   inviteDriver / resendInvite  admin callables: driver login + setup link
  *   onMailCreated                sends each `mail` doc over SMTP (off
  *                                until SMTP is set up — see below)
+ *   announcePriceChange          admin callable: preview, or send, notices
+ *                                of the new price list to clients with
+ *                                items stored at older rates
+ *   onPriceNoticeCreated         files the notice PDF, tells the client and
+ *                                emails it
  *   bookPickup                   client callable: quote → pickup (+ supply
  *                                drop-off) awaiting confirmation
  *   requestDelivery              client callable: stored units → delivery
@@ -82,6 +87,7 @@ const { createPayments } = require("./src/payments");
 const { createAmend } = require("./src/amend");
 const { createContract } = require("./src/contract");
 const { createFiling } = require("./src/filing");
+const { createRepricing } = require("./src/repricing");
 const { pushMessage } = require("./src/push");
 // const mailer = require("./src/mailer");
 
@@ -94,6 +100,7 @@ const store = createStore(db);
 const invites = createInvites(db, getAuth());
 const booking = createBooking(db);
 const delivery = createDelivery(db);
+const repricing = createRepricing(db);
 const orders = createOrders(db);
 const amend = createAmend(db);
 const contract = createContract(db, {
@@ -406,6 +413,16 @@ exports.weeklyUnlinkedQrSweep = onSchedule({
         }, null));
   }
 });
+
+// ------------------------------------------------- price changes
+
+exports.announcePriceChange = onCall({ timeoutSeconds: 300 }, (request) =>
+  repricing.announcePriceChange(request));
+
+exports.onPriceNoticeCreated = onDocumentCreated(
+    `${COL.priceNotices}/{noticeId}`, async (event) => {
+      await filing.filePriceNotice(event.params.noticeId, event.data.data());
+    });
 
 // -------------------------------------------------------------- invites
 

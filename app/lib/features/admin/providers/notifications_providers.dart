@@ -24,7 +24,8 @@ String categoryOf(AuditEvent event) => switch (event.action) {
       AuditAction.qrGenerated ||
       AuditAction.invoiceIssued ||
       AuditAction.invoicePaid ||
-      AuditAction.invoiceVoided =>
+      AuditAction.invoiceVoided ||
+      AuditAction.priceNoticeSent =>
         'system',
       _ => 'operational',
     };
@@ -58,6 +59,7 @@ String auditTitle(AuditEvent event) => switch (event.action) {
       AuditAction.vehicleRetired => 'Vehicle retired',
       AuditAction.contractSent => 'Contract sent to the client\'s phone',
       AuditAction.contractSigned => 'Contract signed by the client',
+      AuditAction.priceNoticeSent => 'Price notice sent to the client',
       _ => 'System event',
     };
 

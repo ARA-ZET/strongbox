@@ -21,6 +21,45 @@ class Address with _$Address {
       _$AddressFromJson(json);
 }
 
+/// One of a client's saved addresses: a name for it ("Home", "Work") and
+/// the address. Kept on the client record (`addresses`, at most
+/// [SavedAddressX.max]) and cleared when the account closes.
+@freezed
+class SavedAddress with _$SavedAddress {
+  const factory SavedAddress({
+    required String id,
+    @Default('') String label,
+    @Default(Address()) Address address,
+  }) = _SavedAddress;
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) =>
+      _$SavedAddressFromJson(json);
+}
+
+extension SavedAddressX on SavedAddress {
+  /// Most a client can save (firestore.rules).
+  static const max = 10;
+}
+
+extension AddressX on Address {
+  /// Street and suburb/city are needed to find it.
+  bool get isComplete => line1.trim().isNotEmpty && city.trim().isNotEmpty;
+
+  /// "12 Long St, Unit 4, Cape Town, 8001".
+  String get oneLine => [line1, line2 ?? '', city, postCode]
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join(', ');
+
+  /// The same place, ignoring spacing and case.
+  bool samePlace(Address other) {
+    String key(Address a) => [a.line1, a.line2 ?? '', a.city, a.postCode]
+        .map((part) => part.trim().toLowerCase())
+        .join('|');
+    return key(this) == key(other);
+  }
+}
+
 /// One line of packing supplies on a job: what, how many, and the
 /// once-off price each that was quoted (doc 03).
 @freezed

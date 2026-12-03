@@ -124,6 +124,19 @@ function nextPeriod(unit, now) {
 }
 
 /**
+ * The rate change (src/repricing.js) that applies to a period of [unit]
+ * starting [periodStart]: one noticed to start on or before that day.
+ * @return {{rateZar: number}|null}
+ */
+function rateChangeFor(unit, periodStart) {
+  const change = unit.rateChange;
+  if (!change || !(change.rateZar > 0)) return null;
+  const from = toDate(change.effectiveFrom);
+  if (!from || from.getTime() > periodStart.getTime()) return null;
+  return { rateZar: change.rateZar };
+}
+
+/**
  * The units to invoice now.
  *  - Already on a cycle: when the period billed has run out.
  *  - Never billed: the ones just signed for ([collectedIds], from the
@@ -263,20 +276,23 @@ function buildInvoice(client, units, rates, now, jobs = [], jobId) {
   const lines = [];
   let unpriced = 0;
   for (const unit of units) {
-    const rate = unit.monthlyRateZar > 0 ?
-      unit.monthlyRateZar :
+    const period = nextPeriod(unit, now);
+    const change = rateChangeFor(unit, period.start);
+    const rate = change ? change.rateZar :
+      unit.monthlyRateZar > 0 ? unit.monthlyRateZar :
       rates[unit.priceKey] || 0;
     if (!rate) {
       unpriced++;
       continue;
     }
-    const period = nextPeriod(unit, now);
     lines.push({
       unitId: unit.id,
       qrCodeId: unit.qrCodeId || "",
       label: unit.label || "",
       priceKey: unit.priceKey || null,
       rateZar: rate,
+      // The caller records the new rate on the unit and clears the change.
+      rateChanged: Boolean(change),
       billingStart: period.billingStart,
       periodStart: period.start,
       periodEnd: period.end,
@@ -352,6 +368,7 @@ module.exports = {
   sastDayStart,
   addMonths,
   nextPeriod,
+  rateChangeFor,
   dueUnits,
   ratesFrom,
   invoiceId,

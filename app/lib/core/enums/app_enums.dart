@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/status_tone.dart';
 
 /// All domain enums (doc 04). Never use raw strings where an enum exists.
 ///
@@ -77,6 +77,8 @@ enum AuditAction {
   jobCollected,
   jobCompleted,
   jobCancelled,
+  // Moved to another day — or rebooked after a failed visit.
+  jobRescheduled,
   clientSignOff,
   unitReceived,
   subscriptionCreated,
@@ -104,6 +106,9 @@ enum AuditAction {
   // The pickup contract: sent to the client's phone; signed there.
   contractSent,
   contractSigned,
+  // A notice of new prices for items a client has stored
+  // (functions/src/repricing.js).
+  priceNoticeSent,
 }
 
 enum PaymentStatus { paid, open, voided, uncollectible }
@@ -204,7 +209,15 @@ extension UserRoleX on UserRole {
 }
 
 extension StorageStatusX on StorageStatus {
-  String get label => _title(name);
+  /// A unit's status in words. For a unit, prefer `unit.statusLabel`, which
+  /// also tells an item going out for delivery from one coming in.
+  String get label => switch (this) {
+        // Booked to come back, but still on the shelf until the day: never
+        // "on its way" — the return can be weeks ahead.
+        StorageStatus.pendingDelivery => 'Delivery booked',
+        StorageStatus.pendingPickup => 'Awaiting pickup',
+        _ => _title(name),
+      };
 
   /// Whether a unit in this status is charged for. Billing runs from
   /// collection until it is back with the client: anything we are holding
@@ -223,31 +236,9 @@ extension StorageStatusX on StorageStatus {
   /// their orders.
   bool get isInMyStorage => isBillable;
 
-  Color get chipBgColour => switch (this) {
-        StorageStatus.inStorage ||
-        StorageStatus.delivered =>
-          AppColors.statusSuccessBg,
-        StorageStatus.inTransit ||
-        StorageStatus.pendingDelivery =>
-          AppColors.statusWarningBg,
-        StorageStatus.pendingPickup => AppColors.statusPendingBg,
-        StorageStatus.cancelled ||
-        StorageStatus.archived =>
-          AppColors.statusErrorBg,
-      };
-
-  Color get chipTextColour => switch (this) {
-        StorageStatus.inStorage ||
-        StorageStatus.delivered =>
-          AppColors.statusSuccess,
-        StorageStatus.inTransit ||
-        StorageStatus.pendingDelivery =>
-          AppColors.statusWarning,
-        StorageStatus.pendingPickup => AppColors.statusPending,
-        StorageStatus.cancelled ||
-        StorageStatus.archived =>
-          AppColors.statusError,
-      };
+  /// Chip colours — the shared status tones (see [StatusTone]).
+  Color get chipBgColour => StatusTone.of(name).colours.$1;
+  Color get chipTextColour => StatusTone.of(name).colours.$2;
 
   /// Whether [next] is a permitted transition from this status (doc 04).
   bool canTransitionTo(StorageStatus next) {
@@ -257,8 +248,12 @@ extension StorageStatusX on StorageStatus {
     }
     return switch (this) {
       StorageStatus.pendingPickup => next == StorageStatus.inTransit,
-      StorageStatus.inTransit =>
-        next == StorageStatus.inStorage || next == StorageStatus.delivered,
+      // In: received at the facility. Out: delivered — or back on the
+      // shelf after a delivery that didn't happen (checkBackIn), in storage
+      // or still booked for its rebooked delivery.
+      StorageStatus.inTransit => next == StorageStatus.inStorage ||
+          next == StorageStatus.delivered ||
+          next == StorageStatus.pendingDelivery,
       StorageStatus.inStorage => next == StorageStatus.pendingDelivery,
       StorageStatus.pendingDelivery => next == StorageStatus.inTransit,
       _ => false,
@@ -269,6 +264,10 @@ extension StorageStatusX on StorageStatus {
 extension JobStatusX on JobStatus {
   String get label => switch (this) {
         JobStatus.pendingConfirmation => 'Awaiting confirmation',
+        // Confirmed either way — what ops need to know is whether a driver
+        // has it (the dashboard's "Confirmed — needs a driver").
+        JobStatus.scheduled => 'Needs a driver',
+        JobStatus.assigned => 'Driver assigned',
         JobStatus.collected => 'Collected',
         _ => _title(name),
       };
@@ -280,23 +279,9 @@ extension JobStatusX on JobStatus {
   bool get isDispatchable =>
       this == JobStatus.scheduled || this == JobStatus.assigned;
 
-  Color get chipBgColour => switch (this) {
-        JobStatus.completed => AppColors.statusSuccessBg,
-        JobStatus.inProgress || JobStatus.collected => AppColors.statusWarningBg,
-        JobStatus.pendingConfirmation => AppColors.statusPastDueBg,
-        JobStatus.scheduled ||
-        JobStatus.assigned =>
-          AppColors.statusPendingBg,
-        JobStatus.cancelled => AppColors.statusErrorBg,
-      };
-
-  Color get chipTextColour => switch (this) {
-        JobStatus.completed => AppColors.statusSuccess,
-        JobStatus.inProgress || JobStatus.collected => AppColors.statusWarning,
-        JobStatus.pendingConfirmation => AppColors.statusPastDue,
-        JobStatus.scheduled || JobStatus.assigned => AppColors.statusPending,
-        JobStatus.cancelled => AppColors.statusError,
-      };
+  /// Chip colours — the shared status tones (see [StatusTone]).
+  Color get chipBgColour => StatusTone.of(name).colours.$1;
+  Color get chipTextColour => StatusTone.of(name).colours.$2;
 }
 
 extension JobTypeX on JobType {
@@ -322,7 +307,9 @@ extension UnitTypeX on UnitType {
 }
 
 extension SubscriptionStatusX on SubscriptionStatus {
-  String get label => _title(name);
+  // "Overdue", the word the client sees on the invoice itself.
+  String get label =>
+      this == SubscriptionStatus.pastDue ? 'Overdue' : _title(name);
 }
 
 /// The hours behind each window are an admin setting — show them with

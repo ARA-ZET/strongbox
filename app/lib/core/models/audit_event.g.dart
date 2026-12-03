@@ -59,6 +59,7 @@ const _$AuditActionEnumMap = {
   AuditAction.jobCollected: 'jobCollected',
   AuditAction.jobCompleted: 'jobCompleted',
   AuditAction.jobCancelled: 'jobCancelled',
+  AuditAction.jobRescheduled: 'jobRescheduled',
   AuditAction.clientSignOff: 'clientSignOff',
   AuditAction.unitReceived: 'unitReceived',
   AuditAction.subscriptionCreated: 'subscriptionCreated',
@@ -85,4 +86,5 @@ const _$AuditActionEnumMap = {
   AuditAction.accountRecordsPurged: 'accountRecordsPurged',
   AuditAction.contractSent: 'contractSent',
   AuditAction.contractSigned: 'contractSigned',
+  AuditAction.priceNoticeSent: 'priceNoticeSent',
 };

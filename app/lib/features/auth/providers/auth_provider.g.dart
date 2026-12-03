@@ -142,7 +142,7 @@ final viewAsProvider = NotifierProvider<ViewAs, String?>.internal(
 );
 
 typedef _$ViewAs = Notifier<String?>;
-String _$authNotifierHash() => r'2b753daf9fb1efe44df46887dd5969fb2ff0dc49';
+String _$authNotifierHash() => r'e979eb63d8a8006c417b57f3fbe40f23f4b77e2a';
 
 /// Auth actions. keepAlive: registration routes away mid-write, and
 /// auto-dispose would tear the notifier down before the user doc lands.

@@ -5,6 +5,7 @@ const {
   sastDayStart,
   addMonths,
   nextPeriod,
+  rateChangeFor,
   dueUnits,
   ratesFrom,
   buildInvoice,
@@ -144,6 +145,26 @@ test("a recorded rate wins over a later price change", () => {
       [unit("1", { priceKey: "small", monthlyRateZar: 180 })],
       { small: 250 }, NOW);
   assert.equal(invoice.amount, 180);
+});
+
+test("a noticed rate applies from the period starting on its day", () => {
+  const change = { rateZar: 220, effectiveFrom: day("2027-02-14"),
+    noticeId: "n1" };
+  const stored = (billedThrough) => unit("1", { monthlyRateZar: 195,
+    billingStart: day("2026-12-14"), billedThrough: day(billedThrough),
+    rateChange: change });
+  // The renewal before the notice day: still the old rate.
+  const january = buildInvoice(client, [stored("2027-01-14")], {},
+      new Date("2027-01-14T04:00:00Z"));
+  assert.equal(january.amount, 195);
+  assert.equal(january.lines[0].rateChanged, false);
+  // The renewal on it: the new rate, and the caller records it.
+  const february = buildInvoice(client, [stored("2027-02-14")], {},
+      new Date("2027-02-14T04:00:00Z"));
+  assert.equal(february.amount, 220);
+  assert.equal(february.lines[0].rateChanged, true);
+  assert.equal(rateChangeFor({ rateChange: { rateZar: 0 } }, NOW), null);
+  assert.equal(rateChangeFor({}, NOW), null);
 });
 
 test("units without a recorded rate fall back to the list; unsized ones are skipped", () => {

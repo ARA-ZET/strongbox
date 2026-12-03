@@ -12,12 +12,13 @@ import '../../../core/utils/currency.dart';
 
 final _day = DateFormat('EEE d MMM');
 
-/// "Pickup · 6 items", "Delivery · 1 item", "Supplies drop-off · 4 items".
+/// "Pickup · 6 items", "Delivery · 1 item", "Supply drop-off · 4 items".
 String orderTitle(Job job) {
   if (job.type == JobType.supplyDrop) {
-    return 'Supplies drop-off · ${_count(job.supplyItemCount, 'item')}';
+    return '${job.type.label} · ${_count(job.supplyItemCount, 'item')}';
   }
-  return '${job.type.label} · ${_count(job.storageUnitIds.length, 'item')}';
+  // Items marked not collected at the door aren't part of the order any more.
+  return '${job.type.label} · ${_count(job.expectedUnitIds.length, 'item')}';
 }
 
 /// Short status for the order's chip.
@@ -54,7 +55,7 @@ String orderNextStep(Job job) => switch (job.status) {
         : 'Your driver is getting ready.',
   JobStatus.collected =>
     'Collected — checking in at our facility '
-        '(${job.receivedUnitIds.length}/${job.storageUnitIds.length}).',
+        '(${job.receivedUnitIds.length}/${job.expectedUnitIds.length}).',
   JobStatus.completed =>
     job.recipientName?.isNotEmpty == true
         ? 'Signed for by ${job.recipientName}.'
@@ -179,7 +180,7 @@ List<OrderStep> orderSteps(Job job) {
           at: job.completedAt,
           note: status == JobStatus.collected
               ? '${job.receivedUnitIds.length} of '
-                    '${job.storageUnitIds.length} checked in'
+                    '${job.expectedUnitIds.length} checked in'
               : null,
         ),
       );
@@ -272,7 +273,7 @@ List<ClientTodo> clientTodos({
         detail:
             '${formatZarExact(invoice.amount)}'
             '${invoice.dueAt == null ? '' : ' · due ${_day.format(invoice.dueAt!)}'}'
-            ' · pay by EFT quoting the reference.',
+            ' · pay online or by EFT quoting the reference.',
         route: '/client/subscription',
         urgent: overdue,
       ),

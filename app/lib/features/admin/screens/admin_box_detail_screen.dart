@@ -716,7 +716,7 @@ class _DetailsCard extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          Center(child: StatusChip(status: box.status.name)),
+          Center(child: StatusChip(status: box.status.name, label: box.statusLabel)),
           const SizedBox(height: 8),
           const Divider(),
           row(

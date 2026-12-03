@@ -223,7 +223,7 @@ class _QuickScanDrawerState extends ConsumerState<QuickScanDrawer> {
                 ?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
-          StatusChip(status: unit.status.name),
+          StatusChip(status: unit.status.name, label: unit.statusLabel),
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () {

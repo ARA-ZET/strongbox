@@ -23,6 +23,9 @@ const COL = {
   mail: "mail",
   // Online payments confirmed by Paystack (src/payments.js).
   payments: "payments",
+  // Formal notices of a new storage rate for items already stored
+  // (src/repricing.js).
+  priceNotices: "priceNotices",
 };
 
 /** StorageStatus values that are charged for (StorageStatusX.isBillable). */
@@ -66,6 +69,9 @@ const NOTIFY = {
   invoiceOverdue: "invoiceOverdue",
   // To admins: a client paid online.
   paymentReceived: "paymentReceived",
+  // To the client: a notice that the rate for items they have stored is
+  // changing (src/repricing.js).
+  priceChange: "priceChange",
 };
 
 /** How loudly the app shows a notification (NotificationPriority). */
@@ -82,7 +88,15 @@ const AUDIT = {
   accountClosed: "accountClosed",
   accountRecordsPurged: "accountRecordsPurged",
   contractSigned: "contractSigned",
+  priceNoticeSent: "priceNoticeSent",
 };
+
+/**
+ * Days' notice a client gets before a higher storage rate applies to
+ * items already stored: it starts on each item's first renewal at least
+ * this many days after the notice. A lower rate starts at the next renewal.
+ */
+const PRICE_NOTICE_DAYS = 30;
 
 /** actorId on audit events written by these functions. */
 const SYSTEM_ACTOR = "system";
@@ -120,6 +134,7 @@ module.exports = {
   TIME_ZONE,
   SAST_OFFSET_MS,
   INVOICE_DUE_DAYS,
+  PRICE_NOTICE_DAYS,
   QR_UNLINKED_DAYS,
   APP_URL,
   ANDROID_CHANNEL,

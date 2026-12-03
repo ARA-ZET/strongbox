@@ -387,3 +387,14 @@ class AppTheme {
     );
   }
 }
+
+/// Changing weight on a theme style. google_fonts registers each Inter weight
+/// as its own font family (`Inter_regular`, `Inter_700`…), so
+/// `style.copyWith(fontWeight: FontWeight.w700)` keeps the regular face and
+/// the text does not get heavier. `style.weight(FontWeight.w700)` swaps in
+/// the matching face as well.
+extension TextStyleWeight on TextStyle {
+  TextStyle weight(FontWeight weight) =>
+      GoogleFonts.inter(textStyle: this, fontWeight: weight);
+}
+

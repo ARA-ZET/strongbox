@@ -296,6 +296,193 @@ abstract class _Address implements Address {
       throw _privateConstructorUsedError;
 }
 
+SavedAddress _$SavedAddressFromJson(Map<String, dynamic> json) {
+  return _SavedAddress.fromJson(json);
+}
+
+/// @nodoc
+mixin _$SavedAddress {
+  String get id => throw _privateConstructorUsedError;
+  String get label => throw _privateConstructorUsedError;
+  Address get address => throw _privateConstructorUsedError;
+
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+  @JsonKey(ignore: true)
+  $SavedAddressCopyWith<SavedAddress> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $SavedAddressCopyWith<$Res> {
+  factory $SavedAddressCopyWith(
+          SavedAddress value, $Res Function(SavedAddress) then) =
+      _$SavedAddressCopyWithImpl<$Res, SavedAddress>;
+  @useResult
+  $Res call({String id, String label, Address address});
+
+  $AddressCopyWith<$Res> get address;
+}
+
+/// @nodoc
+class _$SavedAddressCopyWithImpl<$Res, $Val extends SavedAddress>
+    implements $SavedAddressCopyWith<$Res> {
+  _$SavedAddressCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? label = null,
+    Object? address = null,
+  }) {
+    return _then(_value.copyWith(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      address: null == address
+          ? _value.address
+          : address // ignore: cast_nullable_to_non_nullable
+              as Address,
+    ) as $Val);
+  }
+
+  @override
+  @pragma('vm:prefer-inline')
+  $AddressCopyWith<$Res> get address {
+    return $AddressCopyWith<$Res>(_value.address, (value) {
+      return _then(_value.copyWith(address: value) as $Val);
+    });
+  }
+}
+
+/// @nodoc
+abstract class _$$SavedAddressImplCopyWith<$Res>
+    implements $SavedAddressCopyWith<$Res> {
+  factory _$$SavedAddressImplCopyWith(
+          _$SavedAddressImpl value, $Res Function(_$SavedAddressImpl) then) =
+      __$$SavedAddressImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String id, String label, Address address});
+
+  @override
+  $AddressCopyWith<$Res> get address;
+}
+
+/// @nodoc
+class __$$SavedAddressImplCopyWithImpl<$Res>
+    extends _$SavedAddressCopyWithImpl<$Res, _$SavedAddressImpl>
+    implements _$$SavedAddressImplCopyWith<$Res> {
+  __$$SavedAddressImplCopyWithImpl(
+      _$SavedAddressImpl _value, $Res Function(_$SavedAddressImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? label = null,
+    Object? address = null,
+  }) {
+    return _then(_$SavedAddressImpl(
+      id: null == id
+          ? _value.id
+          : id // ignore: cast_nullable_to_non_nullable
+              as String,
+      label: null == label
+          ? _value.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      address: null == address
+          ? _value.address
+          : address // ignore: cast_nullable_to_non_nullable
+              as Address,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$SavedAddressImpl implements _SavedAddress {
+  const _$SavedAddressImpl(
+      {required this.id, this.label = '', this.address = const Address()});
+
+  factory _$SavedAddressImpl.fromJson(Map<String, dynamic> json) =>
+      _$$SavedAddressImplFromJson(json);
+
+  @override
+  final String id;
+  @override
+  @JsonKey()
+  final String label;
+  @override
+  @JsonKey()
+  final Address address;
+
+  @override
+  String toString() {
+    return 'SavedAddress(id: $id, label: $label, address: $address)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$SavedAddressImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.address, address) || other.address == address));
+  }
+
+  @JsonKey(ignore: true)
+  @override
+  int get hashCode => Object.hash(runtimeType, id, label, address);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$SavedAddressImplCopyWith<_$SavedAddressImpl> get copyWith =>
+      __$$SavedAddressImplCopyWithImpl<_$SavedAddressImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$SavedAddressImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _SavedAddress implements SavedAddress {
+  const factory _SavedAddress(
+      {required final String id,
+      final String label,
+      final Address address}) = _$SavedAddressImpl;
+
+  factory _SavedAddress.fromJson(Map<String, dynamic> json) =
+      _$SavedAddressImpl.fromJson;
+
+  @override
+  String get id;
+  @override
+  String get label;
+  @override
+  Address get address;
+  @override
+  @JsonKey(ignore: true)
+  _$$SavedAddressImplCopyWith<_$SavedAddressImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 SupplyLine _$SupplyLineFromJson(Map<String, dynamic> json) {
   return _SupplyLine.fromJson(json);
 }

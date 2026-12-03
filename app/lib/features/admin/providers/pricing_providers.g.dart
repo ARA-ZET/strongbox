@@ -23,13 +23,35 @@ final savedPriceIdsProvider = AutoDisposeProvider<Set<String>>.internal(
 );
 
 typedef SavedPriceIdsRef = AutoDisposeProviderRef<Set<String>>;
-String _$pricingEditorHash() => r'624aeba2387d6e00c379ee50c0f1b5031763192d';
+String _$storedPricePreviewHash() =>
+    r'ac5e551e05ca85b5ea13da502196811ff2bdc493';
+
+/// Items already in storage on older prices than the list's: what a price
+/// notice would change. Asked again whenever the list is saved.
+///
+/// Copied from [storedPricePreview].
+@ProviderFor(storedPricePreview)
+final storedPricePreviewProvider =
+    AutoDisposeFutureProvider<PriceNoticeSummary>.internal(
+  storedPricePreview,
+  name: r'storedPricePreviewProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$storedPricePreviewHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef StoredPricePreviewRef
+    = AutoDisposeFutureProviderRef<PriceNoticeSummary>;
+String _$pricingEditorHash() => r'b67a8bc7a90aa537428d924fc4164fab964febff';
 
 /// Edits to the shared price list. Each call saves straight to Firestore —
 /// there is no draft to lose — so the app updates at once and the website
 /// within about five minutes. The change is applied to the latest stored
-/// list inside a transaction, then validated; a problem throws
-/// [StateError] with the reason and nothing is written.
+/// list inside a transaction, every sized box and item is repriced from the
+/// per-m³ rate ([PriceCatalog.repriced]), then it is validated; a problem
+/// throws [StateError] with the reason and nothing is written.
 ///
 /// Copied from [PricingEditor].
 @ProviderFor(PricingEditor)

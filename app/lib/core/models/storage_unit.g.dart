@@ -40,6 +40,13 @@ _$StorageUnitImpl _$$StorageUnitImplFromJson(Map<String, dynamic> json) =>
       volumeM3: (json['volumeM3'] as num?)?.toDouble(),
       receivedAt:
           const NullableTimestampConverter().fromJson(json['receivedAt']),
+      billingStart:
+          const NullableTimestampConverter().fromJson(json['billingStart']),
+      billedThrough:
+          const NullableTimestampConverter().fromJson(json['billedThrough']),
+      rateChange: json['rateChange'] == null
+          ? null
+          : RateChange.fromJson(json['rateChange'] as Map<String, dynamic>),
       isDeleted: json['isDeleted'] as bool? ?? false,
       deletedAt: const NullableTimestampConverter().fromJson(json['deletedAt']),
       createdAt: const NullableTimestampConverter().fromJson(json['createdAt']),
@@ -71,6 +78,11 @@ Map<String, dynamic> _$$StorageUnitImplToJson(_$StorageUnitImpl instance) =>
       'volumeM3': instance.volumeM3,
       'receivedAt':
           const NullableTimestampConverter().toJson(instance.receivedAt),
+      'billingStart':
+          const NullableTimestampConverter().toJson(instance.billingStart),
+      'billedThrough':
+          const NullableTimestampConverter().toJson(instance.billedThrough),
+      'rateChange': instance.rateChange?.toJson(),
       'isDeleted': instance.isDeleted,
       'deletedAt':
           const NullableTimestampConverter().toJson(instance.deletedAt),
@@ -99,3 +111,19 @@ const _$UnitConditionEnumMap = {
   UnitCondition.good: 'good',
   UnitCondition.damaged: 'damaged',
 };
+
+_$RateChangeImpl _$$RateChangeImplFromJson(Map<String, dynamic> json) =>
+    _$RateChangeImpl(
+      rateZar: (json['rateZar'] as num?)?.toInt() ?? 0,
+      effectiveFrom:
+          const NullableTimestampConverter().fromJson(json['effectiveFrom']),
+      noticeId: json['noticeId'] as String?,
+    );
+
+Map<String, dynamic> _$$RateChangeImplToJson(_$RateChangeImpl instance) =>
+    <String, dynamic>{
+      'rateZar': instance.rateZar,
+      'effectiveFrom':
+          const NullableTimestampConverter().toJson(instance.effectiveFrom),
+      'noticeId': instance.noticeId,
+    };

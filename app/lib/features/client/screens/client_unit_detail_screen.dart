@@ -14,6 +14,7 @@ import '../../../core/enums/app_enums.dart';
 import '../../../core/models/photo.dart';
 import '../../../core/models/storage_unit.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadow.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -140,7 +141,7 @@ class _UnitDetailBody extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             _LocationBar(unit: unit, canRequest: _canRequestBack),
             const SizedBox(height: AppSpacing.lg),
-            _JourneyCard(status: unit.status),
+            _JourneyCard(unit: unit),
             if (unit.type == UnitType.open) ...[
               const SizedBox(height: AppSpacing.lg),
               _ItemsInside(unitId: unit.id),
@@ -177,7 +178,7 @@ class _UnitDetailBody extends ConsumerWidget {
                           style: tt.titleSmall
                               ?.copyWith(color: AppColors.textSecondary)),
                     StatusChip(
-                        status: unit.status.name, label: unit.status.label),
+                        status: unit.status.name, label: unit.statusLabel),
                   ],
                 ),
                 if (unit.jobId != null && unit.jobId != orderId)
@@ -775,23 +776,59 @@ class _LocationBar extends ConsumerWidget {
 // ------------------------------------------------------------ journey card
 
 class _JourneyCard extends StatelessWidget {
-  const _JourneyCard({required this.status});
+  const _JourneyCard({required this.unit});
 
-  final StorageStatus status;
+  final StorageUnit unit;
 
   static const _steps = [
-    (StorageStatus.pendingPickup, 'Pickup'),
-    (StorageStatus.inTransit, 'In transit'),
-    (StorageStatus.inStorage, 'In storage'),
-    (StorageStatus.pendingDelivery, 'On its way back'),
-    (StorageStatus.delivered, 'Delivered'),
+    'Pickup',
+    'On its way in',
+    'In storage',
+    'Out for delivery',
+    'Delivered',
   ];
+
+  /// The step [unit] is at, or null when it is off the journey (cancelled
+  /// before collection, or archived).
+  static int? stepOf(StorageUnit unit) => switch (unit.status) {
+        StorageStatus.pendingPickup => 0,
+        StorageStatus.inTransit => unit.isOutForDelivery ? 3 : 1,
+        // A booked return stays on the shelf until the delivery day.
+        StorageStatus.inStorage || StorageStatus.pendingDelivery => 2,
+        StorageStatus.delivered => 4,
+        StorageStatus.cancelled || StorageStatus.archived => null,
+      };
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    var current = _steps.indexWhere((step) => step.$1 == status);
-    if (current < 0) current = 2; // cancelled/archived → show storage stage
+    final at = stepOf(unit);
+    if (at == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.md,
+          boxShadow: AppShadow.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Journey', style: tt.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              unit.status == StorageStatus.cancelled
+                  ? "This item was cancelled before we collected it. It isn't "
+                      "stored and you aren't charged for it."
+                  : 'This item is archived. It is no longer with us.',
+              style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
+    }
+    final current = at;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -824,14 +861,32 @@ class _JourneyCard extends StatelessWidget {
                               gapAtEnd: true,
                             ),
                           ),
+                          // Done: deep blue + tick. Now: solid accent
+                          // with a halo. Later: outlined grey.
                           Container(
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: index <= current
+                              color: index < current
                                   ? AppColors.accentDeep
-                                  : AppColors.surfaceContainer,
+                                  : index == current
+                                  ? AppColors.accent
+                                  : AppColors.surface,
                               shape: BoxShape.circle,
+                              border: index > current
+                                  ? Border.all(
+                                      color: AppColors.border,
+                                      width: 2,
+                                    )
+                                  : null,
+                              boxShadow: index == current
+                                  ? const [
+                                      BoxShadow(
+                                        color: AppColors.skyTint,
+                                        spreadRadius: 4,
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Icon(
                               index < current
@@ -854,17 +909,24 @@ class _JourneyCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm - 2),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
-                        step.$2,
+                        step,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        style: tt.bodySmall?.copyWith(
-                          fontWeight: index == current
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: index <= current
+                        style: tt.bodySmall
+                            ?.weight(
+                              index == current
+                                  ? FontWeight.w700
+                                  : index < current
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
+                            )
+                            .copyWith(
+                          color: index == current
                               ? AppColors.textPrimary
+                              : index < current
+                              ? AppColors.textSecondary
                               : AppColors.textHint,
                         ),
                       ),
@@ -1075,7 +1137,7 @@ class _VaultSpecCard extends ConsumerWidget {
                 children: [
                   label('Status'),
                   const SizedBox(height: AppSpacing.xs),
-                  StatusChip(status: unit.status.name),
+                  StatusChip(status: unit.status.name, label: unit.statusLabel),
                 ],
               ),
             ],

@@ -7,7 +7,7 @@ abstract final class ContractTerms {
   static const title = 'Storage contract';
 
   /// The date these terms took effect; recorded on every signed contract.
-  static const version = '2026-12-01';
+  static const version = '2026-12-02';
   static const termsUrl = 'https://strongbox.co.za/terms';
 
   /// What the client's signature means.
@@ -15,7 +15,7 @@ abstract final class ContractTerms {
 
   /// (heading, body) for each key term.
   static const terms = <(String, String)>[
-    ('Charges', 'Storage is billed monthly in advance for each box and item listed, from the day it is collected, at the price shown. Once-off charges (transport, supplies, packing help) are on the first invoice. There is no minimum term: cancel any time and we deliver everything back.'),
+    ('Charges', 'Storage is billed monthly in advance for each box and item listed, from the day it is collected, at the price shown. Once-off charges (transport, supplies, packing help) are on the first invoice. We may change a price with written notice: a higher price starts at the item\'s first payment at least 30 days after the notice, a lower one at its next payment. There is no minimum term: cancel any time and we deliver everything back.'),
     ('What we don\'t store', 'No perishable food, live animals or plants, firearms or ammunition, explosives, flammable or corrosive substances, illegal items, or anything that smells or attracts pests. Cash, jewellery and irreplaceable documents are held entirely at your own risk.'),
     ('Insurance', 'We are not an insurer. Items are stored at your risk; please make sure your household contents policy covers them in storage.'),
     ('Condition and claims', 'Every item is photographed at collection; those photos record the condition we received it in. Claims must be raised within seven days of delivery.'),

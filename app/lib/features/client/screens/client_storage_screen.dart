@@ -40,7 +40,7 @@ class ClientStorageScreen extends ConsumerWidget {
     ('all', 'All'),
     ('inTransit', 'In transit'),
     ('inStorage', 'In storage'),
-    ('pendingDelivery', 'On its way back'),
+    ('pendingDelivery', 'Delivery booked'),
   ];
 
   @override
@@ -358,7 +358,7 @@ class _UnitRow extends ConsumerWidget {
                     maxLines: 1,
                   ),
                   const SizedBox(height: 6),
-                  StatusChip(status: unit.status.name, label: unit.status.label),
+                  StatusChip(status: unit.status.name, label: unit.statusLabel),
                 ],
               ),
             ),
@@ -423,7 +423,7 @@ class _ClientUnitCard extends ConsumerWidget {
                   top: compact ? AppSpacing.sm : AppSpacing.sm + 4,
                   left: compact ? AppSpacing.sm : AppSpacing.sm + 4,
                   child: _overlayChip(
-                    unit.status.label.toUpperCase(),
+                    unit.statusLabel.toUpperCase(),
                     unit.status.chipBgColour,
                     unit.status.chipTextColour,
                     dotted: true,
