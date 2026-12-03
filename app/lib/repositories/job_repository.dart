@@ -1,6 +1,7 @@
 // ignore_for_file: use_null_aware_elements
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/constants/app_constants.dart';
 import '../core/constants/firestore_collections.dart';
 import '../core/enums/app_enums.dart';
 import '../core/errors/app_exception.dart';
@@ -54,6 +55,25 @@ abstract class JobRepository {
       {required String actorId, String? driverName, String? fleetVehicleId});
   Future<void> cancel(Job job, {required String actorId, String? reason});
 
+  /// Moves a confirmed job to [date] / [window]. Before the driver starts
+  /// it is a plain date change. Once under way — a failed visit: nobody
+  /// home, no access, wrong address — it is rebooked: back to assigned (or
+  /// scheduled without a driver) with its check-ins, scans and any contract
+  /// signatures cleared. Nothing is collected without a signature, so a
+  /// pickup's scanned items go back to awaiting pickup; a delivery's items
+  /// on the truck stay out for delivery until checked back in at the
+  /// facility ([checkBackIn]). A supply drop-off must stay at least a day
+  /// before its pickup.
+  Future<void> reschedule(Job job,
+      {required DateTime date,
+      required TimeWindow window,
+      required String actorId,
+      String? reason});
+
+  /// An item that went out for delivery is back on the shelf: the delivery
+  /// was cancelled (→ in storage) or rebooked (→ delivery booked again).
+  Future<void> checkBackIn(String unitId, {required String actorId});
+
   Future<void> startJob(Job job, {required String actorId});
   Future<void> markDeparted(Job job, {required String actorId});
   Future<void> markArrived(Job job, {required String actorId});
@@ -99,6 +119,14 @@ abstract class JobRepository {
       String? driverSignatureUrl,
       String? driverSignerName});
   Future<void> addNote(String jobId, String note);
+}
+
+/// A Path A supply drop-off lands at least a calendar day before its
+/// pickup, so the client has time to pack.
+bool supplyDropFits({required DateTime drop, required DateTime pickup}) {
+  final dropDay = DateTime(drop.year, drop.month, drop.day);
+  final pickupDay = DateTime(pickup.year, pickup.month, pickup.day);
+  return dropDay.isBefore(pickupDay);
 }
 
 class FirestoreJobRepository
@@ -229,6 +257,10 @@ class FirestoreJobRepository
             throw const AppException(
                 code: 'failed-precondition',
                 message: 'This booking was already confirmed or closed.');
+          }
+          if (scheduledDate != null) {
+            _checkSupplyOrder(
+                job, scheduledDate, await _linked(txn, job, _open));
           }
           final contact = driverId == null
               ? const <String, dynamic>{}
@@ -416,6 +448,156 @@ class FirestoreJobRepository
               metadata: {
                 if (reason != null) 'reason': reason,
                 if (drop != null) 'linkedJobId': drop.id,
+              },
+            ),
+          );
+        });
+      });
+
+  @override
+  Future<void> reschedule(Job job,
+          {required DateTime date,
+          required TimeWindow window,
+          required String actorId,
+          String? reason}) =>
+      guardRepo(() async {
+        await db.runTransaction((txn) async {
+          final snap = await txn.get(_jobs.doc(job.id));
+          if (!snap.exists) {
+            throw const AppException(
+                code: 'not-found', message: 'That job no longer exists.');
+          }
+          final fresh = Job.fromFirestore(snap);
+          switch (fresh.status) {
+            case JobStatus.pendingConfirmation:
+              throw const AppException(
+                  code: 'failed-precondition',
+                  message: 'Confirm this booking first — you can change its '
+                      'date as you confirm it.');
+            case JobStatus.collected || JobStatus.completed:
+              throw const AppException(
+                  code: 'failed-precondition',
+                  message: 'The client has already signed for this job — '
+                      "it can't be moved.");
+            case JobStatus.cancelled:
+              throw const AppException(
+                  code: 'failed-precondition',
+                  message: "This job was cancelled — it can't be moved.");
+            case JobStatus.scheduled ||
+                  JobStatus.assigned ||
+                  JobStatus.inProgress:
+              break;
+          }
+          _checkSupplyOrder(fresh, date, await _linked(txn, fresh, _open));
+          final rebook = fresh.status == JobStatus.inProgress;
+          final units = rebook && fresh.type == JobType.pickup
+              ? await _ownUnits(txn, fresh)
+              : const <DocumentSnapshot<Map<String, dynamic>>>[];
+
+          final gone = FieldValue.delete();
+          txn.update(_jobs.doc(job.id), {
+            'scheduledDate': Timestamp.fromDate(date),
+            'timeWindow': window.name,
+            if (rebook) ...{
+              'status': (fresh.driverId == null
+                      ? JobStatus.scheduled
+                      : JobStatus.assigned)
+                  .name,
+              // A fresh visit: check-ins, scans and the contract start over.
+              'departedAt': gone,
+              'arrivedAt': gone,
+              'contractSentAt': gone,
+              'clientSignatureUrl': gone,
+              'clientConfirmMethod': gone,
+              'clientSignedAt': gone,
+              'clientSignedOn': gone,
+              'recipientName': gone,
+              'driverSignatureUrl': gone,
+              'driverSignedAt': gone,
+              'driverSignerName': gone,
+              'scannedUnitIds': const <String>[],
+              'handedOverUnitIds': const <String>[],
+            },
+            'updatedAt': _now(),
+          });
+          // Nothing leaves the client without a signature: scanned boxes
+          // are still theirs, awaiting the next visit.
+          for (final unit in units) {
+            if (_statusOf(unit) == StorageStatus.inTransit) {
+              txn.update(unit.reference, {
+                'status': StorageStatus.pendingPickup.name,
+                'updatedAt': _now(),
+              });
+            }
+          }
+          txn.set(
+            auditDoc(),
+            auditEventData(
+              tenantId: job.tenantId,
+              actorId: actorId,
+              action: AuditAction.jobRescheduled,
+              entityType: 'job',
+              entityId: job.id,
+              metadata: {
+                'from': fresh.scheduledDate?.toIso8601String(),
+                'to': date.toIso8601String(),
+                'timeWindow': window.name,
+                if (rebook) 'rebooked': true,
+                if (reason != null && reason.isNotEmpty) 'reason': reason,
+              },
+            ),
+          );
+        });
+      });
+
+  @override
+  Future<void> checkBackIn(String unitId, {required String actorId}) =>
+      guardRepo(() async {
+        await db.runTransaction((txn) async {
+          final unitSnap = await txn.get(_unit(unitId));
+          if (_statusOf(unitSnap) != StorageStatus.inTransit) return; // done
+          final jobId = unitSnap.data()?['jobId'] as String?;
+          final jobData = jobId == null
+              ? null
+              : (await txn.get(_jobs.doc(jobId))).data();
+          final type = jobData?['type'];
+          final status = jobData?['status'];
+          if (type == JobType.pickup.name) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'Collected items are received from their pickup '
+                    'job.');
+          }
+          if (type == JobType.delivery.name &&
+              status == JobStatus.inProgress.name) {
+            throw const AppException(
+                code: 'failed-precondition',
+                message: 'This item is on a delivery that is under way.');
+          }
+          // Rebooked: it waits on the shelf for the next attempt.
+          final waiting = type == JobType.delivery.name &&
+              (status == JobStatus.scheduled.name ||
+                  status == JobStatus.assigned.name);
+          final to =
+              waiting ? StorageStatus.pendingDelivery : StorageStatus.inStorage;
+          txn.update(unitSnap.reference, {
+            'status': to.name,
+            if (!waiting) 'jobId': null,
+            'updatedAt': _now(),
+          });
+          txn.set(
+            auditDoc(),
+            auditEventData(
+              tenantId: unitSnap.data()?['tenantId'] as String? ??
+                  AppConstants.defaultTenantId,
+              actorId: actorId,
+              action: AuditAction.unitStatusChanged,
+              entityType: 'storageUnit',
+              entityId: unitId,
+              metadata: {
+                'toStatus': to.name,
+                'reason': 'backFromDelivery',
+                if (jobId != null) 'jobId': jobId,
               },
             ),
           );
@@ -776,7 +958,10 @@ class FirestoreJobRepository
 
   // --------------------------------------------------------- helpers
 
-  /// One job field update plus its audit event.
+  /// One update to a job under way (check-ins, handovers, sending the
+  /// contract) plus its audit event. Re-reads the job first: ops may have
+  /// cancelled or rebooked it since the driver's screen loaded, and the
+  /// driver should hear that — not a permission error from the rules.
   Future<void> _update(
     Job job,
     String actorId,
@@ -785,21 +970,31 @@ class FirestoreJobRepository
     String entityType = 'job',
     String? entityId,
   }) async {
-    final batch = db.batch()
-      ..update(_jobs.doc(job.id), {...fields, 'updatedAt': _now()})
-      ..set(
-        auditDoc(),
-        auditEventData(
-          tenantId: job.tenantId,
-          actorId: actorId,
-          actorRole: UserRole.driver,
-          action: action,
-          entityType: entityType,
-          entityId: entityId ?? job.id,
-          metadata: {'jobId': job.id},
-        ),
-      );
-    await batch.commit();
+    await db.runTransaction((txn) async {
+      final status = await _freshStatus(txn, job);
+      if (status != JobStatus.inProgress) {
+        throw AppException(
+            code: 'failed-precondition',
+            message: status == JobStatus.cancelled
+                ? 'This job was cancelled — check your job list.'
+                : 'This job is no longer in progress — check your job '
+                    'list.');
+      }
+      txn
+        ..update(_jobs.doc(job.id), {...fields, 'updatedAt': _now()})
+        ..set(
+          auditDoc(),
+          auditEventData(
+            tenantId: job.tenantId,
+            actorId: actorId,
+            actorRole: UserRole.driver,
+            action: action,
+            entityType: entityType,
+            entityId: entityId ?? job.id,
+            metadata: {'jobId': job.id},
+          ),
+        );
+    });
   }
 
   /// A scan that moves a unit to [to] (a permitted transition, or already
@@ -888,6 +1083,32 @@ class FirestoreJobRepository
   }
 
   static final _awaitingConfirmation = {JobStatus.pendingConfirmation.name};
+  static final _open = {
+    JobStatus.pendingConfirmation.name,
+    JobStatus.scheduled.name,
+    JobStatus.assigned.name,
+    JobStatus.inProgress.name,
+  };
+
+  /// Throws when moving [job] to [date] would put a Path A supply drop-off
+  /// on or after its pickup ([linked] is the other half, while open).
+  void _checkSupplyOrder(Job job, DateTime date,
+      DocumentSnapshot<Map<String, dynamic>>? linked) {
+    if (linked == null) return;
+    final other = Job.fromFirestore(linked).scheduledDate;
+    if (other == null) return;
+    final (drop, pickup) =
+        job.type == JobType.supplyDrop ? (date, other) : (other, date);
+    if (!supplyDropFits(drop: drop, pickup: pickup)) {
+      throw AppException(
+          code: 'failed-precondition',
+          message: job.type == JobType.supplyDrop
+              ? 'The supply drop-off must be at least a day before its '
+                  'pickup — move the pickup first.'
+              : 'The pickup must be at least a day after its supply '
+                  'drop-off — move the drop-off first.');
+    }
+  }
   static final _notStarted = {
     JobStatus.pendingConfirmation.name,
     JobStatus.scheduled.name,
@@ -927,8 +1148,13 @@ class FirestoreJobRepository
           ? StorageStatus.pendingDelivery.name
           : StorageStatus.pendingPickup.name;
       final held = status == waiting || status == StorageStatus.inTransit.name;
+      // A delivery's items already on the truck are physically still on
+      // it: they stay out for delivery until someone checks them back in
+      // at the facility (checkBackIn) — never "in storage" unseen.
+      final onTruck = job.type == JobType.delivery &&
+          status == StorageStatus.inTransit.name;
       txn.update(snap.reference, {
-        if (job.type == JobType.delivery && held)
+        if (job.type == JobType.delivery && held && !onTruck)
           'status': StorageStatus.inStorage.name,
         if (job.type == JobType.pickup && held)
           'status': (job.source == 'quote'

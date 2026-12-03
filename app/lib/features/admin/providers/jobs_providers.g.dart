@@ -92,6 +92,25 @@ final jobsToReceiveProvider = AutoDisposeProvider<List<Job>>.internal(
 );
 
 typedef JobsToReceiveRef = AutoDisposeProviderRef<List<Job>>;
+String _$unitsBackFromDeliveryHash() =>
+    r'3a26bfa43a7e30e49c92af8ad0c7e942b06ca3a5';
+
+/// [backFromDelivery] over the live units and jobs.
+///
+/// Copied from [unitsBackFromDelivery].
+@ProviderFor(unitsBackFromDelivery)
+final unitsBackFromDeliveryProvider =
+    AutoDisposeProvider<List<StorageUnit>>.internal(
+  unitsBackFromDelivery,
+  name: r'unitsBackFromDeliveryProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$unitsBackFromDeliveryHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef UnitsBackFromDeliveryRef = AutoDisposeProviderRef<List<StorageUnit>>;
 String _$filteredJobsHash() => r'e6053a158e893b7aa81b2763656f75f881a87a7a';
 
 /// Jobs after all filters (client-side).
@@ -139,7 +158,7 @@ final newJobDraftProvider =
 );
 
 typedef _$NewJobDraft = AutoDisposeNotifier<NewJobData>;
-String _$jobMutationsHash() => r'8695c94fe8675f2cb2db44bf59989b43f3d37ae2';
+String _$jobMutationsHash() => r'25a0ef87617028b4d097ccf38a6ba9328f4fb1da';
 
 /// Firestore writes for jobs.
 ///

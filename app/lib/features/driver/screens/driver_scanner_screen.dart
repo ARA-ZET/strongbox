@@ -307,7 +307,7 @@ class _DriverScannerScreenState extends ConsumerState<DriverScannerScreen> {
                 Text(
                   [
                     if (unit.sizeLabel.isNotEmpty) unit.sizeLabel,
-                    unit.status.label,
+                    unit.statusLabel,
                     if (unit.warehouseLocationId?.isNotEmpty == true)
                       'Bay ${unit.warehouseLocationId}',
                   ].join(' · '),

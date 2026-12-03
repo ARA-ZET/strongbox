@@ -59,6 +59,7 @@ const _$AuditActionEnumMap = {
   AuditAction.jobCollected: 'jobCollected',
   AuditAction.jobCompleted: 'jobCompleted',
   AuditAction.jobCancelled: 'jobCancelled',
+  AuditAction.jobRescheduled: 'jobRescheduled',
   AuditAction.clientSignOff: 'clientSignOff',
   AuditAction.unitReceived: 'unitReceived',
   AuditAction.subscriptionCreated: 'subscriptionCreated',

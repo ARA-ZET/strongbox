@@ -632,7 +632,7 @@ class _UnitRow extends ConsumerWidget {
             ),
             // While packing every item is awaiting pickup — the photo hint
             // says more than the chip would.
-            if (hint == null) StatusChip(status: unit.status.name),
+            if (hint == null) StatusChip(status: unit.status.name, label: unit.statusLabel),
             if (job == null)
               const Icon(Icons.chevron_right, color: AppColors.textHint)
             else

@@ -175,7 +175,7 @@ class _JobCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    supplyRun ? 'Supplies drop-off' : job.type.label,
+                    job.type.label,
                     style: tt.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: delivery

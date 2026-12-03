@@ -39,10 +39,12 @@ enum StatusTone {
     'scheduled': booked,
     'assigned': booked,
     'confirmed': booked,
+    // A return that is booked, not moving: the item stays on the shelf
+    // until the delivery day (which can be weeks ahead).
+    'pendingdelivery': booked,
     'trialing': booked,
     'inprogress': active,
     'intransit': active,
-    'pendingdelivery': active,
     'collected': active,
     'onjob': active,
     'completed': done,

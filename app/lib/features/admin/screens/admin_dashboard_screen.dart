@@ -9,6 +9,7 @@ import '../../../core/theme/responsive.dart';
 import '../../../core/enums/app_enums.dart';
 import '../../../core/models/audit_event.dart';
 import '../../../core/models/job.dart';
+import '../../../core/models/storage_unit.dart';
 import '../../../core/providers/business_settings_provider.dart';
 import '../../../core/utils/relative_time.dart';
 import '../../../core/widgets/initials_avatar.dart';
@@ -47,6 +48,7 @@ class AdminDashboardScreen extends ConsumerWidget {
             const PushPermissionBanner(onHome: true),
             const _UnlinkedQrBanner(),
             const _ActionQueue(),
+            const _BackFromDeliveryCard(),
             _SummaryRow(desktop: desktop),
             const SizedBox(height: 24),
             if (desktop)
@@ -216,6 +218,109 @@ class _ActionQueue extends ConsumerWidget {
   }
 }
 
+// ----------------------------------------------------- back from delivery
+
+/// Items that went out for delivery and came back on the truck (the
+/// delivery was cancelled or rebooked). They read "Out for delivery" until
+/// someone sees them back on the shelf and checks them in here.
+class _BackFromDeliveryCard extends ConsumerStatefulWidget {
+  const _BackFromDeliveryCard();
+
+  @override
+  ConsumerState<_BackFromDeliveryCard> createState() =>
+      _BackFromDeliveryCardState();
+}
+
+class _BackFromDeliveryCardState extends ConsumerState<_BackFromDeliveryCard> {
+  final _busy = <String>{};
+
+  Future<void> _checkIn(List<StorageUnit> units) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy.addAll(units.map((u) => u.id)));
+    try {
+      await ref
+          .read(jobMutationsProvider.notifier)
+          .checkBackIn([for (final u in units) u.id]);
+    } catch (error) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Could not check in: $error')));
+    } finally {
+      if (mounted) setState(() => _busy.removeAll(units.map((u) => u.id)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final units = ref.watch(unitsBackFromDeliveryProvider);
+    if (units.isEmpty) return const SizedBox.shrink();
+    final clientNames = ref.watch(clientNamesProvider);
+    final tt = Theme.of(context).textTheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [AppTheme.cardShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.assignment_return_outlined,
+                  color: AppColors.accentDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Back from a delivery — check in (${units.length})',
+                    style: tt.titleMedium),
+              ),
+              if (units.length > 1)
+                TextButton(
+                  onPressed: _busy.isNotEmpty ? null : () => _checkIn(units),
+                  child: const Text('Check all in'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'These came back on the truck. Check each one in once it is '
+            'back on the shelf.',
+            style: tt.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+          for (final unit in units.take(10))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        unit.displayCode,
+                        if (unit.label.isNotEmpty) unit.label,
+                        clientNames[unit.clientId] ?? 'Client',
+                      ].join(' · '),
+                      style: tt.bodyMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy.contains(unit.id)
+                        ? null
+                        : () => _checkIn([unit]),
+                    child: const Text('Check in'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 // ----------------------------------------------------------- summary cards
 
 class _SummaryRow extends ConsumerWidget {
@@ -244,14 +349,16 @@ class _SummaryRow extends ConsumerWidget {
       SummaryCard(
         icon: Icons.upload_outlined,
         value: '$pickupsCount',
-        label: 'Pending pickups',
+        // Confirmed but no driver yet — not bookings still to confirm, and
+        // not units "awaiting pickup".
+        label: 'Pickups needing a driver',
         trend: pickupsCount > 3 ? 'High priority' : null,
         trendPositive: false,
       ),
       SummaryCard(
         icon: Icons.local_shipping_outlined,
         value: '$deliveries',
-        label: 'Pending deliveries',
+        label: 'Deliveries needing a driver',
       ),
     ];
 

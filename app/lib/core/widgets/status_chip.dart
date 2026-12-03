@@ -19,7 +19,17 @@ class StatusChip extends StatelessWidget {
   final String? label;
 
   /// Wording that reads better than the humanised enum name.
-  static const _labels = {'pendingconfirmation': 'Awaiting confirmation'};
+  /// Where the words differ from the humanised key — kept the same as the
+  /// enums' `label`s (StorageStatusX, JobStatusX) so a status reads alike
+  /// on every screen.
+  static const _labels = {
+    'pendingconfirmation': 'Awaiting confirmation',
+    'pendingpickup': 'Awaiting pickup',
+    'pendingdelivery': 'Delivery booked',
+    'scheduled': 'Needs a driver',
+    'assigned': 'Driver assigned',
+    'pastdue': 'Overdue',
+  };
 
   /// Icons that say more than their tone's: overdue is a warning, not a
   /// cancellation; a vehicle in maintenance is being worked on.
@@ -31,6 +41,12 @@ class StatusChip extends StatelessWidget {
     'voided': Icons.block,
     'archived': Icons.lock_outline,
   };
+
+  /// The words a chip shows for [status] when no [label] is passed.
+  static String labelFor(String status) {
+    final key = status.toLowerCase().replaceAll(RegExp('[_ ]'), '');
+    return _labels[key] ?? _humanise(status);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +73,7 @@ class StatusChip extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
-              label ?? _labels[key] ?? _humanise(status),
+              label ?? labelFor(status),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(

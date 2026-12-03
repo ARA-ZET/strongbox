@@ -88,6 +88,17 @@ class RateChange with _$RateChange {
 }
 
 extension StorageUnitLabelX on StorageUnit {
+  /// On the truck on its way back to the client: in transit after it was
+  /// checked in at the facility (an item on its way in has no receivedAt).
+  bool get isOutForDelivery =>
+      status == StorageStatus.inTransit && receivedAt != null;
+
+  /// The status in words, the same on every screen and document:
+  /// "Out for delivery" for an item leaving the facility, so it never reads
+  /// like one still on its way in.
+  String get statusLabel =>
+      isOutForDelivery ? 'Out for delivery' : status.label;
+
   /// Booked from a quote and not labelled yet — the driver links a QR
   /// label at collection.
   bool get isLabelled => qrCodeId.isNotEmpty;

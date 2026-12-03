@@ -11,6 +11,8 @@ import '../../../core/providers/tenant_provider.dart';
 import '../../../repositories/repository_providers.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'clients_providers.dart';
+import 'inventory_providers.dart';
+import '../../../core/models/storage_unit.dart';
 import '../../../core/utils/public_ref.dart';
 
 part 'jobs_providers.g.dart';
@@ -70,6 +72,27 @@ List<Job> jobsToReceive(Ref ref) {
   final jobs = ref.watch(allJobsProvider).valueOrNull ?? const [];
   return jobs.where((j) => j.status == JobStatus.collected).toList();
 }
+
+/// Items that went out for delivery and came back on the truck — the
+/// delivery was cancelled or rebooked after a failed visit — still to be
+/// checked back in at the facility. An item out on a delivery that is
+/// under way is not back yet.
+List<StorageUnit> backFromDelivery(List<StorageUnit> units, List<Job> jobs) {
+  final byId = {for (final job in jobs) job.id: job};
+  return [
+    for (final unit in units)
+      if (unit.isOutForDelivery &&
+          byId[unit.jobId]?.status != JobStatus.inProgress)
+        unit,
+  ];
+}
+
+/// [backFromDelivery] over the live units and jobs.
+@riverpod
+List<StorageUnit> unitsBackFromDelivery(Ref ref) => backFromDelivery(
+      ref.watch(allUnitsProvider).valueOrNull ?? const [],
+      ref.watch(allJobsProvider).valueOrNull ?? const [],
+    );
 
 /// Jobs-list filter state.
 class JobsFilter extends Equatable {
@@ -321,6 +344,21 @@ class JobMutations extends _$JobMutations {
   Future<void> cancelJob(Job job, {String? reason}) => _run(() => ref
       .read(jobRepositoryProvider)
       .cancel(job, actorId: _actorId, reason: reason));
+
+  /// Moves a confirmed job to another day — or rebooks one under way after
+  /// a failed visit (see [JobRepository.reschedule]).
+  Future<void> reschedule(Job job, DateTime date, TimeWindow window,
+          {String? reason}) =>
+      _run(() => ref.read(jobRepositoryProvider).reschedule(job,
+          date: date, window: window, actorId: _actorId, reason: reason));
+
+  /// Items back on the shelf after a delivery that didn't happen.
+  Future<void> checkBackIn(List<String> unitIds) => _run(() async {
+        final repo = ref.read(jobRepositoryProvider);
+        for (final id in unitIds) {
+          await repo.checkBackIn(id, actorId: _actorId);
+        }
+      });
 
   /// Fallback receiving: ops scans or ticks units into storage at [bay]
   /// when the driver couldn't.

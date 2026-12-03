@@ -59,7 +59,7 @@ class StorageUnitCard extends StatelessWidget {
                 Positioned(
                   top: AppSpacing.sm,
                   left: AppSpacing.sm,
-                  child: StatusChip(status: unit.status.name),
+                  child: StatusChip(status: unit.status.name, label: unit.statusLabel),
                 ),
               ],
             ),

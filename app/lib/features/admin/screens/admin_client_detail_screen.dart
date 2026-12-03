@@ -656,7 +656,7 @@ class _MiniBoxCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
-                  StatusChip(status: box.status.name),
+                  StatusChip(status: box.status.name, label: box.statusLabel),
                 ],
               ),
             ),

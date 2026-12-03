@@ -35,7 +35,8 @@ in `functions/test/messages.test.js` / `reminders.test.js`. **Bold** = high prio
 | Admin confirms / declines | `bookingConfirmed` / **`bookingDeclined`** | — | — |
 | Driver assigned (or reassigned to B) | — | **`jobAssigned`** (B) | — |
 | Driver taken off a job (A) | — | **`jobReassigned`** (A) | — |
-| Date or time window moved | `jobRescheduled` | **`jobRescheduled`** | — |
+| Date or time window moved (admin → Change date; either half of a supplies-first pair) | `jobRescheduled` | **`jobRescheduled`** | — |
+| Visit couldn't be finished, rebooked (admin → Rebook for another day) | `jobRescheduled` "Your … is rebooked" | **`jobRescheduled`** | — |
 | Evening before (17:00 SAST, `dailyReminders`) | `jobReminder` (what to have ready) | `jobReminder` (tomorrow's run) | — |
 | Driver on the way / arrived | `driverEnRoute` / **`driverArrived`** | — | — |
 | Pickup items changed (`amendPickup`) | **`pickupChanged`** if it was already sent / signed | **`pickupChanged`** when the client changed it | — |

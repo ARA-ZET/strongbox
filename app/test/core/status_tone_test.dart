@@ -44,6 +44,22 @@ void main() {
     expect(tones.toSet().length, tones.length, reason: '$tones');
   });
 
+  test('a booked return reads as booked, not on the move', () {
+    // Returns can be booked weeks ahead; the item stays on the shelf.
+    expect(StatusTone.of(StorageStatus.pendingDelivery.name), StatusTone.booked);
+    expect(StorageStatus.pendingDelivery.label, 'Delivery booked');
+  });
+
+  test('statuses read the same in chips and in labels', () {
+    for (final status in [
+      ...StorageStatus.values.map((s) => (s.name, s.label)),
+      ...JobStatus.values.map((s) => (s.name, s.label)),
+    ]) {
+      expect(StatusChip.labelFor(status.$1), status.$2, reason: status.$1);
+    }
+    expect(StatusChip.labelFor('pastDue'), SubscriptionStatus.pastDue.label);
+  });
+
   test('unpaid and overdue invoices look different', () {
     expect(StatusTone.of('open'), isNot(StatusTone.of('pastDue')));
     expect(StatusTone.of('paid'), StatusTone.done);

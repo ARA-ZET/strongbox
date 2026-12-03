@@ -108,7 +108,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               items: const [
                 DropdownMenuItem(value: 'all', child: Text('All clients')),
                 DropdownMenuItem(value: 'active', child: Text('Active')),
-                DropdownMenuItem(value: 'pastDue', child: Text('Past due')),
+                DropdownMenuItem(value: 'pastDue', child: Text('Overdue')),
                 DropdownMenuItem(
                     value: 'cancelled', child: Text('Cancelled')),
                 DropdownMenuItem(value: 'closing', child: Text('Closing')),

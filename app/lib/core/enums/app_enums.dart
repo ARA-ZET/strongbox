@@ -77,6 +77,8 @@ enum AuditAction {
   jobCollected,
   jobCompleted,
   jobCancelled,
+  // Moved to another day — or rebooked after a failed visit.
+  jobRescheduled,
   clientSignOff,
   unitReceived,
   subscriptionCreated,
@@ -207,7 +209,15 @@ extension UserRoleX on UserRole {
 }
 
 extension StorageStatusX on StorageStatus {
-  String get label => _title(name);
+  /// A unit's status in words. For a unit, prefer `unit.statusLabel`, which
+  /// also tells an item going out for delivery from one coming in.
+  String get label => switch (this) {
+        // Booked to come back, but still on the shelf until the day: never
+        // "on its way" — the return can be weeks ahead.
+        StorageStatus.pendingDelivery => 'Delivery booked',
+        StorageStatus.pendingPickup => 'Awaiting pickup',
+        _ => _title(name),
+      };
 
   /// Whether a unit in this status is charged for. Billing runs from
   /// collection until it is back with the client: anything we are holding
@@ -238,8 +248,12 @@ extension StorageStatusX on StorageStatus {
     }
     return switch (this) {
       StorageStatus.pendingPickup => next == StorageStatus.inTransit,
-      StorageStatus.inTransit =>
-        next == StorageStatus.inStorage || next == StorageStatus.delivered,
+      // In: received at the facility. Out: delivered — or back on the
+      // shelf after a delivery that didn't happen (checkBackIn), in storage
+      // or still booked for its rebooked delivery.
+      StorageStatus.inTransit => next == StorageStatus.inStorage ||
+          next == StorageStatus.delivered ||
+          next == StorageStatus.pendingDelivery,
       StorageStatus.inStorage => next == StorageStatus.pendingDelivery,
       StorageStatus.pendingDelivery => next == StorageStatus.inTransit,
       _ => false,
@@ -250,6 +264,10 @@ extension StorageStatusX on StorageStatus {
 extension JobStatusX on JobStatus {
   String get label => switch (this) {
         JobStatus.pendingConfirmation => 'Awaiting confirmation',
+        // Confirmed either way — what ops need to know is whether a driver
+        // has it (the dashboard's "Confirmed — needs a driver").
+        JobStatus.scheduled => 'Needs a driver',
+        JobStatus.assigned => 'Driver assigned',
         JobStatus.collected => 'Collected',
         _ => _title(name),
       };
@@ -289,7 +307,9 @@ extension UnitTypeX on UnitType {
 }
 
 extension SubscriptionStatusX on SubscriptionStatus {
-  String get label => _title(name);
+  // "Overdue", the word the client sees on the invoice itself.
+  String get label =>
+      this == SubscriptionStatus.pastDue ? 'Overdue' : _title(name);
 }
 
 /// The hours behind each window are an admin setting — show them with

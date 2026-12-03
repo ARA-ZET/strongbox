@@ -155,7 +155,9 @@ class _JobDetailBody extends ConsumerWidget {
                   if (job.scheduledDate != null)
                     DateFormat('EEE d MMM').format(job.scheduledDate!),
                   settings.windowLabel(job.timeWindow),
-                  job.status.label,
+                  job.status == JobStatus.assigned
+                      ? 'Assigned to you'
+                      : job.status.label,
                 ].join(' · '),
                 style: tt.bodyMedium?.copyWith(color: AppColors.textSecondary),
               ),
@@ -677,7 +679,9 @@ class _BottomBar extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final actions = ref.read(driverJobActionsProvider.notifier);
     final busy = ref.watch(driverJobActionsProvider).isLoading;
-    final total = job.storageUnitIds.length;
+    // What is actually being received: items not there at the door never
+    // arrive at the facility.
+    final total = job.expectedUnitIds.length;
 
     void run(String failure, Future<void> Function() op) =>
         reportFailure(context, failure, op);

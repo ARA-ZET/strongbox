@@ -100,7 +100,7 @@ class _LabelPrintDialogState extends State<LabelPrintDialog> {
       style: tt.bodyMedium,
     ),
     subtitle: Text(
-      '${unit.qrCodeId} · ${unit.status.label}',
+      '${unit.qrCodeId} · ${unit.statusLabel}',
       style: tt.bodySmall,
     ),
   );

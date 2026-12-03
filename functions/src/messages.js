@@ -60,8 +60,17 @@ function jobWhen(job) {
   return window ? `${day}, ${window}` : day;
 }
 
+/**
+ * "3 items" — what the job moves: its manifest less anything marked not
+ * collected at the door. A supply drop-off carries supplies, not items.
+ * @param {object} job
+ * @return {string}
+ */
 function itemCount(job) {
-  const n = (job.storageUnitIds || []).length;
+  if (job.type === "supplyDrop") return "packing supplies";
+  const missing = new Set(job.notCollectedUnitIds || []);
+  const n = (job.storageUnitIds || []).filter((id) => !missing.has(id))
+      .length;
   return `${n} ${n === 1 ? "item" : "items"}`;
 }
 
@@ -245,7 +254,9 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
   const moved = (millis(before.scheduledDate) !== millis(after.scheduledDate) ||
       before.timeWindow !== after.timeWindow) && after.scheduledDate &&
     before.status === after.status && RESCHEDULABLE.has(after.status);
-  if (moved && !pairedSupply) {
+  // A paired supply drop-off can now move on its own (it must stay a day
+  // before its pickup), so the client hears about either half.
+  if (moved) {
     out.push(client({
       type: NOTIFY.jobRescheduled,
       title: `Your ${kind(after)} has moved`,
@@ -372,6 +383,34 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
     return out;
   }
 
+  // A visit that couldn't be finished (nobody home, no access…) was
+  // rebooked by ops for another day (JobRepository.reschedule): back from
+  // inProgress to assigned / scheduled.
+  if (before.status === "inProgress" &&
+    (after.status === "scheduled" || after.status === "assigned")) {
+    // Told even for a paired supply drop-off: only that half moved.
+    out.push(client({
+      type: NOTIFY.jobRescheduled,
+      title: `Your ${kind(after)} is rebooked`,
+      body: `We couldn't finish ${kind(after)} ${ref} today. It's now ` +
+        `booked for ${jobWhen(after)}. Contact us if that doesn't suit ` +
+        "you.",
+    }));
+    if (after.driverId) {
+      out.push({
+        to: "driver",
+        userId: after.driverId,
+        type: NOTIFY.jobRescheduled,
+        title: `${capitalise(kind(after))} ${ref} rebooked for ` +
+          jobWhen(after),
+        body: [place(after), what].filter(Boolean).join(" · "),
+        entityType: "job",
+        entityId: jobId,
+      });
+    }
+    return out;
+  }
+
   if (before.status === "pendingConfirmation" &&
     (after.status === "scheduled" || after.status === "assigned")) {
     out.push(client({
@@ -443,7 +482,12 @@ function jobUpdatedMessages(before, after, jobId, context = {}) {
         to: "admins",
         type: NOTIFY.jobCompleted,
         title: `${capitalise(kind(after))} ${ref} completed`,
-        body: `${capitalise(what)} · signed off by the client.`,
+        // A pickup completes when its last item is checked in at the
+        // facility — the client signed earlier, at collection.
+        body: type === "pickup" ?
+          `${capitalise(what)} · all checked in at the facility.` :
+          `${capitalise(what)} · signed for by the client` +
+            (after.recipientName ? ` (${after.recipientName})` : "") + ".",
         entityType: "job",
         entityId: jobId,
       });
